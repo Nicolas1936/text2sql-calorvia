@@ -30,7 +30,7 @@ Il n'y a pas de clé étrangère entre les bases : les liens sont des convention
 ## Démarrage rapide
 
 ```bash
-cp .env.template .env        # puis renseigner les mots de passe
+cp -n .env.template .env     # puis renseigner les mots de passe (-n : n'écrase pas un .env existant)
 docker compose up -d
 docker compose logs -f erp-restore
 ```
@@ -102,6 +102,25 @@ Les cas qui font échouer une requête ou donner un faux résultat :
 
 La section 5 de la [présentation des sources](presentation_sources_calorvia.md#5-questions-pour-démarrer) contient douze questions avec leur réponse attendue (chiffre d'affaires, stock, résultat net, effectifs, télétravail, commissions). Elles servent aux premiers tests : complétez-les avec les vôtres pour évaluer l'agent. Un exemple de données réelles et le raisonnement pour chaque question sont dans [docs/exemples_questions.md](docs/exemples_questions.md).
 
+## Serveur MCP (en cours)
+
+Le serveur [src/calorvia_t2sql/mcp_server/server.py](src/calorvia_t2sql/mcp_server/server.py) est la seule porte d'entrée de l'agent vers les trois bases. Il est en lecture seule.
+
+| Outil | Rôle |
+|---|---|
+| `list_sources` | Les sources et leur dialecte SQL (`tsql` ou `postgres`). |
+| `list_tables` | Les tables d'une source. |
+| `execute_sql` | Exécute un `SELECT` validé : timeout de 30 s, 500 lignes au plus, indicateur `truncated`. |
+
+Les protections empilées :
+
+1. [validation.py](src/calorvia_t2sql/mcp_server/validation.py) (sqlglot) : un seul `SELECT`, pas de `SELECT ... INTO`, limite de lignes ajoutée ou réduite (`TOP` ou `LIMIT` selon le dialecte).
+2. Le compte `agent_ro` n'a que des droits de lecture.
+3. PostgreSQL : transaction en lecture seule et `statement_timeout`. SQL Server n'a pas d'équivalent : il repose sur les protections 1 et 2, plus le timeout du driver.
+4. Un `rollback` à la fin de chaque requête, et un plafond de lignes à la lecture.
+
+Les tests de la validation : `uv run pytest -v`. L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
+
 ## Données personnelles
 
 `employees` contient le numéro national, l'IBAN et l'adresse des travailleurs. Le compte `agent_ro` n'a pas accès à ces trois colonnes. Les salaires individuels restent lisibles : à l'agent de décider ce qu'il peut afficher, et à qui.
@@ -113,11 +132,12 @@ La section 5 de la [présentation des sources](presentation_sources_calorvia.md#
 | [guide_restauration_sources.md](guide_restauration_sources.md) | Monter les trois bases avec Docker, vérifier, se connecter. À lire en premier. |
 | [presentation_sources_calorvia.md](presentation_sources_calorvia.md) | Ce que contiennent les bases, les liens, douze questions pour démarrer. |
 | [projet_text2sql_enonce.md](projet_text2sql_enonce.md) | L'énoncé du projet. |
-| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions. |
+| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, [feuille de route](docs/feuille_de_route.md). |
 | [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie). Lit le fichier `.env` de la racine. |
 | [.env.template](.env.template) | Modèle du fichier `.env` (mots de passe, ports, adresses des modèles). |
 | [docker/](docker/) | Scripts de restauration appelés par `docker-compose.yml`. |
 | [sql/](sql/) | Les scripts des trois bases et le schéma de l'ERP. |
 | `fiches_paie/` | Les 7 298 fiches de paie en PDF, référencées par `payslips.pdf_path` (dossier ignoré par git). |
 | [explore/](explore/) | Scripts et notes d'exploration des bases. |
-| [src/](src/) | Code Python du projet. |
+| [src/](src/) | Code Python du projet : configuration (`config.py`) et serveur MCP (`mcp_server/`). |
+| [tests/](tests/) | Tests `pytest` (validation du SQL). |

@@ -61,9 +61,10 @@ Gardez cette structure : le fichier `docker-compose.yml` monte les scripts avec 
 ## 3. Configuration
 
 ```bash
-cd sources_calorvia
-cp .env.template .env
+cp -n .env.template .env
 ```
+
+Depuis la racine du projet. L'option `-n` n'écrase pas un `.env` existant : sans elle, une seconde copie remplace vos mots de passe par ceux du modèle, et les bases déjà créées ne les acceptent plus.
 
 Ouvrez `.env` et changez les mots de passe :
 
