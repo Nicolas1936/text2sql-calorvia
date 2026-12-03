@@ -110,6 +110,7 @@ Le serveur [src/calorvia_t2sql/mcp_server/server.py](src/calorvia_t2sql/mcp_serv
 |---|---|
 | `list_sources` | Les sources et leur dialecte SQL (`tsql` ou `postgres`). |
 | `list_tables` | Les tables d'une source. |
+| `get_table_card` | Fiche d'une table : description, colonnes (type, commentaire) et 3 lignes d'exemple. Seules les colonnes accessibles à `agent_ro` apparaissent. |
 | `execute_sql` | Exécute un `SELECT` validé : timeout de 30 s, 500 lignes au plus, indicateur `truncated`. |
 
 Les protections empilées :

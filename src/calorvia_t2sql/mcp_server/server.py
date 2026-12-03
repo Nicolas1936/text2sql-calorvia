@@ -90,6 +90,64 @@ def execute_sql(source: str, sql: str) -> dict:
         "row_count": len(rows),
         "truncated": truncated,
     }
+    
+def _find_table(source: str, table: str) -> tuple[str, str]:
+    """Retrouve (schéma, nom exact) d'une table, sans tenir compte de la casse."""
+    for t in list_tables(source):
+        if t["table"].lower() == table.lower():
+            return t["schema"], t["table"]
+    raise ValueError(f"Unknown table '{table}' in source '{source}'. Use list_tables to see the tables.")
+
+
+@mcp.tool()
+def get_table_card(source: str, table: str) -> dict:
+    """Fiche d'une table : description, colonnes (type, commentaire) et 3 lignes d'exemple."""
+    _check_source(source)
+    schema, name = _find_table(source, table)
+    engine = engines[source]
+    dialect = settings.sources[source]["dialect"]
+
+    if dialect == "postgres":
+        # col_description / obj_description lisent les commentaires posés dans la base.
+        columns_sql = """
+            SELECT c.column_name, c.data_type, c.is_nullable,
+                   col_description(format('%I.%I', c.table_schema, c.table_name)::regclass::oid, c.ordinal_position)
+            FROM information_schema.columns c
+            WHERE c.table_schema = :schema AND c.table_name = :name
+            ORDER BY c.ordinal_position
+        """
+        table_comment_sql = (
+            "SELECT obj_description("
+            "CAST(format('%I.%I', CAST(:schema AS text), CAST(:name AS text)) AS regclass), 'pg_class')"
+        )
+    else:
+        # L'ERP n'a aucun commentaire dans la base : description à NULL.
+        columns_sql = """
+            SELECT column_name, data_type, is_nullable, NULL
+            FROM information_schema.columns
+            WHERE table_schema = :schema AND table_name = :name
+            ORDER BY ordinal_position
+        """
+        table_comment_sql = None
+
+    params = {"schema": schema, "name": name}
+    with engine.connect() as conn:
+        columns = [
+            {"name": n, "type": t, "nullable": nul == "YES", "description": d}
+            for n, t, nul, d in conn.execute(text(columns_sql), params)
+        ]
+        description = conn.execute(text(table_comment_sql), params).scalar() if table_comment_sql else None
+
+    # Exemples : on liste les colonnes une à une (jamais SELECT *) et on passe par execute_sql,
+    # donc par la validation et la transaction en lecture seule.
+    quote = engine.dialect.identifier_preparer.quote
+    cols = ", ".join(quote(c["name"]) for c in columns)
+    sample = execute_sql(source, f"SELECT {cols} FROM {quote(schema)}.{quote(name)} LIMIT 3")
+
+    return {
+        "source": source, "schema": schema, "table": name, "description": description,
+        "columns": columns, "sample_rows": sample["rows"],
+    }
 
 if __name__ == "__main__":
     mcp.run()

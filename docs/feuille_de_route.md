@@ -23,7 +23,7 @@ Cocher une case dans le même commit que le code correspondant.
 - [X] `list_tables` : les tables d'une source
 - [X] `validation.py` : un seul `SELECT`, pas de `INTO`, limite de lignes (sqlglot)
 - [X] `execute_sql` : lecture seule, timeout, plafond de lignes (timeouts vérifiés sur PostgreSQL et SQL Server)
-- [ ] `get_table_card` : colonnes, types et exemples d'une table
+- [X] `get_table_card` : colonnes, types et exemples d'une table
 - [ ] `find_values` : chercher une valeur dans les colonnes
 - [ ] `journal.py` : journaliser chaque requête exécutée
 - [ ] Tests : `test_validation.py`, `test_readonly.py` (un `DELETE` doit être refusé)
