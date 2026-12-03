@@ -1,7 +1,7 @@
 [project]
-name = "23-calorvia-t2sql"
+name = "calorvia-t2sql"
 version = "0.1.0"
-description = "Add your description here"
+description = "Agent text-to-SQL sur les sources Calorvia (ERP, comptabilité, paie) : serveur MCP en lecture seule, ontologie, agent et endpoint compatible OpenAI"
 readme = "README.md"
 authors = [
     { name = "Nicolas", email = "blanchard.nicolas@hotmail.com" }
@@ -16,9 +16,6 @@ dependencies = [
     "sqlalchemy>=2.1.9",
     "sqlglot>=30.37.0",
 ]
-
-[project.scripts]
-23-calorvia-t2sql = "23_calorvia_t2sql:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
