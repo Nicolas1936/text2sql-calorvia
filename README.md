@@ -110,7 +110,7 @@ Le serveur [src/calorvia_t2sql/mcp_server/server.py](src/calorvia_t2sql/mcp_serv
 |---|---|
 | `list_sources` | Les sources et leur dialecte SQL (`tsql` ou `postgres`). |
 | `list_tables` | Les tables d'une source. |
-| `get_table_card` | Fiche d'une table : description, colonnes (type, commentaire) et 3 lignes d'exemple. Seules les colonnes accessibles à `agent_ro` apparaissent. |
+| `get_table_card` | Fiche d'une table : description, colonnes (type, commentaire) et 3 lignes d'exemple. Seules les colonnes accessibles à `agent_ro` apparaissent. Détail et exemples : [docs/get_table_card.md](docs/get_table_card.md). |
 | `execute_sql` | Exécute un `SELECT` validé : timeout de 30 s, 500 lignes au plus, indicateur `truncated`. |
 
 Les protections empilées :
@@ -133,7 +133,7 @@ Les tests de la validation : `uv run pytest -v`. L'avancement du projet est dans
 | [guide_restauration_sources.md](guide_restauration_sources.md) | Monter les trois bases avec Docker, vérifier, se connecter. À lire en premier. |
 | [presentation_sources_calorvia.md](presentation_sources_calorvia.md) | Ce que contiennent les bases, les liens, douze questions pour démarrer. |
 | [projet_text2sql_enonce.md](projet_text2sql_enonce.md) | L'énoncé du projet. |
-| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, [feuille de route](docs/feuille_de_route.md). |
+| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, [outil `get_table_card`](docs/get_table_card.md), [feuille de route](docs/feuille_de_route.md). |
 | [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie). Lit le fichier `.env` de la racine. |
 | [.env.template](.env.template) | Modèle du fichier `.env` (mots de passe, ports, adresses des modèles). |
 | [docker/](docker/) | Scripts de restauration appelés par `docker-compose.yml`. |
