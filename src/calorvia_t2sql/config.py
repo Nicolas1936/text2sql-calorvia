@@ -1,0 +1,49 @@
+from urllib.parse import quote_plus
+
+from pydantic import computed_field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    # docker/.env d'abord, .env ensuite : le .env de la racine l'emporte
+    model_config = SettingsConfigDict(env_file=('docker/.env', '.env'), extra='ignore')
+
+    # Sources de données : compte en lecture seule
+    agent_ro_password: str
+    erp_host: str = '127.0.0.1'
+    erp_port: int = 1433
+    compta_host: str = '127.0.0.1'
+    compta_port: int = 5433
+    paie_host: str = '127.0.0.1'
+    paie_port: int = 5434
+
+    # Limites d'exécution du serveur MCP
+    max_rows: int = 500
+    query_timeout_s: int = 30
+
+    # Mêmes noms que dans calorvia_rag
+    postgres_url: str | None = None      # base de journalisation
+    llm_server_api_key: str | None = None
+    llm_url: str = 'http://127.0.0.1:8000/v1'
+    embedding_url: str = 'http://127.0.0.1:8001/v1'
+    rerank_url: str = 'http://127.0.0.1:8002/rerank'
+
+    # API HTTP de l'agent (8010 est pris par calorvia_rag)
+    api_host: str = '127.0.0.1'
+    api_port: int = 9000
+
+    @computed_field
+    @property
+    def sources(self) -> dict[str, dict]:
+        pw = quote_plus(self.agent_ro_password)
+        return {
+            'erp': {'dialect': 'tsql',
+                    'url': f'mssql+pymssql://agent_ro:{pw}@{self.erp_host}:{self.erp_port}/GESPRO'},
+            'compta': {'dialect': 'postgres',
+                       'url': f'postgresql+psycopg://agent_ro:{pw}@{self.compta_host}:{self.compta_port}/compta'},
+            'paie': {'dialect': 'postgres',
+                     'url': f'postgresql+psycopg://agent_ro:{pw}@{self.paie_host}:{self.paie_port}/paie'},
+        }
+
+
+settings = Settings()
