@@ -44,9 +44,9 @@ L'image SQL Server n'existe qu'en x86-64. Dans Docker Desktop, activez « Use Ro
 
 ```
 sources_calorvia/
+├── docker-compose.yml
+├── .env.template
 ├── docker/
-│   ├── docker-compose.yml
-│   ├── .env.example
 │   ├── sqlserver/restore_erp.sh       restauration de l'ERP avec sqlcmd
 │   └── postgres/00_create_role.sh     création du compte en lecture seule
 ├── sql/
@@ -56,13 +56,13 @@ sources_calorvia/
 └── fiches_paie/AAAA-MM/*.pdf          fiches de paie (chemin stocké dans la base paie)
 ```
 
-Gardez cette structure : le fichier `docker-compose.yml` monte les scripts avec des chemins relatifs (`../sql/...`).
+Gardez cette structure : le fichier `docker-compose.yml` monte les scripts avec des chemins relatifs (`./sql/...`).
 
 ## 3. Configuration
 
 ```bash
-cd sources_calorvia/docker
-cp .env.example .env
+cd sources_calorvia
+cp .env.template .env
 ```
 
 Ouvrez `.env` et changez les mots de passe :

@@ -30,8 +30,7 @@ Il n'y a pas de clé étrangère entre les bases : les liens sont des convention
 ## Démarrage rapide
 
 ```bash
-cd docker
-cp .env.example .env        # puis renseigner les mots de passe
+cp .env.template .env        # puis renseigner les mots de passe
 docker compose up -d
 docker compose logs -f erp-restore
 ```
@@ -115,7 +114,9 @@ La section 5 de la [présentation des sources](presentation_sources_calorvia.md#
 | [presentation_sources_calorvia.md](presentation_sources_calorvia.md) | Ce que contiennent les bases, les liens, douze questions pour démarrer. |
 | [projet_text2sql_enonce.md](projet_text2sql_enonce.md) | L'énoncé du projet. |
 | [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions. |
-| [docker/](docker/) | `docker-compose.yml`, `.env.example` et les scripts de restauration. |
+| [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie). Lit le fichier `.env` de la racine. |
+| [.env.template](.env.template) | Modèle du fichier `.env` (mots de passe, ports, adresses des modèles). |
+| [docker/](docker/) | Scripts de restauration appelés par `docker-compose.yml`. |
 | [sql/](sql/) | Les scripts des trois bases et le schéma de l'ERP. |
 | `fiches_paie/` | Les 7 298 fiches de paie en PDF, référencées par `payslips.pdf_path` (dossier ignoré par git). |
 | [explore/](explore/) | Scripts et notes d'exploration des bases. |
