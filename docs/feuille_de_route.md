@@ -1,0 +1,55 @@
+# Feuille de route
+
+Un agent reçoit une question en français, écrit du SQL, l'exécute sur la bonne base et répond. Le serveur MCP est la porte d'entrée sécurisée vers les bases : l'agent ne les touche jamais directement.
+
+```
+Question -> Agent (LLM) -> Serveur MCP -> Bases (ERP, compta, paie)
+                 ^              ^
+            ontologie     validation + lecture seule
+```
+
+Cocher une case dans le même commit que le code correspondant.
+
+## Étape 1 : les sources (tag `v0.1-sources`)
+
+- [x] Docker : ERP (SQL Server), compta et paie (PostgreSQL)
+- [x] Compte `agent_ro` en lecture seule
+- [x] Les 12 questions de la présentation vérifiées (`explore/questions.py`, `explore/notes.md`)
+- [x] Configuration avec pydantic-settings, un seul `.env` à la racine
+
+## Étape 2 : le serveur MCP (tag `v0.2-mcp`, branche `feat/mcp`)
+
+- [x] `list_sources` : les sources et leur dialecte
+- [x] `list_tables` : les tables d'une source
+- [ ] `validation.py` : un seul `SELECT`, pas de `INTO`, limite de lignes (sqlglot)
+- [ ] `execute_sql` : lecture seule, timeout, plafond de lignes
+- [ ] `get_table_card` : colonnes, types et exemples d'une table
+- [ ] `find_values` : chercher une valeur dans les colonnes
+- [ ] `journal.py` : journaliser chaque requête exécutée
+- [ ] Tests : `test_validation.py`, `test_readonly.py` (un `DELETE` doit être refusé)
+- [ ] Pull request `feat/mcp` vers `main`, puis tag `v0.2-mcp`
+
+## Étape 3 : l'ontologie (tag `v0.3-ontologie`)
+
+Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (avoirs positifs, écriture d'affectation du résultat, site via `departments.site_code`, définition de l'EBITDA...).
+
+- [ ] Partir de `explore/notes.md`
+- [ ] Générer l'ontologie avec l'outil d'auto-ontologie NVIDIA (traiter le cas SQL Server)
+- [ ] Relire et corriger à la main
+
+## Étape 4 : l'agent (tag `v0.4-agent`)
+
+- [ ] Agent LangGraph ou n8n : choisir la source, écrire le SQL, appeler les outils MCP, corriger après une erreur, rédiger la réponse
+- [ ] API compatible OpenAI (port 9000), pour l'assembler plus tard avec `calorvia_rag`
+
+## Étape 5 : l'évaluation
+
+- [ ] Jeu d'au moins 40 questions avec réponses attendues (les 12 questions en sont la base)
+- [ ] Script qui passe les questions à l'agent et compte les bonnes réponses
+
+## Étape 6 : la clôture (tag `v1.0`)
+
+- [ ] `RAPPORT.md` : choix, résultats, limites, sécurité
+- [ ] README final
+- [ ] Bonus : graphiques, mémoire
+- [ ] Inviter le formateur comme collaborateur GitHub
