@@ -43,8 +43,8 @@ services:
       AGENT_RO_PASSWORD: ${AGENT_RO_PASSWORD}
       FORCE_RESTORE: ${FORCE_RESTORE:-0}
     volumes:
-      - ../sql/01_erp_gespro_sqlserver.sql:/restore/01_erp_gespro_sqlserver.sql:ro
-      - ./sqlserver/restore_erp.sh:/restore/restore_erp.sh:ro
+      - ./sql/01_erp_gespro_sqlserver.sql:/restore/01_erp_gespro_sqlserver.sql:ro
+      - ./docker/sqlserver/restore_erp.sh:/restore/restore_erp.sh:ro
     entrypoint: ["/bin/bash", "/restore/restore_erp.sh"]
     restart: "no"
 
@@ -60,8 +60,8 @@ services:
       - "5433:5432"
     volumes:
       - compta-data:/var/lib/postgresql/data
-      - ./postgres/00_create_role.sh:/docker-entrypoint-initdb.d/00_create_role.sh:ro
-      - ../sql/02_compta_postgres.sql:/docker-entrypoint-initdb.d/10_compta.sql:ro
+      - ./docker/postgres/00_create_role.sh:/docker-entrypoint-initdb.d/00_create_role.sh:ro
+      - ./sql/02_compta_postgres.sql:/docker-entrypoint-initdb.d/10_compta.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d compta"]
       interval: 5s
@@ -80,8 +80,8 @@ services:
       - "5434:5432"
     volumes:
       - paie-data:/var/lib/postgresql/data
-      - ./postgres/00_create_role.sh:/docker-entrypoint-initdb.d/00_create_role.sh:ro
-      - ../sql/03_paie_postgres.sql:/docker-entrypoint-initdb.d/10_paie.sql:ro
+      - ./docker/postgres/00_create_role.sh:/docker-entrypoint-initdb.d/00_create_role.sh:ro
+      - ./sql/03_paie_postgres.sql:/docker-entrypoint-initdb.d/10_paie.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d paie"]
       interval: 5s
