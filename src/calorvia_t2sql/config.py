@@ -5,8 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # docker/.env d'abord, .env ensuite : le .env de la racine l'emporte
-    model_config = SettingsConfigDict(env_file=('docker/.env', '.env'), extra='ignore')
+    model_config = SettingsConfigDict(env_file='.env', extra='ignore')
 
     # Sources de données : compte en lecture seule
     agent_ro_password: str
