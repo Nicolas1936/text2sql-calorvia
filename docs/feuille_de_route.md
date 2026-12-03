@@ -12,16 +12,16 @@ Cocher une case dans le même commit que le code correspondant.
 
 ## Étape 1 : les sources (tag `v0.1-sources`)
 
-- [x] Docker : ERP (SQL Server), compta et paie (PostgreSQL)
-- [x] Compte `agent_ro` en lecture seule
-- [x] Les 12 questions de la présentation vérifiées (`explore/questions.py`, `explore/notes.md`)
-- [x] Configuration avec pydantic-settings, un seul `.env` à la racine
+- [X] Docker : ERP (SQL Server), compta et paie (PostgreSQL)
+- [X] Compte `agent_ro` en lecture seule
+- [X] Les 12 questions de la présentation vérifiées (`explore/questions.py`, `explore/notes.md`)
+- [X] Configuration avec pydantic-settings, un seul `.env` à la racine
 
 ## Étape 2 : le serveur MCP (tag `v0.2-mcp`, branche `feat/mcp`)
 
-- [x] `list_sources` : les sources et leur dialecte
-- [x] `list_tables` : les tables d'une source
-- [ ] `validation.py` : un seul `SELECT`, pas de `INTO`, limite de lignes (sqlglot)
+- [X] `list_sources` : les sources et leur dialecte
+- [X] `list_tables` : les tables d'une source
+- [X] `validation.py` : un seul `SELECT`, pas de `INTO`, limite de lignes (sqlglot)
 - [ ] `execute_sql` : lecture seule, timeout, plafond de lignes
 - [ ] `get_table_card` : colonnes, types et exemples d'une table
 - [ ] `find_values` : chercher une valeur dans les colonnes
