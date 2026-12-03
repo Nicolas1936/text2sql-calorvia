@@ -1,20 +1,122 @@
 # Sources de données Calorvia SA (projet text-to-SQL)
 
-| Dossier ou fichier | Contenu |
-|---|---|
-| `guide_restauration_sources.md` | Comment monter les trois bases avec Docker, vérifier et se connecter. À lire en premier. |
-| `presentation_sources_calorvia.md` | Ce que contiennent les bases, les liens entre elles, douze questions pour démarrer. |
-| `docker/` | `docker-compose.yml`, `.env.example` et les scripts de restauration. |
-| `sql/` | Les scripts des trois bases : ERP (SQL Server), comptabilité et paie (PostgreSQL). |
-| `fiches_paie/` | Les 7 298 fiches de paie en PDF, référencées par `payslips.pdf_path` dans la base paie. |
+Calorvia SA est une entreprise fictive : un fabricant belge de pompes à chaleur (gamme Aéris) et de groupes de ventilation (gamme Ventis). Ce dépôt fournit les trois bases de ses logiciels de gestion, extraites le 31 mai 2026 : l'ERP (SQL Server), la comptabilité et la paie (PostgreSQL). Elles servent à construire un agent text-to-SQL (voir [projet_text2sql_enonce.md](projet_text2sql_enonce.md)).
 
-Démarrage rapide :
+Toutes les données sont fictives. Les fiches de paie et la table `employees` contiennent des données personnelles inventées : traitez-les comme si elles étaient réelles.
+
+## Vue d'ensemble
+
+```mermaid
+flowchart LR
+    ERP[("ERP GesPro 7<br/>SQL Server<br/>GESPRO")]
+    CPT[("Comptabilité<br/>PostgreSQL<br/>compta")]
+    PAIE[("Paie<br/>PostgreSQL<br/>paie")]
+
+    ERP -- "n° de facture (VEN, ACH)<br/>n° de TVA (tiers)<br/>comptes comptables<br/>code site" --> CPT
+    PAIE -- "comptes comptables<br/>centres de coût<br/>RUN-n (journal SAL)" --> CPT
+    ERP -- "matricule du commercial" --> PAIE
+```
+
+Il n'y a pas de clé étrangère entre les bases : les liens sont des conventions, avec des formats qui diffèrent d'un système à l'autre.
+
+## Prérequis
+
+- Docker et Docker Compose.
+- Les ports `1433`, `5433` et `5434` libres sur la machine.
+- Du temps au premier démarrage : le script de l'ERP fait 140 000 lignes.
+- Mac avec puce Apple : l'image SQL Server tourne en émulation `linux/amd64` (voir le guide de restauration).
+- Pour le code Python : [uv](https://docs.astral.sh/uv/) (voir `pyproject.toml`).
+
+## Démarrage rapide
 
 ```bash
 cd docker
-cp .env.example .env        # puis changer les mots de passe
+cp .env.example .env        # puis renseigner les mots de passe
 docker compose up -d
 docker compose logs -f erp-restore
 ```
 
-Toutes les données sont fictives. Les fiches de paie et la table `employees` contiennent des données personnelles inventées : traitez-les comme si elles étaient réelles.
+Les bases sont restaurées au premier démarrage seulement. Pour repartir de zéro : `docker compose down -v`.
+
+| Base | Moteur | Port | Nom de la base |
+|---|---|---|---|
+| ERP GesPro 7 | SQL Server 2022 | 1433 | `GESPRO` |
+| Comptabilité | PostgreSQL 16 | 5433 | `compta` |
+| Paie | PostgreSQL 16 | 5434 | `paie` |
+
+Le compte à utiliser est `agent_ro` (lecture seule), avec le mot de passe `AGENT_RO_PASSWORD` du fichier `.env`.
+
+Pour vérifier que tout fonctionne :
+
+```sql
+-- ERP (SQL Server)
+SELECT COUNT(*) FROM dbo.VTE_FACT;
+-- Comptabilité (PostgreSQL)
+SELECT COUNT(*) FROM ecriture;
+-- Paie (PostgreSQL)
+SELECT COUNT(*) FROM payslips;
+```
+
+Les résultats attendus, la connexion depuis Python et le dépannage sont dans le [guide de restauration](guide_restauration_sources.md).
+
+## Contenu des bases
+
+| | ERP GesPro 7 | Comptabilité | Paie |
+|---|---|---|---|
+| Tables | 23 | 14 | 14 |
+| Lignes | environ 139 000 | environ 101 000 | environ 218 000 |
+| Période | janvier 2025 au 29 mai 2026 | janvier 2025 à mai 2026 | juin 2025 à mai 2026 |
+| Tables clés | `VTE_FACT`, `ACH_FACT`, `STK_MVT`, `CLI_CLIENT` | `ecriture`, `ligne_ecriture`, `tiers`, `plan_comptable` | `employees`, `payslips`, `payslip_lines`, `payroll_runs` |
+| Noms | abréviations françaises en majuscules (`CLI_NOM`) | français (`numero_compte`) | anglais (`gross_amount`) |
+| Documentation dans la base | aucune | tables et colonnes | tables seulement |
+
+Le détail des tables, des flux et des produits est dans la [présentation des sources](presentation_sources_calorvia.md). Le schéma relationnel de l'ERP (relations déduites des noms de colonnes) est dans [sql/gespro_erd.md](sql/gespro_erd.md).
+
+## Les liens entre les sources
+
+| Objet | ERP | Comptabilité | Paie |
+|---|---|---|---|
+| Facture client | `VTE_FACT.FAC_NUM` | `ecriture.reference_externe` (journal `VEN`) | |
+| Facture fournisseur | `ACH_FACT.AF_NUM_FRN` | `ecriture.reference_externe` (journal `ACH`) | |
+| Client, fournisseur, transporteur | `CLI_TVA`, `FRN_TVA`, `TRP_TVA` | `tiers.numero_tva` | |
+| Commercial | `VDR_VENDEUR.VDR_MATRICULE` | | `employees.employee_id` |
+| Compte comptable | `FAM_CPT_VENTE`, `FAM_CPT_ACHAT` | `plan_comptable.numero_compte` | `pay_elements.gl_account` |
+| Centre de coût | | `centre_analytique.code_centre` | `cost_centers.gl_cost_center` |
+| Site | `SOC_SITE.SIT_CODE` | `centre_analytique.site` | `work_sites.site_code` |
+| Calcul de paie | | `ecriture.reference_externe` (journal `SAL`) | `payroll_runs.run_id` |
+
+Les exemples chiffrés et les requêtes de jointure sont dans [docs/liens_entre_sources.md](docs/liens_entre_sources.md).
+
+## Pièges connus
+
+Les cas qui font échouer une requête ou donner un faux résultat :
+
+- **Formats de TVA** : `BE0236099757` en ERP, `BE 0236.099.757` en comptabilité. Normaliser avant de joindre ([détail](docs/liens_entre_sources.md#3-client-fournisseur-transporteur-par-le-n-de-tva)).
+- **Matricule** : `10398` en ERP, `M10398` en paie ([détail](docs/liens_entre_sources.md#4-commercial-erp--paie)).
+- **Doublons de référence** : la référence d'une facture fournisseur apparaît aussi dans les paiements du journal `BQ1`. Filtrer sur `code_journal` ([détail](docs/liens_entre_sources.md#2-facture-fournisseur-erp--compta)).
+- **Codes de site** : `NAM` en ERP et en comptabilité, `NAMUR` en paie ([détail](docs/liens_entre_sources.md#7-site-erp-compta-paie)).
+- **Écritures de paie** : `PAIE-2025xx` et `FR-2025xx` n'ont aucun `run_id`, et `RUN-12+RUN-10` regroupe deux runs ([détail](docs/liens_entre_sources.md#8-calcul-de-paie-paie--compta)).
+- **Chiffres qui divergent** : le chiffre d'affaires de mai 2026 n'est pas le même dans l'ERP et en comptabilité.
+- **Pas de jointure SQL entre les bases** : elles sont sur deux moteurs différents. L'agent interroge chaque source puis rapproche les résultats.
+
+## Questions d'exemple
+
+La section 5 de la [présentation des sources](presentation_sources_calorvia.md#5-questions-pour-démarrer) contient douze questions avec leur réponse attendue (chiffre d'affaires, stock, résultat net, effectifs, télétravail, commissions). Elles servent aux premiers tests : complétez-les avec les vôtres pour évaluer l'agent. Un exemple de données réelles et le raisonnement pour chaque question sont dans [docs/exemples_questions.md](docs/exemples_questions.md).
+
+## Données personnelles
+
+`employees` contient le numéro national, l'IBAN et l'adresse des travailleurs. Le compte `agent_ro` n'a pas accès à ces trois colonnes. Les salaires individuels restent lisibles : à l'agent de décider ce qu'il peut afficher, et à qui.
+
+## Structure du dépôt
+
+| Dossier ou fichier | Contenu |
+|---|---|
+| [guide_restauration_sources.md](guide_restauration_sources.md) | Monter les trois bases avec Docker, vérifier, se connecter. À lire en premier. |
+| [presentation_sources_calorvia.md](presentation_sources_calorvia.md) | Ce que contiennent les bases, les liens, douze questions pour démarrer. |
+| [projet_text2sql_enonce.md](projet_text2sql_enonce.md) | L'énoncé du projet. |
+| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions. |
+| [docker/](docker/) | `docker-compose.yml`, `.env.example` et les scripts de restauration. |
+| [sql/](sql/) | Les scripts des trois bases et le schéma de l'ERP. |
+| `fiches_paie/` | Les 7 298 fiches de paie en PDF, référencées par `payslips.pdf_path` (dossier ignoré par git). |
+| [explore/](explore/) | Scripts et notes d'exploration des bases. |
+| [src/](src/) | Code Python du projet. |

@@ -1,8 +1,10 @@
-"""Questions 1, 5 et 8 de la présentation, avec la réponse attendue.
+"""Les 12 questions de la présentation (section 5), avec la réponse attendue.
 
 Lancer : uv run explore/questions.py
+Les explications de chaque requête sont dans explore/notes.md.
 """
 import os
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -19,9 +21,9 @@ compta = create_engine(f"postgresql+psycopg://agent_ro:{pw}@localhost:5433/compt
 paie = create_engine(f"postgresql+psycopg://agent_ro:{pw}@localhost:5434/paie")
 
 
-def run(engine, sql):
+def run(engine, sql, **params):
     with engine.connect() as conn:
-        return conn.execute(text(sql)).fetchall()
+        return conn.execute(text(sql), params).fetchall()
 
 
 # Q1. CA net HT de mars 2026 (ERP) : les avoirs (FAC_TYPE = 'A') sont positifs, on les soustrait.
@@ -29,6 +31,40 @@ Q1 = """
 SELECT SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END)
 FROM VTE_FACT
 WHERE FAC_DT >= '2026-03-01' AND FAC_DT < '2026-04-01'
+"""
+
+# Q2. Unités de produits finis (ART_TYPE = 'PF') facturées à Distrinergie de janvier à mai 2026 (ERP).
+# On ne compte que les factures (FAC_TYPE = 'F') : les avoirs (270 unités) ne sont pas déduits.
+Q2 = """
+SELECT SUM(l.FL_QTE)
+FROM VTE_FACT f
+JOIN VTE_FACT_LIG l ON l.FAC_ID = f.FAC_ID
+JOIN ART_ARTICLE a ON a.ART_ID = l.ART_ID
+JOIN CLI_CLIENT c ON c.CLI_ID = f.CLI_ID
+WHERE c.CLI_NOM = N'Distrinergie SA'
+  AND a.ART_TYPE = 'PF'
+  AND f.FAC_TYPE = 'F'
+  AND f.FAC_DT >= '2026-01-01' AND f.FAC_DT < '2026-06-01'
+"""
+
+# Q3. Réception (REC) et retour au fournisseur (RET) du lot V-2544 (ERP, mouvements de stock).
+Q3 = """
+SELECT MVT_TYPE, CAST(MVT_DT AS DATE), MVT_QTE, MVT_REF
+FROM STK_MVT
+WHERE MVT_LOT = 'V-2544' AND MVT_TYPE IN ('REC', 'RET')
+ORDER BY MVT_DT
+"""
+
+# Q4. Réceptions de Kompra GmbH commentées début mars 2026 (ERP) : la palette manquante est dans le commentaire.
+Q4 = """
+SELECT r.REC_NUM, r.REC_DT, r.REC_COMMENT
+FROM ACH_RECEP r
+JOIN ACH_CDE c ON c.AC_ID = r.AC_ID
+JOIN FRN_FOURNISSEUR f ON f.FRN_ID = c.FRN_ID
+WHERE f.FRN_NOM = N'Kompra GmbH'
+  AND r.REC_DT BETWEEN '2026-03-01' AND '2026-03-15'
+  AND r.REC_COMMENT IS NOT NULL
+ORDER BY r.REC_DT
 """
 
 # Q5. Résultat net 2025 (compta) : produits - charges, sans l'écriture d'affectation du résultat.
@@ -39,6 +75,34 @@ JOIN ecriture e ON e.id_ecriture = l.id_ecriture
 WHERE e.date_ecriture BETWEEN '2025-01-01' AND '2025-12-31'
   AND LEFT(l.numero_compte, 1) IN ('6', '7')
   AND e.libelle NOT ILIKE 'Affectation%'
+"""
+
+# Q6. EBITDA de mars 2026 (compta) : produits (classe 7) et charges (classe 6), hors amortissements (630000),
+# provisions (637000, 637100), charges financières (650000, 657000), impôt (670000) et affectation (693000).
+# La marge se calcule sur le CA des comptes 700xxx et 705000.
+Q6 = """
+SELECT
+  SUM(CASE WHEN LEFT(l.numero_compte, 1) = '7'
+             OR (LEFT(l.numero_compte, 1) = '6'
+                 AND l.numero_compte NOT IN ('630000', '637000', '637100', '650000', '657000', '670000', '693000'))
+           THEN l.credit - l.debit END) AS ebitda,
+  SUM(CASE WHEN LEFT(l.numero_compte, 3) IN ('700', '705') THEN l.credit - l.debit END) AS ca
+FROM ligne_ecriture l
+JOIN ecriture e ON e.id_ecriture = l.id_ecriture
+WHERE e.date_ecriture BETWEEN '2026-03-01' AND '2026-03-31'
+"""
+
+# Q7. Amortissements comptabilisés en 2025 (compta) : même total dans la table amortissement
+# et sur le compte 630000 du grand livre.
+Q7 = """
+SELECT SUM(montant) FROM amortissement WHERE code_periode LIKE '2025-%'
+"""
+Q7_GRAND_LIVRE = """
+SELECT SUM(l.debit - l.credit)
+FROM ligne_ecriture l
+JOIN ecriture e ON e.id_ecriture = l.id_ecriture
+WHERE l.numero_compte = '630000'
+  AND e.date_ecriture BETWEEN '2025-01-01' AND '2025-12-31'
 """
 
 # Q8. Effectif sous contrat au 31/05/2026 par site (paie) : le site vient du département.
@@ -52,16 +116,111 @@ GROUP BY d.site_code
 ORDER BY d.site_code
 """
 
+# Q9. Absence pour accident du travail (code ACC) à Gand (GENT) en novembre 2025 (paie).
+Q9 = """
+SELECT t.employee_id, COUNT(*), MIN(t.work_date), MAX(t.work_date)
+FROM timesheets t
+JOIN contracts c ON c.employee_id = t.employee_id
+                AND c.start_date <= t.work_date
+                AND (c.end_date IS NULL OR c.end_date >= t.work_date)
+JOIN departments d ON d.department_code = c.department_code
+WHERE t.absence_code = 'ACC'
+  AND d.site_code = 'GENT'
+  AND t.work_date BETWEEN '2025-11-01' AND '2025-11-30'
+GROUP BY t.employee_id
+"""
+
+# Q10. Jours de télétravail (work_location = 'TELE') en avril et mai 2026 (paie).
+Q10 = """
+SELECT to_char(work_date, 'YYYY-MM'), COUNT(*)
+FROM timesheets
+WHERE work_location = 'TELE'
+  AND work_date >= '2026-04-01' AND work_date < '2026-06-01'
+GROUP BY 1
+ORDER BY 1
+"""
+
+# Q11. CA de mai 2026 : ERP (factures - avoirs) contre compta (journal VEN, comptes de produits).
+Q11_ERP = """
+SELECT SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END)
+FROM VTE_FACT
+WHERE FAC_DT >= '2026-05-01' AND FAC_DT < '2026-06-01'
+"""
+Q11_COMPTA = """
+SELECT SUM(l.credit - l.debit)
+FROM ligne_ecriture l
+JOIN ecriture e ON e.id_ecriture = l.id_ecriture
+WHERE e.code_journal = 'VEN'
+  AND e.date_ecriture BETWEEN '2026-05-01' AND '2026-05-31'
+  AND LEFT(l.numero_compte, 1) = '7'
+"""
+# Explication de l'écart : documents ERP pas encore transférés en compta (FAC_STATUT = 'EMISE').
+Q11_NON_TRANSFERE = """
+SELECT SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END)
+FROM VTE_FACT
+WHERE FAC_DT >= '2026-05-01' AND FAC_DT < '2026-06-01' AND FAC_STATUT = 'EMISE'
+"""
+
+# Q12. Commission de Joris Claes sur la paie de mars 2026 (paie) et sa base (ERP).
+# Lien ERP-paie : employee_id = 'M' || VDR_MATRICULE. La commission porte sur les ventes du mois précédent.
+Q12_PAIE = """
+SELECT l.amount, l.quantity, l.rate
+FROM payslips p
+JOIN payslip_lines l ON l.payslip_id = p.payslip_id
+JOIN payroll_runs r ON r.run_id = p.run_id
+WHERE p.employee_id = (SELECT employee_id FROM employees WHERE last_name = 'Claes' AND first_name = 'Joris')
+  AND r.run_type = 'MENSUEL'
+  AND r.period_month = '2026-03-01'
+  AND l.element_code = 'COMMISSION'
+"""
+Q12_ERP = """
+SELECT SUM(CASE WHEN f.FAC_TYPE = 'A' THEN -f.FAC_MT_HT ELSE f.FAC_MT_HT END)
+FROM VTE_FACT f
+JOIN CLI_CLIENT c ON c.CLI_ID = f.CLI_ID
+JOIN VDR_VENDEUR v ON v.VDR_ID = c.VDR_ID
+WHERE v.VDR_NOM = N'CLAES' AND v.VDR_PRENOM = N'Joris'
+  AND f.FAC_DT >= '2026-02-01' AND f.FAC_DT < '2026-03-01'
+"""
+
+
+def verdict(label, obtenu, attendu):
+    print(f"{label:<5}: {obtenu} | attendu {attendu} -> {'OK' if obtenu == attendu else 'ECART'}")
+
+
 if __name__ == "__main__":
-    q1 = run(erp, Q1)[0][0]
-    print("Q1 CA mars 2026   :", q1, "| attendu", Decimal("13599646.63"),
-          "->", "OK" if q1 == Decimal("13599646.63") else "ECART")
+    verdict("Q1", run(erp, Q1)[0][0], Decimal("13599646.63"))
+    verdict("Q2", run(erp, Q2)[0][0], Decimal("1230.00"))
 
-    q5 = run(compta, Q5)[0][0]
-    print("Q5 résultat 2025  :", q5, "| attendu", Decimal("5412000.00"),
-          "->", "OK" if q5 == Decimal("5412000.00") else "ECART")
+    q3 = [(t, d, q) for t, d, q, _ in run(erp, Q3)]
+    verdict("Q3", q3, [("REC", date(2025, 11, 19), Decimal("600")),
+                       ("RET", date(2025, 12, 3), Decimal("-386"))])
 
-    q8 = {site: n for site, n in run(paie, Q8)}
-    attendu = {"GENT": 190, "HERSTAL": 6, "NAMUR": 126, "SENEFFE": 287}
-    print("Q8 effectif       :", q8, "| attendu", attendu,
-          "->", "OK" if q8 == attendu else "ECART")
+    q4 = run(erp, Q4)
+    verdict("Q4", (q4[0][1], "20 compresseurs" in q4[0][2], q4[1][1]),
+            (date(2026, 3, 3), True, date(2026, 3, 10)))
+
+    verdict("Q5", run(compta, Q5)[0][0], Decimal("5412000.00"))
+
+    ebitda, ca = run(compta, Q6)[0]
+    verdict("Q6", (ebitda, round(ebitda / ca * 100, 1)), (Decimal("1278366.78"), Decimal("9.4")))
+
+    verdict("Q7", run(compta, Q7)[0][0], Decimal("3310589.37"))
+    verdict("Q7 GL", run(compta, Q7_GRAND_LIVRE)[0][0], Decimal("3310589.37"))
+
+    verdict("Q8", {s: n for s, n in run(paie, Q8)},
+            {"GENT": 190, "HERSTAL": 6, "NAMUR": 126, "SENEFFE": 287})
+
+    q9 = run(paie, Q9)
+    verdict("Q9", [(n, a, b) for _, n, a, b in q9], [(12, date(2025, 11, 13), date(2025, 11, 28))])
+
+    verdict("Q10", {m: n for m, n in run(paie, Q10)}, {"2026-04": 292, "2026-05": 531})
+
+    q11_erp = run(erp, Q11_ERP)[0][0]
+    q11_compta = run(compta, Q11_COMPTA)[0][0]
+    verdict("Q11", (q11_erp, q11_compta), (Decimal("11299581.08"), Decimal("10947075.29")))
+    print("      écart", q11_erp - q11_compta,
+          "| documents ERP non transférés (EMISE)", run(erp, Q11_NON_TRANSFERE)[0][0])
+
+    montant, base, taux = run(paie, Q12_PAIE)[0]
+    verdict("Q12", (montant, base, taux, run(erp, Q12_ERP)[0][0]),
+            (Decimal("731.38"), Decimal("731384.61"), Decimal("0.1000"), Decimal("731384.61")))
