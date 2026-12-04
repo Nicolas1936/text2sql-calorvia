@@ -28,7 +28,7 @@ Cocher une case dans le même commit que le code correspondant.
 - [X] `find_values` : chercher une valeur dans les colonnes texte, sans tenir compte de la casse ([détail](find_values.md))
 - [ ] `journal.py` : journaliser chaque requête (question, SQL, source, durée, nombre de lignes, erreur) dans le PostgreSQL du cours (port 5432)
 - [X] Tests de la validation : `test_validation.py` (35 tests)
-- [ ] Tests de la lecture seule : `test_readonly.py` (une écriture doit être refusée même si la validation est contournée)
+- [X] Tests de la lecture seule : `test_readonly.py` (15 tests, une écriture doit être refusée même si la validation est contournée, [détail](lecture_seule.md))
 - [ ] Pull request `feat/mcp` vers `main`, puis tag `v0.2-mcp`
 
 Demandé par l'[énoncé](../projet_text2sql_enonce.md#les-outils), pas encore fait :

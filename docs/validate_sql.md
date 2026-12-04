@@ -135,7 +135,7 @@ execute_sql("paie", "SELECT * FROM employees")
 - une colonne inconnue, avec et sans alias ;
 - une colonne qui existe, mais dans une autre table.
 
-Avec les 21 tests précédents (`SELECT` seul, limite de lignes...), `uv run pytest -v` donne 33 tests réussis. Avec le vrai schéma, les 16 requêtes de référence des 12 questions ([explore/questions.py](../explore/questions.py)) sont toutes acceptées.
+Avec les 23 autres tests (`SELECT` seul, limite de lignes, erreur de syntaxe...), `test_validation.py` compte 35 tests. La lecture seule, quand la validation est contournée, est testée à part : [lecture_seule.md](lecture_seule.md). Avec le vrai schéma, les 16 requêtes de référence des 12 questions ([explore/questions.py](../explore/questions.py)) sont toutes acceptées.
 
 ## Limites et pistes
 

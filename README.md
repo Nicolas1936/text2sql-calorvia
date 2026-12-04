@@ -119,10 +119,15 @@ Les protections empilées :
 
 1. [validation.py](src/calorvia_t2sql/mcp_server/validation.py) (sqlglot) : un seul `SELECT`, pas de `SELECT ... INTO`, tables et colonnes existantes, limite de lignes ajoutée ou réduite (`TOP` ou `LIMIT` selon le dialecte).
 2. Le compte `agent_ro` n'a que des droits de lecture.
-3. PostgreSQL : transaction en lecture seule et `statement_timeout`. SQL Server n'a pas d'équivalent : il repose sur les protections 1 et 2, plus le timeout du driver.
+3. PostgreSQL : transaction en lecture seule et `statement_timeout`. SQL Server n'a pas d'équivalent : il repose sur les protections 1 et 2, plus le timeout du driver. Une requête qui contourne la validation peut annuler la lecture seule (`SET TRANSACTION READ WRITE`) : les droits de la protection 2 refusent alors l'écriture ([détail](docs/lecture_seule.md)).
 4. Un `rollback` à la fin de chaque requête, et un plafond de lignes à la lecture.
 
-Les tests de la validation (35 tests) : `uv run pytest -v`. L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
+Les tests : `uv run pytest -v --tb=short`.
+
+- [tests/test_validation.py](tests/test_validation.py) (35 tests) vérifie la validation, sans base.
+- [tests/test_readonly.py](tests/test_readonly.py) (15 tests) contourne la validation et vérifie que chaque base refuse les écritures. Il a besoin des trois bases ; les tests d'une base arrêtée sont sautés. Détail : [docs/lecture_seule.md](docs/lecture_seule.md).
+
+L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
 
 ## Données personnelles
 
@@ -135,7 +140,7 @@ Les tests de la validation (35 tests) : `uv run pytest -v`. L'avancement du proj
 | [guide_restauration_sources.md](guide_restauration_sources.md) | Monter les trois bases avec Docker, vérifier, se connecter. À lire en premier. |
 | [presentation_sources_calorvia.md](presentation_sources_calorvia.md) | Ce que contiennent les bases, les liens, douze questions pour démarrer. |
 | [projet_text2sql_enonce.md](projet_text2sql_enonce.md) | L'énoncé du projet. |
-| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [feuille de route](docs/feuille_de_route.md). |
+| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [feuille de route](docs/feuille_de_route.md). |
 | [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie). Lit le fichier `.env` de la racine. |
 | [.env.template](.env.template) | Modèle du fichier `.env` (mots de passe, ports, adresses des modèles). |
 | [docker/](docker/) | Scripts de restauration appelés par `docker-compose.yml`. |
@@ -143,4 +148,4 @@ Les tests de la validation (35 tests) : `uv run pytest -v`. L'avancement du proj
 | `fiches_paie/` | Les 7 298 fiches de paie en PDF, référencées par `payslips.pdf_path` (dossier ignoré par git). |
 | [explore/](explore/) | Scripts et notes d'exploration des bases. |
 | [src/](src/) | Code Python du projet : configuration (`config.py`) et serveur MCP (`mcp_server/`). |
-| [tests/](tests/) | Tests `pytest` (validation du SQL). |
+| [tests/](tests/) | Tests `pytest` : validation du SQL, lecture seule des bases. |
