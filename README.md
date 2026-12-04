@@ -109,7 +109,7 @@ Le serveur [src/calorvia_t2sql/mcp_server/server.py](src/calorvia_t2sql/mcp_serv
 | Outil | Rôle |
 |---|---|
 | `list_sources` | Les sources et leur dialecte SQL (`tsql` ou `postgres`). |
-| `list_tables` | Les tables d'une source. |
+| `list_tables` | Les tables d'une source, avec leur nombre de lignes (`COUNT(*)` exact, compté une fois par source au premier appel). |
 | `get_table_card` | Fiche d'une table : description, colonnes (type, commentaire) et 3 lignes d'exemple. Seules les colonnes accessibles à `agent_ro` apparaissent. Détail et exemples : [docs/get_table_card.md](docs/get_table_card.md). |
 | `find_values` | Cherche un texte (nom, numéro de facture, lot) dans les colonnes texte d'une source, sans tenir compte de la casse. Renvoie la table, la colonne et jusqu'à 5 orthographes exactes. Détail et exemples : [docs/find_values.md](docs/find_values.md). |
 | `validate_sql` | Vérifie une requête sans l'exécuter. Renvoie la requête telle qu'elle sera exécutée, ou la raison du refus (table inconnue avec des noms proches, colonne inconnue...) pour que l'agent corrige. Détail et exemples : [docs/validate_sql.md](docs/validate_sql.md). |

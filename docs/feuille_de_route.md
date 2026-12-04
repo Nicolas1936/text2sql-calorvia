@@ -20,7 +20,7 @@ Cocher une case dans le même commit que le code correspondant.
 ## Étape 2 : le serveur MCP (tag `v0.2-mcp`, branche `feat/mcp`)
 
 - [X] `list_sources` : les sources et leur dialecte
-- [X] `list_tables` : les tables d'une source
+- [X] `list_tables` : les tables d'une source et leur nombre de lignes
 - [X] `validation.py` : un seul `SELECT`, pas de `INTO`, tables et colonnes existantes, limite de lignes (sqlglot)
 - [X] `validate_sql` : vérifier une requête sans l'exécuter, avec des messages qui aident l'agent à corriger ([détail](validate_sql.md))
 - [X] `execute_sql` : lecture seule, timeout, plafond de lignes (timeouts vérifiés sur PostgreSQL et SQL Server)
@@ -33,7 +33,6 @@ Cocher une case dans le même commit que le code correspondant.
 
 Demandé par l'[énoncé](../projet_text2sql_enonce.md#les-outils), pas encore fait :
 
-- [ ] `list_tables` : le nombre de lignes de chaque table
 - [ ] `get_table_card` : clés primaires et étrangères, nombre de lignes, valeurs distinctes des colonnes de codes (les termes de l'ontologie viendront à l'étape 3)
 - [ ] Décider la règle des données personnelles (exemples et recherches dans la paie)
 

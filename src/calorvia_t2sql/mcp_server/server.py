@@ -73,7 +73,7 @@ def _row_counts(source: str) -> dict[tuple[str, str], int]:
 
 @mcp.tool()
 def list_tables(source: str) -> list[dict]:
-    """Liste les tables d'une source ('erp', 'compta' ou 'paie')."""
+    """Liste les tables d'une source ('erp', 'compta' ou 'paie'), avec leur nombre de lignes."""
     _check_source(source)
     sql = """
         SELECT table_schema, table_name
