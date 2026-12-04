@@ -55,6 +55,22 @@ def _schema(source: str) -> dict:
         schema.setdefault(sch, {}).setdefault(table, {})[column] = data_type
     return schema
 
+@cache
+def _row_counts(source: str) -> dict[tuple[str, str], int]:
+    """Nombre de lignes de chaque table, {(schéma, table): n}, compté une seule fois.
+
+    COUNT(*) est exact et le même dans les deux moteurs ; les bases ne changent pas
+    pendant le projet, donc @cache suffit (redémarrer le serveur si elles changent).
+    """
+    quote = engines[source].dialect.identifier_preparer.quote
+    counts = {}
+    with engines[source].connect() as conn:
+        for schema, tables in _schema(source).items():
+            for name in tables:
+                sql = f"SELECT COUNT(*) FROM {quote(schema)}.{quote(name)}"
+                counts[(schema, name)] = conn.execute(text(sql)).scalar()
+    return counts
+
 @mcp.tool()
 def list_tables(source: str) -> list[dict]:
     """Liste les tables d'une source ('erp', 'compta' ou 'paie')."""
@@ -68,7 +84,11 @@ def list_tables(source: str) -> list[dict]:
     """
     with engines[source].connect() as conn:
         rows = conn.execute(text(sql)).fetchall()
-    return [{"schema": schema, "table": table} for schema, table in rows]
+    counts = _row_counts(source)
+    return [
+        {"schema": schema, "table": table, "row_count": counts.get((schema, table))}
+        for schema, table in rows
+    ]
 
 
 def _jsonable(value):
