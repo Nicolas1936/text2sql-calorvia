@@ -57,6 +57,11 @@ def _jsonable(value):
         return value.isoformat()
     return value
 
+def _protect(conn, dialect: str) -> None:
+    """PostgreSQL : transaction en lecture seule et durée maximale par requête."""
+    if dialect == "postgres":
+        conn.execute(text("SET TRANSACTION READ ONLY"))
+        conn.execute(text(f"SET LOCAL statement_timeout = {int(settings.query_timeout_s) * 1000}"))
 
 @mcp.tool()
 def execute_sql(source: str, sql: str) -> dict:
@@ -72,9 +77,7 @@ def execute_sql(source: str, sql: str) -> dict:
     try:
         # Sortie du `with` sans commit : SQLAlchemy fait un rollback, rien n'est jamais écrit.
         with engines[source].connect() as conn:
-            if dialect == "postgres":
-                conn.execute(text("SET TRANSACTION READ ONLY"))
-                conn.execute(text(f"SET LOCAL statement_timeout = {int(settings.query_timeout_s) * 1000}"))
+            _protect(conn, dialect)
             result = conn.execute(text(safe_sql))
             columns = list(result.keys())
             rows = result.fetchmany(settings.max_rows + 1)
@@ -148,6 +151,57 @@ def get_table_card(source: str, table: str) -> dict:
         "source": source, "schema": schema, "table": name, "description": description,
         "columns": columns, "sample_rows": sample["rows"],
     }
+    
+
+# Types de colonnes texte, dans les deux moteurs (information_schema.columns.data_type).
+TEXT_TYPES = {"character varying", "text", "character", "varchar", "nvarchar", "char", "nchar"}
+
+@mcp.tool()
+def find_values(source: str, value: str, table: str | None = None) -> list[dict]:
+    """Cherche un texte (nom de client, de fournisseur, code, lot, libellé...) dans les colonnes
+    texte d'une source, sans tenir compte de la casse. Renvoie les tables et colonnes où il
+    apparaît, avec jusqu'à 5 valeurs exactes. À utiliser avant d'écrire un WHERE sur un nom,
+    pour connaître la bonne colonne et l'orthographe exacte. `table` limite la recherche à une table.
+    """
+    _check_source(source)
+    value = value.strip()
+    if len(value) < 3:
+        raise ValueError("The value must have at least 3 characters.")
+    dialect = settings.sources[source]["dialect"]
+    engine = engines[source]
+    quote = engine.dialect.identifier_preparer.quote
+
+    # Tables autorisées : une seule si demandée (vérifiée par _find_table), sinon toutes.
+    if table:
+        tables = {_find_table(source, table)}
+    else:
+        tables = {(t["schema"], t["table"]) for t in list_tables(source)}
+
+    # % et _ sont des jokers de LIKE : on les neutralise pour chercher le texte tel quel.
+    escaped = value.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    params = {"pattern": f"%{escaped}%"}
+
+    found = []
+    with engine.connect() as conn:
+        _protect(conn, dialect)
+        columns = conn.execute(text(
+            "SELECT table_schema, table_name, column_name, data_type FROM information_schema.columns "
+            "ORDER BY table_schema, table_name, ordinal_position"
+        )).fetchall()
+        for schema, name, column, data_type in columns:
+            if (schema, name) not in tables or data_type not in TEXT_TYPES:
+                continue
+            # Noms de table et de colonne : lus dans le catalogue, jamais fournis par l'agent.
+            col, target = quote(column), f"{quote(schema)}.{quote(name)}"
+            where = f"LOWER({col}) LIKE :pattern ESCAPE '\\'"
+            if dialect == "tsql":
+                sql = f"SELECT DISTINCT TOP 5 {col} FROM {target} WHERE {where}"
+            else:
+                sql = f"SELECT DISTINCT {col} FROM {target} WHERE {where} LIMIT 5"
+            values = [v for (v,) in conn.execute(text(sql), params)]
+            if values:
+                found.append({"table": name, "column": column, "values": values})
+    return found
 
 if __name__ == "__main__":
     mcp.run()

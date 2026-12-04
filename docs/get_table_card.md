@@ -151,4 +151,4 @@ L'[énoncé](../projet_text2sql_enonce.md#les-outils) demande aussi, dans la fic
 Deux décisions restent ouvertes :
 
 - **Les données personnelles.** Les exemples de `employees` envoient au LLM le nom, la date de naissance et l'e-mail de 3 personnes. Le LLM tourne en local, mais l'énoncé demande une règle (section « Les données personnelles »). Une piste : pas de lignes d'exemple, ou des colonnes masquées, pour les tables de la paie.
-- **La casse des valeurs.** `find_values` devra chercher sans tenir compte de la casse et renvoyer l'orthographe exacte.
+- **La casse des valeurs.** Réglée par `find_values`, qui cherche sans tenir compte de la casse et renvoie l'orthographe exacte ([détail](find_values.md)).

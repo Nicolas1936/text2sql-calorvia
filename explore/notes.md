@@ -381,3 +381,25 @@ février 2026 (aucune facture n'a un commercial différent).
 
 **À mettre dans l'ontologie** : commission = taux (0,1 %) × ventes nettes facturées du mois
 précédent par les clients du commercial. Le matricule ERP + préfixe `M` donne l'employé en paie.
+
+## Pièges découverts avec `find_values` (4 décembre 2026)
+
+Ces cas ne viennent pas des 12 questions : ils sont apparus en testant l'outil `find_values`
+([docs/find_values.md](../docs/find_values.md)).
+
+- **Fournisseur Kompra en double (ERP).** `FRN_FOURNISSEUR` a deux fiches : `FRN_ID` 1
+  `Kompra GmbH` (TVA `DE811447093`) et `FRN_ID` 17 `KOMPRA GMBH (NE PAS UTILISER)`
+  (TVA `DE 811447093`, même numéro avec un espace). Les 57 commandes et 60 factures d'achat
+  sont toutes sur la fiche 1. Un `LIKE '%kompra%'` sur le nom ramène les deux fiches.
+- **Casse du client dans la banque (compta).** `mouvement_bancaire.contrepartie_nom` contient
+  `Distrinergie SA` et `DISTRINERGIE SA`, 27 lignes chacune. Une égalité stricte ne trouve que
+  la moitié des mouvements. Dans l'ERP (`CLI_CLIENT.CLI_NOM`) et dans `tiers.nom`, une seule
+  orthographe.
+- **Casse des noms de famille (paie).** `employees.last_name` contient par exemple `Claes` et
+  `CLAES` (96 noms sur 648 en majuscules).
+- **`NAMUR` n'est pas `Namur` (paie).** `NAMUR` est un code de site (`work_sites`,
+  `departments`, `cost_centers`) ; `Namur` est une ville de résidence (`employees.city`).
+
+**À mettre dans l'ontologie** : comparer les noms sans tenir compte de la casse
+(`LOWER(...)`), ou passer par une clé (numéro de TVA, `CLI_ID`, `employee_id`) ; ignorer les
+fiches marquées « NE PAS UTILISER » ; un site se filtre sur `site_code`, jamais sur la ville.
