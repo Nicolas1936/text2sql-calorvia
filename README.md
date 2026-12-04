@@ -122,7 +122,7 @@ Les protections empilées :
 3. PostgreSQL : transaction en lecture seule et `statement_timeout`. SQL Server n'a pas d'équivalent : il repose sur les protections 1 et 2, plus le timeout du driver.
 4. Un `rollback` à la fin de chaque requête, et un plafond de lignes à la lecture.
 
-Les tests de la validation (33 tests) : `uv run pytest -v`. L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
+Les tests de la validation (35 tests) : `uv run pytest -v`. L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
 
 ## Données personnelles
 
