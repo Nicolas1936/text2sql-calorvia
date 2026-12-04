@@ -9,7 +9,8 @@ from decimal import Decimal
 
 from sqlalchemy.exc import DBAPIError
 
-from calorvia_t2sql.mcp_server.validation import validate
+from calorvia_t2sql.mcp_server.validation import InvalidSQL, validate
+from functools import cache
 
 mcp = MCPServer("calorvia-sources")
 
@@ -32,6 +33,27 @@ def list_sources() -> list[dict]:
 def _check_source(source: str) -> None:
     if source not in engines:
         raise ValueError(f"Unknown source '{source}'. Available: {list(engines)}")
+
+@cache
+def _schema(source: str) -> dict:
+    """Schéma d'une source, {schéma: {table: {colonne: type}}}, lu une seule fois.
+
+    information_schema ne montre que les colonnes lisibles par agent_ro : une colonne
+    interdite (iban...) est donc refusée comme inconnue par la validation.
+    """
+    with engines[source].connect() as conn:
+        rows = conn.execute(text(
+            "SELECT c.table_schema, c.table_name, c.column_name, c.data_type "
+            "FROM information_schema.columns c "
+            "JOIN information_schema.tables t "
+            "  ON t.table_schema = c.table_schema AND t.table_name = c.table_name "
+            "WHERE t.table_type = 'BASE TABLE' "
+            "  AND c.table_schema NOT IN ('pg_catalog', 'information_schema', 'sys')"
+        )).fetchall()
+    schema = {}
+    for sch, table, column, data_type in rows:
+        schema.setdefault(sch, {}).setdefault(table, {})[column] = data_type
+    return schema
 
 @mcp.tool()
 def list_tables(source: str) -> list[dict]:
@@ -72,7 +94,7 @@ def execute_sql(source: str, sql: str) -> dict:
     """
     _check_source(source)
     dialect = settings.sources[source]["dialect"]
-    safe_sql = validate(sql, dialect, settings.max_rows + 1)   # lève InvalidSQL si refusé
+    safe_sql = validate(sql, dialect, settings.max_rows + 1, _schema(source))   # lève InvalidSQL si refusé
 
     try:
         # Sortie du `with` sans commit : SQLAlchemy fait un rollback, rien n'est jamais écrit.
@@ -202,6 +224,23 @@ def find_values(source: str, value: str, table: str | None = None) -> list[dict]
             if values:
                 found.append({"table": name, "column": column, "values": values})
     return found
+
+
+@mcp.tool()
+def validate_sql(source: str, sql: str) -> dict:
+    """Vérifie une requête SANS l'exécuter : un seul SELECT, tables et colonnes existantes,
+    limite de lignes. À appeler avant execute_sql. Renvoie {"valid": true, "sql": ...}
+    avec la requête telle qu'elle sera exécutée, ou {"valid": false, "error": ...}
+    avec la raison du refus, pour corriger la requête.
+    """
+    _check_source(source)
+    dialect = settings.sources[source]["dialect"]
+    try:
+        safe_sql = validate(sql, dialect, settings.max_rows, _schema(source))
+    except InvalidSQL as e:
+        return {"valid": False, "error": str(e)}
+    return {"valid": True, "sql": safe_sql}
+
 
 if __name__ == "__main__":
     mcp.run()

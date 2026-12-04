@@ -22,7 +22,7 @@ L'appel est `get_table_card(source, table)`, où `source` vaut `erp`, `compta` o
 3. **Exécuter avec des paramètres liés.** Le schéma et le nom passent par `:schema` et `:name`, jamais par concaténation : pas d'injection SQL possible. La requête du commentaire de table écrit `CAST(:schema AS text)` pour deux raisons :
    - PostgreSQL ne devine pas le type d'un paramètre passé à `format` ;
    - SQLAlchemy ne reconnaît pas `:schema::text` comme un paramètre.
-4. **Prendre 3 lignes d'exemple.** La requête liste les colonnes une à une. `quote` ne les met entre délimiteurs que si c'est nécessaire (`[STK_ETAT]` en SQL Server). La requête passe par `execute_sql`, donc par la validation sqlglot, la transaction en lecture seule et le timeout. Pour l'ERP, sqlglot traduit `LIMIT 3` en `TOP 3`.
+4. **Prendre 3 lignes d'exemple.** La requête liste les colonnes une à une. `quote` ne les met entre délimiteurs que si c'est nécessaire (`[STK_ETAT]` en SQL Server). La requête passe par `execute_sql`, donc par la validation sqlglot ([détail](validate_sql.md)), la transaction en lecture seule et le timeout. Pour l'ERP, sqlglot traduit `LIMIT 3` en `TOP 3`.
 5. **Renvoyer la fiche.** `_jsonable` convertit les montants en texte exact (`"97.000"`) et les dates au format ISO.
 
 ### Pourquoi jamais `SELECT *`

@@ -21,17 +21,18 @@ Cocher une case dans le même commit que le code correspondant.
 
 - [X] `list_sources` : les sources et leur dialecte
 - [X] `list_tables` : les tables d'une source
-- [X] `validation.py` : un seul `SELECT`, pas de `INTO`, limite de lignes (sqlglot)
+- [X] `validation.py` : un seul `SELECT`, pas de `INTO`, tables et colonnes existantes, limite de lignes (sqlglot)
+- [X] `validate_sql` : vérifier une requête sans l'exécuter, avec des messages qui aident l'agent à corriger ([détail](validate_sql.md))
 - [X] `execute_sql` : lecture seule, timeout, plafond de lignes (timeouts vérifiés sur PostgreSQL et SQL Server)
 - [X] `get_table_card` : colonnes, types et exemples d'une table ([détail](get_table_card.md))
 - [X] `find_values` : chercher une valeur dans les colonnes texte, sans tenir compte de la casse ([détail](find_values.md))
 - [ ] `journal.py` : journaliser chaque requête (question, SQL, source, durée, nombre de lignes, erreur) dans le PostgreSQL du cours (port 5432)
-- [ ] Tests : `test_validation.py`, `test_readonly.py` (une écriture doit être refusée même si la validation est contournée)
+- [X] Tests de la validation : `test_validation.py` (33 tests)
+- [ ] Tests de la lecture seule : `test_readonly.py` (une écriture doit être refusée même si la validation est contournée)
 - [ ] Pull request `feat/mcp` vers `main`, puis tag `v0.2-mcp`
 
 Demandé par l'[énoncé](../projet_text2sql_enonce.md#les-outils), pas encore fait :
 
-- [ ] `validate_sql` comme outil MCP : l'agent vérifie sa requête **avant** de l'exécuter. Ajouter le contrôle des tables et colonnes existantes
 - [ ] `list_tables` : le nombre de lignes de chaque table
 - [ ] `get_table_card` : clés primaires et étrangères, nombre de lignes, valeurs distinctes des colonnes de codes (les termes de l'ontologie viendront à l'étape 3)
 - [ ] Décider la règle des données personnelles (exemples et recherches dans la paie)

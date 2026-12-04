@@ -112,16 +112,17 @@ Le serveur [src/calorvia_t2sql/mcp_server/server.py](src/calorvia_t2sql/mcp_serv
 | `list_tables` | Les tables d'une source. |
 | `get_table_card` | Fiche d'une table : description, colonnes (type, commentaire) et 3 lignes d'exemple. Seules les colonnes accessibles à `agent_ro` apparaissent. Détail et exemples : [docs/get_table_card.md](docs/get_table_card.md). |
 | `find_values` | Cherche un texte (nom, numéro de facture, lot) dans les colonnes texte d'une source, sans tenir compte de la casse. Renvoie la table, la colonne et jusqu'à 5 orthographes exactes. Détail et exemples : [docs/find_values.md](docs/find_values.md). |
-| `execute_sql` | Exécute un `SELECT` validé : timeout de 30 s, 500 lignes au plus, indicateur `truncated`. |
+| `validate_sql` | Vérifie une requête sans l'exécuter. Renvoie la requête telle qu'elle sera exécutée, ou la raison du refus (table inconnue avec des noms proches, colonne inconnue...) pour que l'agent corrige. Détail et exemples : [docs/validate_sql.md](docs/validate_sql.md). |
+| `execute_sql` | Exécute un `SELECT`, après les mêmes contrôles que `validate_sql` : timeout de 30 s, 500 lignes au plus, indicateur `truncated`. |
 
 Les protections empilées :
 
-1. [validation.py](src/calorvia_t2sql/mcp_server/validation.py) (sqlglot) : un seul `SELECT`, pas de `SELECT ... INTO`, limite de lignes ajoutée ou réduite (`TOP` ou `LIMIT` selon le dialecte).
+1. [validation.py](src/calorvia_t2sql/mcp_server/validation.py) (sqlglot) : un seul `SELECT`, pas de `SELECT ... INTO`, tables et colonnes existantes, limite de lignes ajoutée ou réduite (`TOP` ou `LIMIT` selon le dialecte).
 2. Le compte `agent_ro` n'a que des droits de lecture.
 3. PostgreSQL : transaction en lecture seule et `statement_timeout`. SQL Server n'a pas d'équivalent : il repose sur les protections 1 et 2, plus le timeout du driver.
 4. Un `rollback` à la fin de chaque requête, et un plafond de lignes à la lecture.
 
-Les tests de la validation : `uv run pytest -v`. L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
+Les tests de la validation (33 tests) : `uv run pytest -v`. L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
 
 ## Données personnelles
 
@@ -134,7 +135,7 @@ Les tests de la validation : `uv run pytest -v`. L'avancement du projet est dans
 | [guide_restauration_sources.md](guide_restauration_sources.md) | Monter les trois bases avec Docker, vérifier, se connecter. À lire en premier. |
 | [presentation_sources_calorvia.md](presentation_sources_calorvia.md) | Ce que contiennent les bases, les liens, douze questions pour démarrer. |
 | [projet_text2sql_enonce.md](projet_text2sql_enonce.md) | L'énoncé du projet. |
-| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, [outil `get_table_card`](docs/get_table_card.md), [feuille de route](docs/feuille_de_route.md). |
+| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [feuille de route](docs/feuille_de_route.md). |
 | [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie). Lit le fichier `.env` de la racine. |
 | [.env.template](.env.template) | Modèle du fichier `.env` (mots de passe, ports, adresses des modèles). |
 | [docker/](docker/) | Scripts de restauration appelés par `docker-compose.yml`. |
