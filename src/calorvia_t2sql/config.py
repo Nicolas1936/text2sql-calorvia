@@ -1,5 +1,5 @@
 from urllib.parse import quote_plus
-
+from pathlib import Path
 from pydantic import computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -7,6 +7,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file='.env', extra='ignore')
 
+    # Base de l'application (journal) : service t2sql-postgres, port 5435
+    postgres_url: str | None = None
+    sql_statement_folder: Path = Path('./sql')
+    
     # Sources de données : compte en lecture seule
     agent_ro_password: str
     erp_host: str = '127.0.0.1'
