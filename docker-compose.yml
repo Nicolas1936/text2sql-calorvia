@@ -5,6 +5,7 @@
 #   Payroll           PostgreSQL 16     localhost:5434   database paie
 #   Application DB    PostgreSQL 17     localhost:5435   database calorvia_t2sql (pgvector)
 #   Embeddings        vLLM (bge-m3)     localhost:8001   profile "models"
+#   Reranker          vLLM (bge-rerank) localhost:8002   profile "models"
 #
 # Usage (from the project root):  cp .env.template .env   then   docker compose up -d
 # The databases are restored on the first start only. To start again from scratch: docker compose down -v
@@ -144,6 +145,44 @@ services:
       --host 0.0.0.0 --port 8001
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 20
+
+    # Reranker: BGE-Reranker-v2-M3 served by vLLM, on port 8002 (POST /v1/rerank)
+  t2sql-reranker:
+    image: vllm/vllm-openai:v0.34.0
+    container_name: t2sql-reranker
+    profiles: ["models"]
+    ports:
+      - "8002:8002"
+    volumes:
+      - ${MODELS_DIR:?MODELS_DIR missing in .env}:/models:ro
+      - vllm-cache:/root/.cache
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # vLLM measures the free GPU memory when it starts: two servers starting at the same time
+    # would distort each other's measure. The reranker waits until the embedder is ready.
+    depends_on:
+      t2sql-embedder:
+        condition: service_healthy
+    entrypoint: ["vllm", "serve"]
+    command: >
+      /models/rag/reranker/bge-reranker-v2-m3
+      --served-model-name bge-reranker-v2-m3
+      --gpu-memory-utilization 0.08
+      --max-model-len 2048
+      --enforce-eager
+      --host 0.0.0.0 --port 8002
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
       interval: 5s
       timeout: 3s
       start_period: 15s
