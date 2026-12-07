@@ -4,7 +4,7 @@
 
 ## Ce que renvoie l'outil
 
-L'appel est `validate_sql(source, sql)`, où `source` vaut `erp`, `compta` ou `paie`. La requête s'écrit dans le dialecte de la source : `tsql` pour l'ERP, `postgres` pour la compta et la paie (voir `list_sources`).
+L'appel est `validate_sql(source, sql, question=None)`, où `source` vaut `erp`, `compta` ou `paie`, et `question` la question de l'utilisateur, notée dans le [journal](journal.md). La requête s'écrit dans le dialecte de la source : `tsql` pour l'ERP, `postgres` pour la compta et la paie (voir `list_sources`).
 
 | Résultat | Contenu |
 |---|---|
@@ -145,4 +145,4 @@ Avec les 23 autres tests (`SELECT` seul, limite de lignes, erreur de syntaxe...)
 - **`UNION` est refusé.** Choix strict de départ : un `UNION` n'est pas un `exp.Select` pour sqlglot. À revoir si l'agent en a besoin.
 - **Le schéma est gardé en mémoire** jusqu'au redémarrage du serveur. Les bases ne changent pas pendant le projet ; si elles changeaient, il faudrait redémarrer le serveur.
 - **La validation vérifie les noms, pas le sens** : ni les valeurs (`'Distrinergie'`), ni les règles métier (avoir positif).
-- **Pas encore journalisé.** Les validations entreront dans le journal avec `journal.py`.
+- **Chaque validation est journalisée**, un refus avec le statut `refused` ([journal.md](journal.md)).

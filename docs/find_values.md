@@ -115,5 +115,5 @@ Les adresses ne sont pas reproduites ici : ce sont des données personnelles, fi
 - **Pas d'indicateur de troncature.** Au-delà de 5 valeurs, l'agent ne sait pas qu'il en manque. Piste : lire 6 valeurs et renvoyer `truncated`, comme `execute_sql`.
 - **Seules les colonnes texte sont parcourues.** Un identifiant numérique (`FAC_ID`) n'est pas trouvé. Les numéros de facture, de lot et les codes sont du texte, donc trouvés.
 - **Une source à la fois.** Pour savoir si un client est aussi en compta, l'agent appelle l'outil sur chaque source.
-- **Pas encore journalisé.** Les recherches entreront dans le journal avec `journal.py`.
+- **Pas journalisé.** Le [journal](journal.md) ne garde que le SQL écrit par l'agent. Chercher un nom dans la paie mériterait pourtant une trace : à trancher avec la règle des données personnelles.
 - **Les données personnelles.** Décision ouverte, commune avec `get_table_card` : exclure la paie, ou certaines colonnes, de la recherche.

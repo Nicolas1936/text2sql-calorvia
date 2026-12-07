@@ -22,7 +22,7 @@ Il n'y a pas de clé étrangère entre les bases : les liens sont des convention
 ## Prérequis
 
 - Docker et Docker Compose.
-- Les ports `1433`, `5433` et `5434` libres sur la machine.
+- Les ports `1433`, `5433`, `5434` et `5435` libres sur la machine.
 - Du temps au premier démarrage : le script de l'ERP fait 140 000 lignes.
 - Mac avec puce Apple : l'image SQL Server tourne en émulation `linux/amd64` (voir le guide de restauration).
 - Pour le code Python : [uv](https://docs.astral.sh/uv/) (voir `pyproject.toml`).
@@ -42,8 +42,9 @@ Les bases sont restaurées au premier démarrage seulement. Pour repartir de zé
 | ERP GesPro 7 | SQL Server 2022 | 1433 | `GESPRO` |
 | Comptabilité | PostgreSQL 16 | 5433 | `compta` |
 | Paie | PostgreSQL 16 | 5434 | `paie` |
+| Application (journal) | PostgreSQL 17 + pgvector | 5435 | `calorvia_t2sql` |
 
-Le compte à utiliser est `agent_ro` (lecture seule), avec le mot de passe `AGENT_RO_PASSWORD` du fichier `.env`.
+Pour les trois sources, le compte à utiliser est `agent_ro` (lecture seule), avec le mot de passe `AGENT_RO_PASSWORD` du fichier `.env`. La base de l'application n'est pas une source : elle garde le journal des requêtes, avec le compte `POSTGRES_USER` du `.env` ([détail](docs/journal.md)).
 
 Pour vérifier que tout fonctionne :
 
@@ -115,23 +116,27 @@ Le serveur [src/calorvia_t2sql/mcp_server/server.py](src/calorvia_t2sql/mcp_serv
 | `validate_sql` | Vérifie une requête sans l'exécuter. Renvoie la requête telle qu'elle sera exécutée, ou la raison du refus (table inconnue avec des noms proches, colonne inconnue...) pour que l'agent corrige. Détail et exemples : [docs/validate_sql.md](docs/validate_sql.md). |
 | `execute_sql` | Exécute un `SELECT`, après les mêmes contrôles que `validate_sql` : timeout de 30 s, 500 lignes au plus, indicateur `truncated`. |
 
+`validate_sql` et `execute_sql` acceptent un paramètre facultatif, `question` : la question de l'utilisateur, notée dans le journal avec le SQL.
+
 Les protections empilées :
 
 1. [validation.py](src/calorvia_t2sql/mcp_server/validation.py) (sqlglot) : un seul `SELECT`, pas de `SELECT ... INTO`, tables et colonnes existantes, limite de lignes ajoutée ou réduite (`TOP` ou `LIMIT` selon le dialecte).
 2. Le compte `agent_ro` n'a que des droits de lecture.
 3. PostgreSQL : transaction en lecture seule et `statement_timeout`. SQL Server n'a pas d'équivalent : il repose sur les protections 1 et 2, plus le timeout du driver. Une requête qui contourne la validation peut annuler la lecture seule (`SET TRANSACTION READ WRITE`) : les droits de la protection 2 refusent alors l'écriture ([détail](docs/lecture_seule.md)).
 4. Un `rollback` à la fin de chaque requête, et un plafond de lignes à la lecture.
+5. [journal.py](src/calorvia_t2sql/mcp_server/journal.py) : chaque appel à `validate_sql` et `execute_sql` laisse une ligne dans la base de l'application (question, SQL, source, statut, erreur, nombre de lignes, durée). S'il ne répond pas, la requête passe quand même ([détail](docs/journal.md)).
 
 Les tests : `uv run pytest -v --tb=short`.
 
 - [tests/test_validation.py](tests/test_validation.py) (35 tests) vérifie la validation, sans base.
 - [tests/test_readonly.py](tests/test_readonly.py) (15 tests) contourne la validation et vérifie que chaque base refuse les écritures. Il a besoin des trois bases ; les tests d'une base arrêtée sont sautés. Détail : [docs/lecture_seule.md](docs/lecture_seule.md).
+- [tests/test_journal.py](tests/test_journal.py) (5 tests) vérifie que chaque requête est notée et qu'une panne du journal ne bloque pas l'agent. Les autres tests n'écrivent pas dans le journal ([tests/conftest.py](tests/conftest.py)). Détail : [docs/journal.md](docs/journal.md#les-tests).
 
 L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
 
 ## Données personnelles
 
-`employees` contient le numéro national, l'IBAN et l'adresse des travailleurs. Le compte `agent_ro` n'a pas accès à ces trois colonnes. Les salaires individuels restent lisibles : à l'agent de décider ce qu'il peut afficher, et à qui.
+`employees` contient le numéro national, l'IBAN et l'adresse des travailleurs. Le compte `agent_ro` n'a pas accès à ces trois colonnes. Les salaires individuels restent lisibles : à l'agent de décider ce qu'il peut afficher, et à qui. Le journal des requêtes ne copie pas les résultats, seulement leur nombre de lignes ; mais une question ou un `WHERE` peut contenir un nom ([détail](docs/journal.md#les-données-personnelles)).
 
 ## Structure du dépôt
 
@@ -140,12 +145,12 @@ L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
 | [guide_restauration_sources.md](guide_restauration_sources.md) | Monter les trois bases avec Docker, vérifier, se connecter. À lire en premier. |
 | [presentation_sources_calorvia.md](presentation_sources_calorvia.md) | Ce que contiennent les bases, les liens, douze questions pour démarrer. |
 | [projet_text2sql_enonce.md](projet_text2sql_enonce.md) | L'énoncé du projet. |
-| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [feuille de route](docs/feuille_de_route.md). |
-| [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie). Lit le fichier `.env` de la racine. |
+| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [journal des requêtes](docs/journal.md), [feuille de route](docs/feuille_de_route.md). |
+| [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie) et la base de l'application (journal). Lit le fichier `.env` de la racine. |
 | [.env.template](.env.template) | Modèle du fichier `.env` (mots de passe, ports, adresses des modèles). |
-| [docker/](docker/) | Scripts de restauration appelés par `docker-compose.yml`. |
-| [sql/](sql/) | Les scripts des trois bases et le schéma de l'ERP. |
+| [docker/](docker/) | Scripts appelés par `docker-compose.yml` : restauration des sources, activation de pgvector dans la base de l'application. |
+| [sql/](sql/) | Les scripts des trois bases, le schéma de l'ERP, et `schema.sql` : les tables de l'application. |
 | `fiches_paie/` | Les 7 298 fiches de paie en PDF, référencées par `payslips.pdf_path` (dossier ignoré par git). |
 | [explore/](explore/) | Scripts et notes d'exploration des bases. |
-| [src/](src/) | Code Python du projet : configuration (`config.py`) et serveur MCP (`mcp_server/`). |
-| [tests/](tests/) | Tests `pytest` : validation du SQL, lecture seule des bases. |
+| [src/](src/) | Code Python du projet : configuration (`config.py`), accès à la base de l'application (`db.py`) et serveur MCP (`mcp_server/`). |
+| [tests/](tests/) | Tests `pytest` : validation du SQL, lecture seule des bases, journal des requêtes. |
