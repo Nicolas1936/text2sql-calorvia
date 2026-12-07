@@ -4,7 +4,7 @@ from pathlib import Path
 
 import os
 
-load_dotenv(Path(__file__).resolve().parent.parent / "docker" / ".env")
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 pw = os.environ["AGENT_RO_PASSWORD"]
 

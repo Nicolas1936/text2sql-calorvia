@@ -1,0 +1,62 @@
+# Feuille de route
+
+Un agent reçoit une question en français, écrit du SQL, l'exécute sur la bonne base et répond. Le serveur MCP est la porte d'entrée sécurisée vers les bases : l'agent ne les touche jamais directement.
+
+```
+Question -> Agent (LLM) -> Serveur MCP -> Bases (ERP, compta, paie)
+                 ^              ^
+            ontologie     validation + lecture seule
+```
+
+Cocher une case dans le même commit que le code correspondant.
+
+## Étape 1 : les sources (tag `v0.1-sources`)
+
+- [X] Docker : ERP (SQL Server), compta et paie (PostgreSQL)
+- [X] Compte `agent_ro` en lecture seule
+- [X] Les 12 questions de la présentation vérifiées (`explore/questions.py`, `explore/notes.md`)
+- [X] Configuration avec pydantic-settings, un seul `.env` à la racine
+
+## Étape 2 : le serveur MCP (tag `v0.2-mcp`, branche `feat/mcp`)
+
+- [X] `list_sources` : les sources et leur dialecte
+- [X] `list_tables` : les tables d'une source et leur nombre de lignes
+- [X] `validation.py` : un seul `SELECT`, pas de `INTO`, tables et colonnes existantes, limite de lignes (sqlglot)
+- [X] `validate_sql` : vérifier une requête sans l'exécuter, avec des messages qui aident l'agent à corriger ([détail](validate_sql.md))
+- [X] `execute_sql` : lecture seule, timeout, plafond de lignes (timeouts vérifiés sur PostgreSQL et SQL Server)
+- [X] `get_table_card` : colonnes, types, clés primaire et étrangères, nombre de lignes, valeurs des colonnes de codes et exemples d'une table ([détail](get_table_card.md))
+- [X] `find_values` : chercher une valeur dans les colonnes texte, sans tenir compte de la casse ([détail](find_values.md))
+- [X] `journal.py` : journaliser chaque requête (question, SQL, source, durée, nombre de lignes, erreur) dans la base de l'application (PostgreSQL 17 + pgvector, port 5435) ([détail](journal.md))
+- [X] Tests de la validation : `test_validation.py` (35 tests)
+- [X] Tests de la lecture seule : `test_readonly.py` (15 tests, une écriture doit être refusée même si la validation est contournée, [détail](lecture_seule.md))
+- [X] Tests du journal : `test_journal.py` (5 tests)
+- [X] Tests de `get_table_card` : `test_table_card.py` (14 tests)
+- [X] Décider la règle des données personnelles : pour l'instant, aucune rémunération individuelle, seulement des totaux (7 décembre 2026, à revoir)
+- [ ] Pull request `feat/mcp` vers `main`, puis tag `v0.2-mcp`
+
+## Étape 3 : l'ontologie (tag `v0.3-ontologie`)
+
+Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (avoirs positifs, écriture d'affectation du résultat, site via `departments.site_code`, définition de l'EBITDA...).
+
+- [ ] Partir de `explore/notes.md`
+- [ ] Générer l'ontologie avec l'outil d'auto-ontologie NVIDIA (traiter le cas SQL Server)
+- [ ] Relire et corriger à la main
+- [ ] `get_table_card` : ajouter les termes de l'ontologie liés à la table
+
+## Étape 4 : l'agent (tag `v0.4-agent`)
+
+- [ ] Appliquer la règle des données personnelles avant de brancher l'agent : contrôle dans `validation.py` et ses tests, pas de lignes d'exemple pour les tables de la paie qui contiennent des personnes, journaliser `find_values`
+- [ ] Agent LangGraph ou n8n : choisir la source, écrire le SQL, appeler les outils MCP, corriger après une erreur, rédiger la réponse
+- [ ] API compatible OpenAI (port 9000), pour l'assembler plus tard avec `calorvia_rag`
+
+## Étape 5 : l'évaluation
+
+- [ ] Jeu d'au moins 40 questions avec réponses attendues (les 12 questions en sont la base)
+- [ ] Script qui passe les questions à l'agent et compte les bonnes réponses
+
+## Étape 6 : la clôture (tag `v1.0`)
+
+- [ ] `RAPPORT.md` : choix, résultats, limites, sécurité
+- [ ] README final
+- [ ] Bonus : graphiques, mémoire
+- [ ] Inviter le formateur comme collaborateur GitHub

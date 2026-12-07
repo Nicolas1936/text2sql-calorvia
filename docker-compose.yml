@@ -1,10 +1,11 @@
 # Calorvia SA: the three data sources of the text-to-SQL project.
 #
-#   ERP GesPro 7      SQL Server 2022   localhost:14330  database GESPRO
+#   ERP GesPro 7      SQL Server 2022   localhost:1433   database GESPRO
 #   Accounting        PostgreSQL 16     localhost:5433   database compta
 #   Payroll           PostgreSQL 16     localhost:5434   database paie
+#   Application DB    PostgreSQL 17     localhost:5435   database calorvia_t2sql (pgvector)
 #
-# Usage (from this folder):  cp .env.example .env   then   docker compose up -d
+# Usage (from the project root):  cp .env.template .env   then   docker compose up -d
 # The databases are restored on the first start only. To start again from scratch: docker compose down -v
 
 name: calorvia-sources
@@ -43,8 +44,8 @@ services:
       AGENT_RO_PASSWORD: ${AGENT_RO_PASSWORD}
       FORCE_RESTORE: ${FORCE_RESTORE:-0}
     volumes:
-      - ../sql/01_erp_gespro_sqlserver.sql:/restore/01_erp_gespro_sqlserver.sql:ro
-      - ./sqlserver/restore_erp.sh:/restore/restore_erp.sh:ro
+      - ./sql/01_erp_gespro_sqlserver.sql:/restore/01_erp_gespro_sqlserver.sql:ro
+      - ./docker/sqlserver/restore_erp.sh:/restore/restore_erp.sh:ro
     entrypoint: ["/bin/bash", "/restore/restore_erp.sh"]
     restart: "no"
 
@@ -60,8 +61,8 @@ services:
       - "5433:5432"
     volumes:
       - compta-data:/var/lib/postgresql/data
-      - ./postgres/00_create_role.sh:/docker-entrypoint-initdb.d/00_create_role.sh:ro
-      - ../sql/02_compta_postgres.sql:/docker-entrypoint-initdb.d/10_compta.sql:ro
+      - ./docker/postgres/00_create_role.sh:/docker-entrypoint-initdb.d/00_create_role.sh:ro
+      - ./sql/02_compta_postgres.sql:/docker-entrypoint-initdb.d/10_compta.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d compta"]
       interval: 5s
@@ -80,10 +81,30 @@ services:
       - "5434:5432"
     volumes:
       - paie-data:/var/lib/postgresql/data
-      - ./postgres/00_create_role.sh:/docker-entrypoint-initdb.d/00_create_role.sh:ro
-      - ../sql/03_paie_postgres.sql:/docker-entrypoint-initdb.d/10_paie.sql:ro
+      - ./docker/postgres/00_create_role.sh:/docker-entrypoint-initdb.d/00_create_role.sh:ro
+      - ./sql/03_paie_postgres.sql:/docker-entrypoint-initdb.d/10_paie.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d paie"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Application database: query journal now, then experiments and conversations.
+  # pgvector for the ontology or the agent's memory.
+  t2sql-postgres:
+    image: pgvector/pgvector:pg17
+    container_name: calorvia-t2sql
+    environment:
+      POSTGRES_DB: calorvia_t2sql
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5435:5432"
+    volumes:
+      - t2sql-data:/var/lib/postgresql/data
+      - ./docker/t2sql/00_extensions.sql:/docker-entrypoint-initdb.d/00_extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d calorvia_t2sql"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -92,3 +113,4 @@ volumes:
   erp-data:
   compta-data:
   paie-data:
+  t2sql-data:

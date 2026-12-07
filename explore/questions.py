@@ -12,7 +12,7 @@ from urllib.parse import quote_plus
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 
-load_dotenv(Path(__file__).resolve().parent.parent / "docker" / ".env")
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 pw = quote_plus(os.environ["AGENT_RO_PASSWORD"])
 

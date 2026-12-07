@@ -8,7 +8,7 @@ Ce guide explique comment restaurer les trois sources de données de Calorvia SA
 | Comptabilité | PostgreSQL 16   | `compta` | 5433                   | `sql/02_compta_postgres.sql`      |
 | Paie          | PostgreSQL 16   | `paie`   | 5434                   | `sql/03_paie_postgres.sql`        |
 
-Les ports 5433 et 5434 évitent le conflit avec le PostgreSQL du cours (journalisation), qui utilise déjà 5432.
+Les ports 5433 et 5434 évitent le conflit avec le PostgreSQL du cours (journalisation), qui utilise déjà 5432. Le projet a sa propre base de journalisation, sur le port 5435.
 
 ## 1. Avant de commencer
 
@@ -44,9 +44,9 @@ L'image SQL Server n'existe qu'en x86-64. Dans Docker Desktop, activez « Use Ro
 
 ```
 sources_calorvia/
+├── docker-compose.yml
+├── .env.template
 ├── docker/
-│   ├── docker-compose.yml
-│   ├── .env.example
 │   ├── sqlserver/restore_erp.sh       restauration de l'ERP avec sqlcmd
 │   └── postgres/00_create_role.sh     création du compte en lecture seule
 ├── sql/
@@ -56,14 +56,15 @@ sources_calorvia/
 └── fiches_paie/AAAA-MM/*.pdf          fiches de paie (chemin stocké dans la base paie)
 ```
 
-Gardez cette structure : le fichier `docker-compose.yml` monte les scripts avec des chemins relatifs (`../sql/...`).
+Gardez cette structure : le fichier `docker-compose.yml` monte les scripts avec des chemins relatifs (`./sql/...`).
 
 ## 3. Configuration
 
 ```bash
-cd sources_calorvia/docker
-cp .env.example .env
+cp -n .env.template .env
 ```
+
+Depuis la racine du projet. L'option `-n` n'écrase pas un `.env` existant : sans elle, une seconde copie remplace vos mots de passe par ceux du modèle, et les bases déjà créées ne les acceptent plus.
 
 Ouvrez `.env` et changez les mots de passe :
 
@@ -72,6 +73,7 @@ Ouvrez `.env` et changez les mots de passe :
 | `MSSQL_SA_PASSWORD`                    | Administrateur SQL Server (`sa`). Au moins 8 caractères avec trois des quatre catégories : majuscule, minuscule, chiffre, symbole. Sinon SQL Server refuse de démarrer. |
 | `PG_ADMIN_USER`, `PG_ADMIN_PASSWORD` | Administrateur des deux PostgreSQL.                                                                                                                                          |
 | `AGENT_RO_PASSWORD`                    | Mot de passe du compte `agent_ro`, créé dans les trois bases, en lecture seule. C'est ce compte que votre agent doit utiliser.                                           |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_URL` | Base de l'application (journal des requêtes), port 5435. Pas de `@ : /` dans le mot de passe : il est repris dans l'URL. Voir [docs/journal.md](docs/journal.md). |
 
 Le fichier `.env` ne doit jamais aller dans Git : ajoutez-le à votre `.gitignore`.
 

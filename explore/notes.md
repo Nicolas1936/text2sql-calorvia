@@ -381,3 +381,52 @@ février 2026 (aucune facture n'a un commercial différent).
 
 **À mettre dans l'ontologie** : commission = taux (0,1 %) × ventes nettes facturées du mois
 précédent par les clients du commercial. Le matricule ERP + préfixe `M` donne l'employé en paie.
+
+## Pièges découverts avec `find_values` (4 décembre 2026)
+
+Ces cas ne viennent pas des 12 questions : ils sont apparus en testant l'outil `find_values`
+([docs/find_values.md](../docs/find_values.md)).
+
+- **Fournisseur Kompra en double (ERP).** `FRN_FOURNISSEUR` a deux fiches : `FRN_ID` 1
+  `Kompra GmbH` (TVA `DE811447093`) et `FRN_ID` 17 `KOMPRA GMBH (NE PAS UTILISER)`
+  (TVA `DE 811447093`, même numéro avec un espace). Les 57 commandes et 60 factures d'achat
+  sont toutes sur la fiche 1. Un `LIKE '%kompra%'` sur le nom ramène les deux fiches.
+- **Casse du client dans la banque (compta).** `mouvement_bancaire.contrepartie_nom` contient
+  `Distrinergie SA` et `DISTRINERGIE SA`, 27 lignes chacune. Une égalité stricte ne trouve que
+  la moitié des mouvements. Dans l'ERP (`CLI_CLIENT.CLI_NOM`) et dans `tiers.nom`, une seule
+  orthographe.
+- **Casse des noms de famille (paie).** `employees.last_name` contient par exemple `Claes` et
+  `CLAES` (96 noms sur 648 en majuscules).
+- **`NAMUR` n'est pas `Namur` (paie).** `NAMUR` est un code de site (`work_sites`,
+  `departments`, `cost_centers`) ; `Namur` est une ville de résidence (`employees.city`).
+
+**À mettre dans l'ontologie** : comparer les noms sans tenir compte de la casse
+(`LOWER(...)`), ou passer par une clé (numéro de TVA, `CLI_ID`, `employee_id`) ; ignorer les
+fiches marquées « NE PAS UTILISER » ; un site se filtre sur `site_code`, jamais sur la ville.
+
+## Pièges découverts pour `get_table_card` (7 décembre 2026)
+
+Ces cas sont apparus en préparant les clés primaires et étrangères de la fiche
+([docs/get_table_card.md](../docs/get_table_card.md)).
+
+- **PostgreSQL cache les clés à `agent_ro` dans `information_schema`.** La vue
+  `table_constraints` ne montre que les contraintes des tables qu'on possède, ou sur lesquelles
+  on a un droit autre que `SELECT`. `agent_ro` n'a que `SELECT` : il voit 0 clé en compta et en
+  paie. Le catalogue `pg_constraint`, lisible par tous, en contient 14 primaires et 23
+  étrangères (compta), 14 et 16 (paie). SQL Server est plus souple : `agent_ro` voit les 23 clés
+  primaires et les 41 clés étrangères de l'ERP dans `INFORMATION_SCHEMA`.
+- **Dans l'ERP, une clé étrangère ne nomme pas la table visée.** `REFERENTIAL_CONSTRAINTS`
+  ne donne que le nom de la clé visée (`PK_ART_ARTICLE` pour `STK_ETAT.ART_ID`) : il faut une
+  jointure de plus sur `KEY_COLUMN_USAGE` pour retrouver la table et la colonne. En
+  PostgreSQL, `pg_get_constraintdef` écrit directement
+  `FOREIGN KEY (id_ecriture) REFERENCES ecriture(id_ecriture)`.
+- **[sql/gespro_erd.md](../sql/gespro_erd.md) se trompe.** Il dit que le DDL de l'ERP ne
+  déclare aucune clé étrangère ; la base en déclare 41. Corrigé le 7 décembre : ses 41 liens
+  étaient justes, seul l'en-tête se trompait.
+- **L'`INFORMATION_SCHEMA` de SQL Server n'a pas `POSITION_IN_UNIQUE_CONSTRAINT`.** Cette
+  colonne de la norme SQL (PostgreSQL l'a) dit à quelle colonne de la clé visée correspond
+  chaque colonne d'une clé étrangère. Sans elle, il faut apparier les colonnes par leur rang,
+  avec trois jointures. `sys.foreign_key_columns` donne directement les paires.
+
+**Choix pour la fiche** : lire les clés dans `pg_catalog` pour PostgreSQL. Pour SQL Server,
+la clé primaire vient d'`INFORMATION_SCHEMA`, les clés étrangères de `sys.foreign_key_columns`.

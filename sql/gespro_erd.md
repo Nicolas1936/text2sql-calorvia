@@ -1,7 +1,7 @@
-# GESPRO – Schéma relationnel (relations déduites des noms de colonnes)
+# GESPRO – Schéma relationnel
 
-Le DDL ne déclare aucune clé étrangère : les liens ci-dessous sont inférés.
-`PAR_CODE` (table de codes) n'est reliée à rien explicitement.
+La base déclare 41 clés étrangères : ce sont exactement les 41 liens ci-dessous (vérifié le 7 décembre 2026 dans `sys.foreign_key_columns`). `get_table_card` les renvoie dans `foreign_keys`.
+`PAR_CODE` (table de codes) n'est reliée à rien : aucune clé étrangère ne la vise.
 
 ```mermaid
 erDiagram
