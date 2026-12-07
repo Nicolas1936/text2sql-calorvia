@@ -10,8 +10,6 @@ import uuid
 import psycopg
 import pytest
 from psycopg.rows import dict_row
-from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError
 
 from calorvia_t2sql import db
 from calorvia_t2sql.config import settings
@@ -43,14 +41,6 @@ def journal_on(monkeypatch):
 def fake_schema(monkeypatch):
     """Schéma minimal de compta : la validation n'a plus besoin de la base compta."""
     monkeypatch.setattr(server, "_schema", lambda source: {"public": {"budget": {"version": "integer"}}})
-
-
-def _skip_if_compta_down():
-    try:
-        with server.engines["compta"].connect() as conn:
-            conn.execute(text("SELECT 1"))
-    except DBAPIError:
-        pytest.skip("Base 'compta' injoignable : docker compose up -d")
 
 
 def _logged(question):
@@ -96,8 +86,8 @@ def test_refused_write_is_logged(journal_on, fake_schema):
     ]
 
 
-def test_executed_query_is_logged(journal_on):
-    _skip_if_compta_down()
+def test_executed_query_is_logged(journal_on, skip_if_down):
+    skip_if_down("compta")
     server.execute_sql("compta", "SELECT version FROM budget LIMIT 3", journal_on)
     [row] = _logged(journal_on)
     assert row["tool"] == "execute_sql"
@@ -105,9 +95,9 @@ def test_executed_query_is_logged(journal_on):
     assert (row["status"], row["error"], row["row_count"], row["truncated"]) == ("ok", None, 3, False)
 
 
-def test_database_error_is_logged(journal_on):
+def test_database_error_is_logged(journal_on, skip_if_down):
     """La requête passe la validation mais échoue dans la base : le journal garde le message."""
-    _skip_if_compta_down()
+    skip_if_down("compta")
     with pytest.raises(ValueError, match="division by zero"):
         server.execute_sql("compta", "SELECT 1 / 0 AS x", journal_on)
     [row] = _logged(journal_on)

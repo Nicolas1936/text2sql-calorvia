@@ -3,28 +3,6 @@ sqlglot est contournée. Ces tests ont besoin des trois bases (docker compose up
 import pytest
 from calorvia_t2sql.mcp_server import server
 
-from functools import cache
-
-from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError
-
-
-@cache
-def _reachable(source: str) -> bool:
-    """La base répond-elle ? Testé une seule fois par source grâce à @cache."""
-    try:
-        with server.engines[source].connect() as conn:
-            conn.execute(text("SELECT 1"))
-        return True
-    except DBAPIError:
-        return False
-
-
-def _skip_if_down(source: str) -> None:
-    if not _reachable(source):
-        pytest.skip(f"Base '{source}' injoignable : lancer docker compose up -d")
-
-
 
 @pytest.fixture
 def no_validation(monkeypatch):
@@ -32,8 +10,8 @@ def no_validation(monkeypatch):
     monkeypatch.setattr(server, "validate", lambda sql, *args: sql)
     
 @pytest.mark.parametrize("source", ["erp", "compta", "paie"])
-def test_select_still_works(no_validation, source):
-    _skip_if_down(source)
+def test_select_still_works(no_validation, skip_if_down, source):
+    skip_if_down(source)
     assert server.execute_sql(source, "SELECT 1 AS x")["rows"] == [[1]]
     
 @pytest.mark.parametrize(
@@ -52,8 +30,8 @@ def test_select_still_works(no_validation, source):
         ("erp", "EXEC xp_cmdshell 'dir'", "EXECUTE permission was denied"),
     ],
 )
-def test_write_is_refused_by_the_database(no_validation, source, sql, refusal):
-    _skip_if_down(source)
+def test_write_is_refused_by_the_database(no_validation, skip_if_down, source, sql, refusal):
+    skip_if_down(source)
     with pytest.raises(ValueError, match=f"Database error.*{refusal}"):
         server.execute_sql(source, sql)
         
@@ -68,7 +46,7 @@ def test_write_is_refused_by_the_database(no_validation, source, sql, refusal):
          "permission denied for table payslips"),
     ],
 )
-def test_postgres_rights_hold_without_read_only_transaction(no_validation, source, sql, refusal):
-    _skip_if_down(source)
+def test_postgres_rights_hold_without_read_only_transaction(no_validation, skip_if_down, source, sql, refusal):
+    skip_if_down(source)
     with pytest.raises(ValueError, match=f"Database error.*{refusal}"):
         server.execute_sql(source, sql)
