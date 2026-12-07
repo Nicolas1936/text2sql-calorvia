@@ -6,6 +6,7 @@
 #   Application DB    PostgreSQL 17     localhost:5435   database calorvia_t2sql (pgvector)
 #   Embeddings        vLLM (bge-m3)     localhost:8001   profile "models"
 #   Reranker          vLLM (bge-rerank) localhost:8002   profile "models"
+#   LLM               llama.cpp (Qwen)  localhost:8000   profile "models"
 #
 # Usage (from the project root):  cp .env.template .env   then   docker compose up -d
 # The databases are restored on the first start only. To start again from scratch: docker compose down -v
@@ -187,6 +188,47 @@ services:
       timeout: 3s
       start_period: 15s
       retries: 20
+
+    # LLM: Qwen 3.8 27B (GGUF, 4 bits) served by llama.cpp, OpenAI API on port 8000
+  t2sql-llm:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b12464
+    container_name: t2sql-llm
+    profiles: ["models"]
+    ports:
+      - "8000:8080"
+    volumes:
+      - ${MODELS_DIR:?MODELS_DIR missing in .env}:/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # llama.cpp puts on the GPU as many layers as fit in the memory left by the two vLLM
+    # servers: it starts last.
+    depends_on:
+      t2sql-reranker:
+        condition: service_healthy
+    # Same settings as calorvia_rag, where they were measured:
+    #   --fit-target 512: keep 512 MB of GPU memory free; the layers that don't fit run on the CPU.
+    #   -np 3 -kvu -c 32768: 3 requests at a time, sharing a context of 32k tokens.
+    #   -ctk/-ctv q8_0: the context (KV cache) in 8 bits, half the memory of 16 bits.
+    command: >
+      -m /models/qwen3.8-27b/llama/Qwen3.8-27B-UD-Q4_K_XL.gguf
+      --alias qwen3.8-27b
+      -fa on
+      --fit-target 512
+      -np 3 -kvu -c 32768
+      -ctk q8_0 -ctv q8_0
+      --host 0.0.0.0 --port 8080
+    # 17 GB to load from disk: give it time before counting failures.
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 60
 
 volumes:
   erp-data:
