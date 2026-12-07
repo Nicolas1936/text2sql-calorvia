@@ -31,11 +31,8 @@ Cocher une case dans le même commit que le code correspondant.
 - [X] Tests de la lecture seule : `test_readonly.py` (15 tests, une écriture doit être refusée même si la validation est contournée, [détail](lecture_seule.md))
 - [X] Tests du journal : `test_journal.py` (5 tests)
 - [X] Tests de `get_table_card` : `test_table_card.py` (14 tests)
+- [X] Décider la règle des données personnelles : pour l'instant, aucune rémunération individuelle, seulement des totaux (7 décembre 2026, à revoir)
 - [ ] Pull request `feat/mcp` vers `main`, puis tag `v0.2-mcp`
-
-Demandé par l'[énoncé](../projet_text2sql_enonce.md#les-outils), pas encore fait :
-
-- [ ] Décider la règle des données personnelles (exemples et recherches dans la paie)
 
 ## Étape 3 : l'ontologie (tag `v0.3-ontologie`)
 
@@ -48,6 +45,7 @@ Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (av
 
 ## Étape 4 : l'agent (tag `v0.4-agent`)
 
+- [ ] Appliquer la règle des données personnelles avant de brancher l'agent : contrôle dans `validation.py` et ses tests, pas de lignes d'exemple pour les tables de la paie qui contiennent des personnes, journaliser `find_values`
 - [ ] Agent LangGraph ou n8n : choisir la source, écrire le SQL, appeler les outils MCP, corriger après une erreur, rédiger la réponse
 - [ ] API compatible OpenAI (port 9000), pour l'assembler plus tard avec `calorvia_rag`
 
