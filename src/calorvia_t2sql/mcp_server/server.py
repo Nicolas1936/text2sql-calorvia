@@ -148,7 +148,42 @@ def execute_sql(source: str, sql: str, question: str | None = None) -> dict:
     """
     with journal.logged("execute_sql", source, sql, question) as entry:
         return _execute(source, sql, entry)
-    
+
+
+# Types de colonnes texte, dans les deux moteurs (information_schema.columns.data_type).
+TEXT_TYPES = {"character varying", "text", "character", "varchar", "nvarchar", "char", "nchar"}
+
+# Au-delà, ce n'est plus une liste de codes que l'agent peut lire d'un coup d'œil.
+CODE_MAX_VALUES = 20
+
+@cache
+def _code_values(source: str, schema: str, name: str) -> dict[str, list]:
+    """Valeurs des colonnes de codes d'une table, {colonne: [valeurs]}, lues une seule fois.
+
+    Colonne de codes : du texte, au plus CODE_MAX_VALUES valeurs différentes, chacune
+    utilisée en moyenne au moins deux fois (statut, type, pays...). Cette dernière
+    condition écarte les noms, adresses et e-mails des petites tables.
+    """
+    text_columns = [c for c, t in _schema(source)[schema][name].items() if t in TEXT_TYPES]
+    if not text_columns:
+        return {}
+    quote = engines[source].dialect.identifier_preparer.quote
+    table = f"{quote(schema)}.{quote(name)}"
+
+    # Une seule requête compte les valeurs différentes de toutes les colonnes texte.
+    counts_sql = "SELECT " + ", ".join(f"COUNT(DISTINCT {quote(c)})" for c in text_columns) + f" FROM {table}"
+    counts = _execute(source, counts_sql, {})["rows"][0]
+    row_count = _row_counts(source)[(schema, name)]
+
+    values = {}
+    for column, n in zip(text_columns, counts):
+        if 1 <= n <= CODE_MAX_VALUES and 2 * n <= row_count:
+            q = quote(column)
+            sql = f"SELECT DISTINCT {q} FROM {table} WHERE {q} IS NOT NULL ORDER BY {q}"
+            values[column] = [row[0] for row in _execute(source, sql, {})["rows"]]
+    return values
+
+
 def _find_table(source: str, table: str) -> tuple[str, str]:
     """Retrouve (schéma, nom exact) d'une table, sans tenir compte de la casse."""
     for t in list_tables(source):
@@ -160,7 +195,7 @@ def _find_table(source: str, table: str) -> tuple[str, str]:
 @mcp.tool()
 def get_table_card(source: str, table: str) -> dict:
     """Fiche d'une table : description, nombre de lignes, colonnes (type, commentaire),
-    clés primaire et étrangères, et 3 lignes d'exemple."""
+    clés primaire et étrangères, valeurs des colonnes de codes et 3 lignes d'exemple."""
     _check_source(source)
     schema, name = _find_table(source, table)
     engine = engines[source]
@@ -246,6 +281,9 @@ def get_table_card(source: str, table: str) -> dict:
     # Déjà compté par list_tables (appelée par _find_table) : aucune requête de plus, grâce à @cache.
     row_count = _row_counts(source).get((schema, name))
 
+    # Statuts, types, pays... : l'agent écrit WHERE FAC_STATUT = 'EMISE' sans deviner la valeur.
+    code_values = _code_values(source, schema, name)
+
     # Exemples : on liste les colonnes une à une (jamais SELECT *) et on passe par _execute,
     # donc par la validation et la transaction en lecture seule. Le journal ne garde que
     # le SQL écrit par l'agent : l'entrée {} est jetée.
@@ -257,12 +295,10 @@ def get_table_card(source: str, table: str) -> dict:
         "source": source, "schema": schema, "table": name, "description": description,
         "row_count": row_count,
         "columns": columns, "primary_key": primary_key, "foreign_keys": foreign_keys,
+        "code_values": code_values,
         "sample_rows": sample["rows"],
     }
-    
 
-# Types de colonnes texte, dans les deux moteurs (information_schema.columns.data_type).
-TEXT_TYPES = {"character varying", "text", "character", "varchar", "nvarchar", "char", "nchar"}
 
 @mcp.tool()
 def find_values(source: str, value: str, table: str | None = None) -> list[dict]:
