@@ -88,7 +88,28 @@ services:
       timeout: 5s
       retries: 30
 
+    # Application database: query journal now, then experiments and conversations.
+  # pgvector for the ontology or the agent's memory.
+  t2sql-postgres:
+    image: pgvector/pgvector:pg17
+    container_name: calorvia-t2sql
+    environment:
+      POSTGRES_DB: calorvia_t2sql
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5435:5432"
+    volumes:
+      - t2sql-data:/var/lib/postgresql/data
+      - ./docker/t2sql/00_extensions.sql:/docker-entrypoint-initdb.d/00_extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d calorvia_t2sql"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
 volumes:
   erp-data:
   compta-data:
   paie-data:
+  t2sql-data:
