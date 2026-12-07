@@ -1,0 +1,25 @@
+diff --git a/auto_ontology/vdb/__init__.py b/auto_ontology/vdb/__init__.py
+index f12cafb..550627b 100644
+--- a/auto_ontology/vdb/__init__.py
++++ b/auto_ontology/vdb/__init__.py
+@@ -4,6 +4,8 @@
+ 
+ """VDB initialization — data layer and semantic layer collections."""
+ 
++import os
++
+ from auto_ontology.infra.postgres import get_postgres_connection_string
+ from auto_ontology.vdb.postgres import PostgresVDB
+ 
+@@ -27,6 +29,11 @@ def get_vdb(
+         "connection_string": connection_string,
+         "collection_name": collection_name,
+         "schema_name": VDB_SCHEMA,
++        # Must match the embedding model's output: 2048 for NVIDIA's default model,
++        # 1024 for bge-m3. Patch kept in calorvia_t2sql (ontology/patches/vector-size.patch).
++        # Same setting as https://github.com/NVIDIA/auto-ontology/pull/711, not in v1.3.0:
++        # drop this patch once a release includes it.
++        "vector_size": int(os.environ.get("AUTO_ONTOLOGY_VECTOR_SIZE", "2048")),
+     }
+     if database_name:
+         kwargs["database_name"] = database_name
