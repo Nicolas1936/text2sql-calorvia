@@ -111,7 +111,7 @@ services:
       timeout: 5s
       retries: 30
 
-    # --- Local models (profile "models"): docker compose --profile models up -d ---
+  # --- Local models (profile "models"): docker compose --profile models up -d ---
   # Weights read from MODELS_DIR (.env), the same folder as calorvia_rag. Never run the models
   # of both projects at once: one 24 GB GPU, and the same ports 8000 to 8002.
 
@@ -150,7 +150,7 @@ services:
       start_period: 15s
       retries: 20
 
-    # Reranker: BGE-Reranker-v2-M3 served by vLLM, on port 8002 (POST /v1/rerank)
+  # Reranker: BGE-Reranker-v2-M3 served by vLLM, on port 8002 (POST /v1/rerank)
   t2sql-reranker:
     image: vllm/vllm-openai:v0.34.0
     container_name: t2sql-reranker
