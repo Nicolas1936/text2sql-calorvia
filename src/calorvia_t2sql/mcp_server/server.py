@@ -159,8 +159,8 @@ def _find_table(source: str, table: str) -> tuple[str, str]:
 
 @mcp.tool()
 def get_table_card(source: str, table: str) -> dict:
-    """Fiche d'une table : description, colonnes (type, commentaire), clés primaire et étrangères,
-    et 3 lignes d'exemple."""
+    """Fiche d'une table : description, nombre de lignes, colonnes (type, commentaire),
+    clés primaire et étrangères, et 3 lignes d'exemple."""
     _check_source(source)
     schema, name = _find_table(source, table)
     engine = engines[source]
@@ -243,6 +243,9 @@ def get_table_card(source: str, table: str) -> dict:
             for column, ref_table, ref_column in conn.execute(text(fk_sql), params)
         ]
 
+    # Déjà compté par list_tables (appelée par _find_table) : aucune requête de plus, grâce à @cache.
+    row_count = _row_counts(source).get((schema, name))
+
     # Exemples : on liste les colonnes une à une (jamais SELECT *) et on passe par _execute,
     # donc par la validation et la transaction en lecture seule. Le journal ne garde que
     # le SQL écrit par l'agent : l'entrée {} est jetée.
@@ -252,6 +255,7 @@ def get_table_card(source: str, table: str) -> dict:
 
     return {
         "source": source, "schema": schema, "table": name, "description": description,
+        "row_count": row_count,
         "columns": columns, "primary_key": primary_key, "foreign_keys": foreign_keys,
         "sample_rows": sample["rows"],
     }
