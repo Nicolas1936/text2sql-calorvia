@@ -3,6 +3,7 @@
 #   ERP GesPro 7      SQL Server 2022   localhost:1433   database GESPRO
 #   Accounting        PostgreSQL 16     localhost:5433   database compta
 #   Payroll           PostgreSQL 16     localhost:5434   database paie
+#   Application DB    PostgreSQL 17     localhost:5435   database calorvia_t2sql (pgvector)
 #
 # Usage (from the project root):  cp .env.template .env   then   docker compose up -d
 # The databases are restored on the first start only. To start again from scratch: docker compose down -v
