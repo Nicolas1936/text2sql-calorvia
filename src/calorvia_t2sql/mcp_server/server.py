@@ -10,6 +10,8 @@ from decimal import Decimal
 from sqlalchemy.exc import DBAPIError
 
 from calorvia_t2sql.mcp_server.validation import InvalidSQL, validate
+from calorvia_t2sql.mcp_server import journal
+
 from functools import cache
 
 mcp = MCPServer("calorvia-sources")
@@ -105,17 +107,15 @@ def _protect(conn, dialect: str) -> None:
         conn.execute(text("SET TRANSACTION READ ONLY"))
         conn.execute(text(f"SET LOCAL statement_timeout = {int(settings.query_timeout_s) * 1000}"))
 
-@mcp.tool()
-def execute_sql(source: str, sql: str) -> dict:
-    """Exécute un SELECT sur une source ('erp', 'compta' ou 'paie').
 
-    Un seul SELECT est autorisé. Utilise la syntaxe du dialecte de la source
-    (voir list_sources) : TOP pour tsql, LIMIT pour postgres.
-    """
+def _execute(source: str, sql: str, entry: dict) -> dict:
+    """Valide puis exécute un SELECT. Note dans `entry` ce qui part au journal."""
+    
     _check_source(source)
     dialect = settings.sources[source]["dialect"]
     safe_sql = validate(sql, dialect, settings.max_rows + 1, _schema(source))   # lève InvalidSQL si refusé
-
+    entry["validated_sql"] = safe_sql
+    
     try:
         # Sortie du `with` sans commit : SQLAlchemy fait un rollback, rien n'est jamais écrit.
         with engines[source].connect() as conn:
@@ -129,12 +129,25 @@ def execute_sql(source: str, sql: str) -> dict:
 
     truncated = len(rows) > settings.max_rows
     rows = rows[: settings.max_rows]
+    entry.update(row_count=len(rows), truncated=truncated)
     return {
         "columns": columns,
         "rows": [[_jsonable(v) for v in row] for row in rows],
         "row_count": len(rows),
         "truncated": truncated,
     }
+    
+@mcp.tool()
+def execute_sql(source: str, sql: str, question: str | None = None) -> dict:
+    """Exécute un SELECT sur une source ('erp', 'compta' ou 'paie').
+
+    Un seul SELECT est autorisé. Utilise la syntaxe du dialecte de la source
+    (voir list_sources) : TOP pour tsql, LIMIT pour postgres.
+    `question` : la question de l'utilisateur, recopiée telle quelle. Elle est notée
+    dans le journal des requêtes avec le SQL.
+    """
+    with journal.logged("execute_sql", source, sql, question) as entry:
+        return _execute(source, sql, entry)
     
 def _find_table(source: str, table: str) -> tuple[str, str]:
     """Retrouve (schéma, nom exact) d'une table, sans tenir compte de la casse."""
@@ -183,11 +196,12 @@ def get_table_card(source: str, table: str) -> dict:
         ]
         description = conn.execute(text(table_comment_sql), params).scalar() if table_comment_sql else None
 
-    # Exemples : on liste les colonnes une à une (jamais SELECT *) et on passe par execute_sql,
-    # donc par la validation et la transaction en lecture seule.
+    # Exemples : on liste les colonnes une à une (jamais SELECT *) et on passe par _execute,
+    # donc par la validation et la transaction en lecture seule. Le journal ne garde que
+    # le SQL écrit par l'agent : l'entrée {} est jetée.
     quote = engine.dialect.identifier_preparer.quote
     cols = ", ".join(quote(c["name"]) for c in columns)
-    sample = execute_sql(source, f"SELECT {cols} FROM {quote(schema)}.{quote(name)} LIMIT 3")
+    sample = _execute(source, f"SELECT {cols} FROM {quote(schema)}.{quote(name)} LIMIT 3", {})
 
     return {
         "source": source, "schema": schema, "table": name, "description": description,
@@ -247,19 +261,24 @@ def find_values(source: str, value: str, table: str | None = None) -> list[dict]
 
 
 @mcp.tool()
-def validate_sql(source: str, sql: str) -> dict:
+def validate_sql(source: str, sql: str, question: str | None = None) -> dict:
     """Vérifie une requête SANS l'exécuter : un seul SELECT, tables et colonnes existantes,
     limite de lignes. À appeler avant execute_sql. Renvoie {"valid": true, "sql": ...}
     avec la requête telle qu'elle sera exécutée, ou {"valid": false, "error": ...}
     avec la raison du refus, pour corriger la requête.
+    `question` : la question de l'utilisateur, recopiée telle quelle, pour le journal.
     """
-    _check_source(source)
-    dialect = settings.sources[source]["dialect"]
-    try:
-        safe_sql = validate(sql, dialect, settings.max_rows, _schema(source))
-    except InvalidSQL as e:
-        return {"valid": False, "error": str(e)}
-    return {"valid": True, "sql": safe_sql}
+    with journal.logged("validate_sql", source, sql, question) as entry:
+        _check_source(source)
+        dialect = settings.sources[source]["dialect"]
+        try:
+            safe_sql = validate(sql, dialect, settings.max_rows, _schema(source))
+        except InvalidSQL as e:
+            # Pour l'agent, un refus est une réponse normale ; le journal le note quand même 'refused'.
+            entry.update(status="refused", error=str(e))
+            return {"valid": False, "error": str(e)}
+        entry["validated_sql"] = safe_sql
+        return {"valid": True, "sql": safe_sql}
 
 
 if __name__ == "__main__":
