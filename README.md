@@ -23,6 +23,7 @@ Il n'y a pas de clé étrangère entre les bases : les liens sont des convention
 
 - Docker et Docker Compose.
 - Les ports `1433`, `5433`, `5434` et `5435` libres sur la machine.
+- Pour les modèles locaux (optionnels, profil `models`) : une carte NVIDIA de 24 Go, le NVIDIA Container Toolkit, et les ports `8000` à `8002` libres ([détail](docs/modeles.md)).
 - Du temps au premier démarrage : le script de l'ERP fait 140 000 lignes.
 - Mac avec puce Apple : l'image SQL Server tourne en émulation `linux/amd64` (voir le guide de restauration).
 - Pour le code Python : [uv](https://docs.astral.sh/uv/) (voir `pyproject.toml`).
@@ -45,6 +46,14 @@ Les bases sont restaurées au premier démarrage seulement. Pour repartir de zé
 | Application (journal) | PostgreSQL 17 + pgvector | 5435 | `calorvia_t2sql` |
 
 Pour les trois sources, le compte à utiliser est `agent_ro` (lecture seule), avec le mot de passe `AGENT_RO_PASSWORD` du fichier `.env`. La base de l'application n'est pas une source : elle garde le journal des requêtes, avec le compte `POSTGRES_USER` du `.env` ([détail](docs/journal.md)).
+
+Les modèles locaux (LLM, embeddings, reranker) ne démarrent qu'à la demande, car ils occupent la carte graphique :
+
+```bash
+docker compose --profile models up -d --wait t2sql-llm
+```
+
+Ils répondent sur les ports 8000 (LLM Qwen 3.8 27B), 8001 (embeddings) et 8002 (reranker). Ils ne doivent jamais tourner en même temps que ceux du projet calorvia_rag ([détail](docs/modeles.md)).
 
 Pour vérifier que tout fonctionne :
 
@@ -146,8 +155,8 @@ L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
 | [guide_restauration_sources.md](guide_restauration_sources.md) | Monter les trois bases avec Docker, vérifier, se connecter. À lire en premier. |
 | [presentation_sources_calorvia.md](presentation_sources_calorvia.md) | Ce que contiennent les bases, les liens, douze questions pour démarrer. |
 | [projet_text2sql_enonce.md](projet_text2sql_enonce.md) | L'énoncé du projet. |
-| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [journal des requêtes](docs/journal.md), [feuille de route](docs/feuille_de_route.md). |
-| [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie) et la base de l'application (journal). Lit le fichier `.env` de la racine. |
+| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [journal des requêtes](docs/journal.md), [modèles locaux](docs/modeles.md), [feuille de route](docs/feuille_de_route.md). |
+| [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie), la base de l'application (journal) et les modèles locaux (profil `models`). Lit le fichier `.env` de la racine. |
 | [.env.template](.env.template) | Modèle du fichier `.env` (mots de passe, ports, adresses des modèles). |
 | [docker/](docker/) | Scripts appelés par `docker-compose.yml` : restauration des sources, activation de pgvector dans la base de l'application. |
 | [sql/](sql/) | Les scripts des trois bases, le schéma de l'ERP, et `schema.sql` : les tables de l'application. |

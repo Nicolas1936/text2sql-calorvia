@@ -74,6 +74,7 @@ Ouvrez `.env` et changez les mots de passe :
 | `PG_ADMIN_USER`, `PG_ADMIN_PASSWORD` | Administrateur des deux PostgreSQL.                                                                                                                                          |
 | `AGENT_RO_PASSWORD`                    | Mot de passe du compte `agent_ro`, créé dans les trois bases, en lecture seule. C'est ce compte que votre agent doit utiliser.                                           |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_URL` | Base de l'application (journal des requêtes), port 5435. Pas de `@ : /` dans le mot de passe : il est repris dans l'URL. Voir [docs/journal.md](docs/journal.md). |
+| `MODELS_DIR` | Dossier des poids des modèles locaux (profil `models`), le même que pour calorvia_rag. Inutile si vous ne lancez pas les modèles. Voir [docs/modeles.md](docs/modeles.md). |
 
 Le fichier `.env` ne doit jamais aller dans Git : ajoutez-le à votre `.gitignore`.
 

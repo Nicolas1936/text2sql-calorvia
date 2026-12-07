@@ -38,6 +38,7 @@ Cocher une case dans le même commit que le code correspondant.
 
 Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (avoirs positifs, écriture d'affectation du résultat, site via `departments.site_code`, définition de l'EBITDA...).
 
+- [X] Modèles locaux dans docker compose (profil `models`) : Qwen 3.8 27B (llama.cpp), bge-m3 et bge-reranker (vLLM), réflexion coupée ([détail](modeles.md))
 - [ ] Partir de `explore/notes.md`
 - [ ] Générer l'ontologie avec l'outil d'auto-ontologie NVIDIA (traiter le cas SQL Server)
 - [ ] Relire et corriger à la main
