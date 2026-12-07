@@ -159,7 +159,7 @@ def _find_table(source: str, table: str) -> tuple[str, str]:
 
 @mcp.tool()
 def get_table_card(source: str, table: str) -> dict:
-    """Fiche d'une table : description, colonnes (type, commentaire) et 3 lignes d'exemple."""
+    """Fiche d'une table : description, colonnes (type, commentaire), clé primaire et 3 lignes d'exemple."""
     _check_source(source)
     schema, name = _find_table(source, table)
     engine = engines[source]
@@ -178,6 +178,15 @@ def get_table_card(source: str, table: str) -> dict:
             "SELECT obj_description("
             "CAST(format('%I.%I', CAST(:schema AS text), CAST(:name AS text)) AS regclass), 'pg_class')"
         )
+        # Le catalogue, pas information_schema : PostgreSQL y cache les clés à agent_ro.
+        pk_sql = """
+            SELECT a.attname
+            FROM pg_constraint c
+            JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+            WHERE c.contype = 'p'
+              AND c.conrelid = CAST(format('%I.%I', CAST(:schema AS text), CAST(:name AS text)) AS regclass)
+            ORDER BY array_position(c.conkey, a.attnum)
+        """
     else:
         # L'ERP n'a aucun commentaire dans la base : description à NULL.
         columns_sql = """
@@ -186,7 +195,17 @@ def get_table_card(source: str, table: str) -> dict:
             WHERE table_schema = :schema AND table_name = :name
             ORDER BY ordinal_position
         """
+        
         table_comment_sql = None
+        
+        pk_sql = """
+            SELECT kcu.COLUMN_NAME
+            FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
+            JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE kcu
+              ON kcu.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA AND kcu.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
+            WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY' AND tc.TABLE_SCHEMA = :schema AND tc.TABLE_NAME = :name
+            ORDER BY kcu.ORDINAL_POSITION
+        """
 
     params = {"schema": schema, "name": name}
     with engine.connect() as conn:
@@ -195,6 +214,7 @@ def get_table_card(source: str, table: str) -> dict:
             for n, t, nul, d in conn.execute(text(columns_sql), params)
         ]
         description = conn.execute(text(table_comment_sql), params).scalar() if table_comment_sql else None
+        primary_key = [column for (column,) in conn.execute(text(pk_sql), params)]
 
     # Exemples : on liste les colonnes une à une (jamais SELECT *) et on passe par _execute,
     # donc par la validation et la transaction en lecture seule. Le journal ne garde que
@@ -205,7 +225,7 @@ def get_table_card(source: str, table: str) -> dict:
 
     return {
         "source": source, "schema": schema, "table": name, "description": description,
-        "columns": columns, "sample_rows": sample["rows"],
+        "columns": columns, "primary_key": primary_key, "sample_rows": sample["rows"],
     }
     
 
