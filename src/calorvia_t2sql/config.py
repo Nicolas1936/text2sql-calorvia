@@ -1,5 +1,6 @@
-from urllib.parse import quote_plus
 from pathlib import Path
+from urllib.parse import quote_plus
+
 from pydantic import computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -7,10 +8,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file='.env', extra='ignore')
 
-    # Base de l'application (journal) : service t2sql-postgres, port 5435
-    postgres_url: str | None = None
-    sql_statement_folder: Path = Path('./sql')
-    
     # Sources de données : compte en lecture seule
     agent_ro_password: str
     erp_host: str = '127.0.0.1'
@@ -25,7 +22,9 @@ class Settings(BaseSettings):
     query_timeout_s: int = 30
 
     # Mêmes noms que dans calorvia_rag
-    postgres_url: str | None = None      # base de journalisation
+    # Base de l'application (journal) : service t2sql-postgres, port 5435
+    postgres_url: str | None = None
+    sql_statement_folder: Path = Path('./sql')
     llm_server_api_key: str | None = None
     llm_url: str = 'http://127.0.0.1:8000/v1'
     embedding_url: str = 'http://127.0.0.1:8001/v1'
