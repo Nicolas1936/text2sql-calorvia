@@ -24,17 +24,17 @@ Cocher une case dans le même commit que le code correspondant.
 - [X] `validation.py` : un seul `SELECT`, pas de `INTO`, tables et colonnes existantes, limite de lignes (sqlglot)
 - [X] `validate_sql` : vérifier une requête sans l'exécuter, avec des messages qui aident l'agent à corriger ([détail](validate_sql.md))
 - [X] `execute_sql` : lecture seule, timeout, plafond de lignes (timeouts vérifiés sur PostgreSQL et SQL Server)
-- [X] `get_table_card` : colonnes, types et exemples d'une table ([détail](get_table_card.md))
+- [X] `get_table_card` : colonnes, types, clés primaire et étrangères, nombre de lignes, valeurs des colonnes de codes et exemples d'une table ([détail](get_table_card.md))
 - [X] `find_values` : chercher une valeur dans les colonnes texte, sans tenir compte de la casse ([détail](find_values.md))
 - [X] `journal.py` : journaliser chaque requête (question, SQL, source, durée, nombre de lignes, erreur) dans la base de l'application (PostgreSQL 17 + pgvector, port 5435) ([détail](journal.md))
 - [X] Tests de la validation : `test_validation.py` (35 tests)
 - [X] Tests de la lecture seule : `test_readonly.py` (15 tests, une écriture doit être refusée même si la validation est contournée, [détail](lecture_seule.md))
 - [X] Tests du journal : `test_journal.py` (5 tests)
+- [X] Tests de `get_table_card` : `test_table_card.py` (14 tests)
 - [ ] Pull request `feat/mcp` vers `main`, puis tag `v0.2-mcp`
 
 Demandé par l'[énoncé](../projet_text2sql_enonce.md#les-outils), pas encore fait :
 
-- [ ] `get_table_card` : clés primaires et étrangères, nombre de lignes, valeurs distinctes des colonnes de codes (les termes de l'ontologie viendront à l'étape 3)
 - [ ] Décider la règle des données personnelles (exemples et recherches dans la paie)
 
 ## Étape 3 : l'ontologie (tag `v0.3-ontologie`)
@@ -44,6 +44,7 @@ Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (av
 - [ ] Partir de `explore/notes.md`
 - [ ] Générer l'ontologie avec l'outil d'auto-ontologie NVIDIA (traiter le cas SQL Server)
 - [ ] Relire et corriger à la main
+- [ ] `get_table_card` : ajouter les termes de l'ontologie liés à la table
 
 ## Étape 4 : l'agent (tag `v0.4-agent`)
 

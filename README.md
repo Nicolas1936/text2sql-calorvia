@@ -70,7 +70,7 @@ Les résultats attendus, la connexion depuis Python et le dépannage sont dans l
 | Noms | abréviations françaises en majuscules (`CLI_NOM`) | français (`numero_compte`) | anglais (`gross_amount`) |
 | Documentation dans la base | aucune | tables et colonnes | tables seulement |
 
-Le détail des tables, des flux et des produits est dans la [présentation des sources](presentation_sources_calorvia.md). Le schéma relationnel de l'ERP (relations déduites des noms de colonnes) est dans [sql/gespro_erd.md](sql/gespro_erd.md).
+Le détail des tables, des flux et des produits est dans la [présentation des sources](presentation_sources_calorvia.md). Le schéma relationnel de l'ERP (ses 41 clés étrangères) est dans [sql/gespro_erd.md](sql/gespro_erd.md).
 
 ## Les liens entre les sources
 
@@ -111,7 +111,7 @@ Le serveur [src/calorvia_t2sql/mcp_server/server.py](src/calorvia_t2sql/mcp_serv
 |---|---|
 | `list_sources` | Les sources et leur dialecte SQL (`tsql` ou `postgres`). |
 | `list_tables` | Les tables d'une source, avec leur nombre de lignes (`COUNT(*)` exact, compté une fois par source au premier appel). |
-| `get_table_card` | Fiche d'une table : description, colonnes (type, commentaire) et 3 lignes d'exemple. Seules les colonnes accessibles à `agent_ro` apparaissent. Détail et exemples : [docs/get_table_card.md](docs/get_table_card.md). |
+| `get_table_card` | Fiche d'une table : description, nombre de lignes, colonnes (type, commentaire), clés primaire et étrangères, valeurs des colonnes de codes et 3 lignes d'exemple. Seules les colonnes accessibles à `agent_ro` apparaissent. Détail et exemples : [docs/get_table_card.md](docs/get_table_card.md). |
 | `find_values` | Cherche un texte (nom, numéro de facture, lot) dans les colonnes texte d'une source, sans tenir compte de la casse. Renvoie la table, la colonne et jusqu'à 5 orthographes exactes. Détail et exemples : [docs/find_values.md](docs/find_values.md). |
 | `validate_sql` | Vérifie une requête sans l'exécuter. Renvoie la requête telle qu'elle sera exécutée, ou la raison du refus (table inconnue avec des noms proches, colonne inconnue...) pour que l'agent corrige. Détail et exemples : [docs/validate_sql.md](docs/validate_sql.md). |
 | `execute_sql` | Exécute un `SELECT`, après les mêmes contrôles que `validate_sql` : timeout de 30 s, 500 lignes au plus, indicateur `truncated`. |
@@ -131,6 +131,7 @@ Les tests : `uv run pytest -v --tb=short`.
 - [tests/test_validation.py](tests/test_validation.py) (35 tests) vérifie la validation, sans base.
 - [tests/test_readonly.py](tests/test_readonly.py) (15 tests) contourne la validation et vérifie que chaque base refuse les écritures. Il a besoin des trois bases ; les tests d'une base arrêtée sont sautés. Détail : [docs/lecture_seule.md](docs/lecture_seule.md).
 - [tests/test_journal.py](tests/test_journal.py) (5 tests) vérifie que chaque requête est notée et qu'une panne du journal ne bloque pas l'agent. Les autres tests n'écrivent pas dans le journal ([tests/conftest.py](tests/conftest.py)). Détail : [docs/journal.md](docs/journal.md#les-tests).
+- [tests/test_table_card.py](tests/test_table_card.py) (14 tests) vérifie la fiche d'une table : clés, nombre de lignes, colonnes de codes. Il a besoin des trois bases. Détail : [docs/get_table_card.md](docs/get_table_card.md#les-tests).
 
 L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
 
@@ -153,4 +154,4 @@ L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
 | `fiches_paie/` | Les 7 298 fiches de paie en PDF, référencées par `payslips.pdf_path` (dossier ignoré par git). |
 | [explore/](explore/) | Scripts et notes d'exploration des bases. |
 | [src/](src/) | Code Python du projet : configuration (`config.py`), accès à la base de l'application (`db.py`) et serveur MCP (`mcp_server/`). |
-| [tests/](tests/) | Tests `pytest` : validation du SQL, lecture seule des bases, journal des requêtes. |
+| [tests/](tests/) | Tests `pytest` : validation du SQL, lecture seule des bases, journal des requêtes, fiche d'une table. |

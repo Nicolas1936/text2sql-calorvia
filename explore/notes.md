@@ -421,7 +421,12 @@ Ces cas sont apparus en préparant les clés primaires et étrangères de la fic
   PostgreSQL, `pg_get_constraintdef` écrit directement
   `FOREIGN KEY (id_ecriture) REFERENCES ecriture(id_ecriture)`.
 - **[sql/gespro_erd.md](../sql/gespro_erd.md) se trompe.** Il dit que le DDL de l'ERP ne
-  déclare aucune clé étrangère ; la base en déclare 41.
+  déclare aucune clé étrangère ; la base en déclare 41. Corrigé le 7 décembre : ses 41 liens
+  étaient justes, seul l'en-tête se trompait.
+- **L'`INFORMATION_SCHEMA` de SQL Server n'a pas `POSITION_IN_UNIQUE_CONSTRAINT`.** Cette
+  colonne de la norme SQL (PostgreSQL l'a) dit à quelle colonne de la clé visée correspond
+  chaque colonne d'une clé étrangère. Sans elle, il faut apparier les colonnes par leur rang,
+  avec trois jointures. `sys.foreign_key_columns` donne directement les paires.
 
-**Choix pour la fiche** : lire les clés dans `pg_catalog` pour PostgreSQL, et dans
-`INFORMATION_SCHEMA` pour SQL Server.
+**Choix pour la fiche** : lire les clés dans `pg_catalog` pour PostgreSQL. Pour SQL Server,
+la clé primaire vient d'`INFORMATION_SCHEMA`, les clés étrangères de `sys.foreign_key_columns`.

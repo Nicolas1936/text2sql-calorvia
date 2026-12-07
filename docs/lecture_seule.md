@@ -92,7 +92,7 @@ docker compose up -d                                  # les trois bases
 uv run pytest tests/test_readonly.py -v --tb=short
 ```
 
-- **Une base arrêtée ne fait pas échouer la suite.** `_skip_if_down` teste la connexion une fois par source (`@cache`), et saute les tests de la base qui ne répond pas. `-rs` affiche la raison : `SKIPPED [3] ... Base 'paie' injoignable : lancer docker compose up -d`.
+- **Une base arrêtée ne fait pas échouer la suite.** La fixture `skip_if_down` ([tests/conftest.py](../tests/conftest.py)) teste la connexion une fois par source (`@cache`), et saute les tests de la base qui ne répond pas. `-rs` affiche la raison : `SKIPPED [3] ... Base 'paie' injoignable : lancer docker compose up -d`.
 - **`-v` affiche une ligne par test.** Sans `-v`, pytest écrit un `.` par test réussi et un `s` par test sauté.
 - **`--tb=short` évite d'afficher le mot de passe.** En cas d'échec de connexion, la trace longue de pytest montre les arguments de psycopg, dont le mot de passe d'`agent_ro` en clair. Ne collez pas une trace longue dans une issue ou une pull request.
 
