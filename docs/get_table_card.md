@@ -1,6 +1,6 @@
 # L'outil `get_table_card`
 
-`get_table_card` renvoie la fiche d'une table. L'agent la lit avant d'écrire une requête : elle lui donne le nom exact des colonnes, leur type, leur sens quand la base le décrit, et trois lignes d'exemple. Le code est la fonction `get_table_card` de [server.py](../src/calorvia_t2sql/mcp_server/server.py). Les autres outils sont résumés dans le [README](../README.md#serveur-mcp-en-cours).
+`get_table_card` renvoie la fiche d'une table. L'agent la lit avant d'écrire une requête : elle lui donne le nom exact des colonnes, leur type, leur sens quand la base le décrit, les clés qui servent aux jointures, le nombre de lignes, les valeurs possibles des colonnes de codes et trois lignes d'exemple. Le code est la fonction `get_table_card` de [server.py](../src/calorvia_t2sql/mcp_server/server.py). Les autres outils sont résumés dans le [README](../README.md#serveur-mcp-en-cours).
 
 ## Ce que renvoie l'outil
 
@@ -10,7 +10,11 @@ L'appel est `get_table_card(source, table)`, où `source` vaut `erp`, `compta` o
 |---|---|
 | `source`, `schema`, `table` | La table, avec son nom exact dans la base. |
 | `description` | Le commentaire de la table (`COMMENT ON TABLE`), ou `null`. |
+| `row_count` | Le nombre de lignes de la table. |
 | `columns` | Pour chaque colonne : `name`, `type`, `nullable` et `description` (`COMMENT ON COLUMN`, ou `null`). |
+| `primary_key` | Les colonnes de la clé primaire, dans l'ordre de la clé. |
+| `foreign_keys` | Pour chaque colonne d'une clé étrangère : `column` et `references`, la colonne visée (`table.colonne`). |
+| `code_values` | Pour chaque colonne de codes : ses valeurs, triées ([la règle](#les-colonnes-de-codes)). |
 | `sample_rows` | 3 lignes d'exemple, dans l'ordre de `columns`. |
 
 ## Le fonctionnement, étape par étape
@@ -22,12 +26,17 @@ L'appel est `get_table_card(source, table)`, où `source` vaut `erp`, `compta` o
 3. **Exécuter avec des paramètres liés.** Le schéma et le nom passent par `:schema` et `:name`, jamais par concaténation : pas d'injection SQL possible. La requête du commentaire de table écrit `CAST(:schema AS text)` pour deux raisons :
    - PostgreSQL ne devine pas le type d'un paramètre passé à `format` ;
    - SQLAlchemy ne reconnaît pas `:schema::text` comme un paramètre.
-4. **Prendre 3 lignes d'exemple.** La requête liste les colonnes une à une. `quote` ne les met entre délimiteurs que si c'est nécessaire (`[STK_ETAT]` en SQL Server). La requête passe par `execute_sql`, donc par la validation sqlglot ([détail](validate_sql.md)), la transaction en lecture seule et le timeout. Pour l'ERP, sqlglot traduit `LIMIT 3` en `TOP 3`.
-5. **Renvoyer la fiche.** `_jsonable` convertit les montants en texte exact (`"97.000"`) et les dates au format ISO.
+4. **Lire les clés primaire et étrangères.** Une clé composée donne une ligne par colonne : `(ART_ID, SIT_ID)` pour `STK_ETAT`.
+   - **PostgreSQL** : la requête lit le catalogue `pg_constraint`, et non `information_schema`. PostgreSQL n'y montre une contrainte qu'à un compte qui a sur la table un droit autre que `SELECT` : `agent_ro` y voyait 0 clé ([détail](../explore/notes.md#pièges-découverts-pour-get_table_card-7-décembre-2026)). `conkey` et `confkey` sont des tableaux de numéros de colonnes, celles de la table et celles qu'elles visent. `unnest(c.conkey, c.confkey)` les déplie côte à côte, et `array_position` garde l'ordre de la clé primaire.
+   - **SQL Server** : la clé primaire vient d'`INFORMATION_SCHEMA` (`TABLE_CONSTRAINTS` et `KEY_COLUMN_USAGE`). Les clés étrangères viennent de `sys.foreign_key_columns` : l'`INFORMATION_SCHEMA` de SQL Server n'a pas `POSITION_IN_UNIQUE_CONSTRAINT`, la colonne qui associe une colonne à la colonne visée.
+5. **Prendre le nombre de lignes.** `_row_counts` compte toutes les tables d'une source (`COUNT(*)`) au premier appel de `list_tables`, puis garde le résultat (`@cache`). `_find_table` appelle `list_tables` : la fiche ne fait donc aucune requête de plus. Les bases ne changent pas pendant le projet ; sinon, il faut redémarrer le serveur.
+6. **Lire les valeurs des colonnes de codes**, avec `_code_values` (voir [plus bas](#les-colonnes-de-codes)).
+7. **Prendre 3 lignes d'exemple.** La requête liste les colonnes une à une. `quote` ne les met entre délimiteurs que si c'est nécessaire (`[STK_ETAT]` en SQL Server). La requête passe par `execute_sql`, donc par la validation sqlglot ([détail](validate_sql.md)), la transaction en lecture seule et le timeout. Pour l'ERP, sqlglot traduit `LIMIT 3` en `TOP 3`.
+8. **Renvoyer la fiche.** `_jsonable` convertit les montants en texte exact (`"97.000"`) et les dates au format ISO.
 
 ### Pourquoi jamais `SELECT *`
 
-Le compte `agent_ro` ne peut pas lire toutes les colonnes de `paie.employees` (voir l'exemple 3). PostgreSQL ne montre dans `information_schema.columns` que les colonnes que le compte peut lire. La liste construite à l'étape 4 ne contient donc que celles-là.
+Le compte `agent_ro` ne peut pas lire toutes les colonnes de `paie.employees` (voir l'exemple 3). PostgreSQL ne montre dans `information_schema.columns` que les colonnes que le compte peut lire. La liste construite à l'étape 7 ne contient donc que celles-là.
 
 Un `SELECT *` demanderait aussi les colonnes interdites, et PostgreSQL refuserait toute la requête :
 
@@ -36,9 +45,36 @@ execute_sql('paie', 'SELECT * FROM employees LIMIT 3')
 → Database error: permission denied for table employees
 ```
 
+## Les colonnes de codes
+
+Un statut, un type, un code de journal : l'agent doit écrire `WHERE FAC_STATUT = 'EMISE'`, et non `'émise'` ou `'Emise'`. `code_values` lui donne les valeurs exactes. Une **colonne de codes** remplit trois conditions :
+
+1. c'est une colonne texte ;
+2. elle a au plus 20 valeurs différentes (`CODE_MAX_VALUES`) ;
+3. chaque valeur sert en moyenne au moins deux fois : `2 × valeurs ≤ lignes`.
+
+La 3ᵉ condition écarte les petites tables où chaque ligne a sa propre valeur : les 13 noms et 12 e-mails de `VDR_VENDEUR`, les adresses des 4 lignes de `work_sites`. Sans elle, la fiche recopierait ces tables entières.
+
+`_code_values` compte d'abord les valeurs différentes de toutes les colonnes texte, en une seule requête (`COUNT(DISTINCT ...)`). Elle fait ensuite un `SELECT DISTINCT` par colonne retenue. Les deux requêtes passent par `_execute`, donc par la validation et la lecture seule. `NULL` ne compte pas comme une valeur : `COUNT(DISTINCT)` l'ignore, et la liste aussi. Le résultat est gardé (`@cache`) : de 15 à 310 ms par table au premier appel (`ligne_ecriture`, 69 803 lignes, est la plus lente), rien ensuite.
+
+La règle retient 34 colonnes dans l'ERP, 24 en compta et 20 en paie. Par exemple, `get_table_card("erp", "VTE_FACT")` renvoie :
+
+```json
+"code_values": {
+  "FAC_TYPE":   ["A", "F"],
+  "FAC_MOTIF":  ["AVARIE", "ERR_PRIX", "GESTE_COM", "REGUL_TARIF", "RETOUR"],
+  "FAC_STATUT": ["COMPTA", "EMISE"]
+}
+```
+
+Deux effets de la règle :
+
+- **Des colonnes de commentaires passent**, parce qu'elles sont presque toujours vides : `ACH_FACT.AF_COMMENT` (4 textes, dont « Facture en double ? Vérification en cours »), `LOG_EXPED.EXP_INCIDENT` (4 incidents). Ce ne sont pas des codes, mais ils aident l'agent : on les garde.
+- **Une table de référence n'a pas de colonne de codes.** `journal` a 6 lignes et 6 codes : chaque valeur ne sert qu'une fois. L'agent les trouve dans la table qui s'en sert (`ecriture.code_journal`), ou dans les 6 lignes de `journal`.
+
 ## Trois exemples
 
-Ces résultats ont été obtenus le 3 décembre 2026, avec le compte `agent_ro`.
+Ces résultats ont été obtenus le 3 décembre 2026 avec le compte `agent_ro`, puis complétés le 7 décembre (nombre de lignes, clés, colonnes de codes).
 
 ### Exemple 1 : `get_table_card("compta", "Journal")`
 
@@ -47,12 +83,13 @@ Branche PostgreSQL, avec des commentaires sur la table et sur chaque colonne. `J
 ```json
 {
   "source": "compta", "schema": "public", "table": "journal",
-  "description": "Journaux comptables",
+  "description": "Journaux comptables", "row_count": 6,
   "columns": [
     {"name": "code_journal", "type": "character varying", "nullable": false, "description": "Code du journal"},
     {"name": "libelle",      "type": "character varying", "nullable": true,  "description": "Libellé"},
     {"name": "type_journal", "type": "character varying", "nullable": true,  "description": "VENTES, ACHATS, FINANCIER, DIVERS, PAIE ou OUVERTURE"}
   ],
+  "primary_key": ["code_journal"], "foreign_keys": [], "code_values": {},
   "sample_rows": [
     ["AN",  "À-nouveaux (reprise des soldes au 01/01/2025)", "OUVERTURE"],
     ["VEN", "Ventes (import des factures de l'ERP)",         "VENTES"],
@@ -65,6 +102,7 @@ Branche PostgreSQL, avec des commentaires sur la table et sur chaque colonne. `J
 - La requête d'exemple n'est pas modifiée :
   - `quote` n'ajoute rien à des noms en minuscules ;
   - `LIMIT 3` reste sous le plafond de lignes.
+- `code_values` est vide : c'est une table de référence, 6 lignes pour 6 codes ([la règle](#les-colonnes-de-codes)).
 
 ### Exemple 2 : `get_table_card("erp", "stk_etat")`
 
@@ -72,7 +110,7 @@ Branche SQL Server : la base n'a aucun commentaire.
 
 ```json
 {
-  "source": "erp", "schema": "dbo", "table": "STK_ETAT", "description": null,
+  "source": "erp", "schema": "dbo", "table": "STK_ETAT", "description": null, "row_count": 102,
   "columns": [
     {"name": "ART_ID",          "type": "int",       "nullable": false, "description": null},
     {"name": "SIT_ID",          "type": "int",       "nullable": false, "description": null},
@@ -80,6 +118,12 @@ Branche SQL Server : la base n'a aucun commentaire.
     {"name": "STK_SEUIL_MIN",   "type": "decimal",   "nullable": true,  "description": null},
     {"name": "STK_DT_DERN_MVT", "type": "datetime2", "nullable": true,  "description": null}
   ],
+  "primary_key": ["ART_ID", "SIT_ID"],
+  "foreign_keys": [
+    {"column": "ART_ID", "references": "ART_ARTICLE.ART_ID"},
+    {"column": "SIT_ID", "references": "SOC_SITE.SIT_ID"}
+  ],
+  "code_values": {},
   "sample_rows": [
     [1, 2, "97.000", "23.000", "2026-05-29T18:00:00"],
     [1, 3, "0.000",  "0.000",  "2026-05-28T17:02:00"],
@@ -95,8 +139,8 @@ construite : SELECT [ART_ID], [SIT_ID], [STK_QTE], [STK_SEUIL_MIN], [STK_DT_DERN
 exécutée   : SELECT TOP 3 [ART_ID], [SIT_ID], [STK_QTE], [STK_SEUIL_MIN], [STK_DT_DERN_MVT] FROM dbo.[STK_ETAT]
 ```
 
-- Sans description, l'agent doit deviner que `SIT_ID` est le site et que `ART_ID` renvoie à `ART_ARTICLE`. Pourtant, la base déclare ces liens : la clé primaire est `(ART_ID, SIT_ID)`, et des clés étrangères pointent vers `ART_ARTICLE` et `SOC_SITE`. La fiche ne les montre pas encore.
-- La table a une ligne par article et par site : 102 lignes, 57 articles, 3 sites. Le stock total d'un article est donc la somme de `STK_QTE` sur tous ses sites.
+- Sans description, ce sont les clés qui expliquent la table : `ART_ID` renvoie à `ART_ARTICLE`, `SIT_ID` à `SOC_SITE`, et la clé primaire `(ART_ID, SIT_ID)` dit qu'il y a une ligne par article et par site. Avant le 7 décembre, l'agent devait le deviner.
+- `row_count` vaut 102 : 57 articles, 3 sites. Le stock total d'un article est donc la somme de `STK_QTE` sur tous ses sites.
 
 ### Exemple 3 : `get_table_card("paie", "employees")`
 
@@ -116,11 +160,19 @@ La fiche ne contient que ces 12 colonnes. `national_number`, `iban` et `street_a
 {
   "source": "paie", "schema": "public", "table": "employees",
   "description": "Travailleurs (données personnelles : numéro national, IBAN, adresse)",
+  "row_count": 648,
   "columns": [
     {"name": "employee_id", "type": "character varying", "nullable": false, "description": null},
     {"name": "last_name",   "type": "character varying", "nullable": true,  "description": null},
     "... 10 autres colonnes, toutes sans description ..."
   ],
+  "primary_key": ["employee_id"],
+  "foreign_keys": [{"column": "manager_id", "references": "employees.employee_id"}],
+  "code_values": {
+    "gender": ["F", "M"],
+    "exit_reason": ["Démission", "Fin de CDD", "Licenciement", "Pension"],
+    "manager_id": ["M10230", "M10237", "... 18 matricules ..."]
+  },
   "sample_rows": "... 3 lignes : matricule, nom, prénom, date de naissance, ville, e-mail ..."
 }
 ```
@@ -129,6 +181,9 @@ Les lignes d'exemple ne sont pas reproduites ici. Ce sont des données personnel
 
 - Le script de la paie ne contient aucun `COMMENT ON COLUMN`, contre 103 pour la compta. Seule la table est décrite.
 - Les noms de famille ne sont pas écrits de façon homogène : 96 sur 648 sont entièrement en majuscules. Une égalité stricte sur un nom peut donc ne rien trouver.
+- La clé étrangère vise la table elle-même : un manager est un travailleur. Pour avoir le nom d'un manager, l'agent joint `employees` à elle-même.
+- `manager_id` passe la règle des codes : 18 managers pour 648 travailleurs. C'est un identifiant plutôt qu'un code, mais la liste est courte et ne contient aucun nom.
+- `gender` et `exit_reason` donnent les valeurs possibles, sans dire à qui chacune correspond.
 
 ## Ce que montrent les trois exemples
 
@@ -138,17 +193,32 @@ Les lignes d'exemple ne sont pas reproduites ici. Ce sont des données personnel
 | Commentaires des colonnes | oui | non | non |
 | Colonnes masquées par les droits | aucune | aucune | 3 sur 15 |
 | Requête d'exemple réécrite | non | oui (`[...]`, `TOP 3`) | non |
+| Clé primaire | 1 colonne | 2 colonnes | 1 colonne |
+| Clés étrangères | aucune | 2 | 1, vers elle-même |
+| Colonnes de codes | aucune (table de référence) | aucune | 3 |
+
+## Les tests
+
+[tests/test_table_card.py](../tests/test_table_card.py) (14 tests) appelle `get_table_card` sur les vraies bases. Il a besoin des trois bases : la fixture `skip_if_down` ([tests/conftest.py](../tests/conftest.py)) saute les tests d'une base arrêtée.
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| `test_primary_key` (3) | Une clé simple (`ecriture`) et deux clés composées (`PAR_CODE`, `salary_scales`), dans l'ordre de la clé. Revenir à `information_schema` pour PostgreSQL donnerait `[]`. |
+| `test_foreign_key` (3) | Une clé connue par source, dont `FAC_ID_ORIG` → `VTE_FACT.FAC_ID` : un avoir vise la facture qu'il corrige. |
+| `test_row_count` (3) | La fiche donne le même nombre qu'un `COUNT(*)`. Le test ne dépend pas des données. |
+| `test_code_values` | `FAC_TYPE` et `FAC_STATUT` sont retenus ; `FAC_NUM`, un numéro par facture, ne l'est pas. |
+| `test_one_value_per_row_is_not_a_code` (2) | `VDR_VENDEUR` et `work_sites` n'ont aucune colonne de codes. |
+| `test_table_name_ignores_case` | `vte_fact` trouve `VTE_FACT`. |
+| `test_unknown_table` | Une table inconnue donne le message `Unknown table`. |
+
+```bash
+uv run pytest tests/test_table_card.py -v --tb=short
+```
 
 ## Ce qui reste à faire
 
-L'[énoncé](../projet_text2sql_enonce.md#les-outils) demande aussi, dans la fiche :
+L'[énoncé](../projet_text2sql_enonce.md#les-outils) demande aussi, dans la fiche, **les termes de l'ontologie liés à la table**. Ils viendront à l'étape 3.
 
-- **les clés primaires et étrangères.** Les trois bases les déclarent : 41 clés étrangères dans le script de l'ERP, 23 dans celui de la compta, 16 dans celui de la paie. Pour l'ERP, sans commentaires, ce sont les seules indications sur les jointures ;
-- **le nombre de lignes** ;
-- **les valeurs distinctes des colonnes de codes**, par exemple `AC_STATUT` ou `FAC_TYPE` ;
-- **les termes de l'ontologie liés à la table**, à ajouter après l'étape 3.
+Une décision reste ouverte : **les données personnelles.** Les exemples de `employees` envoient au LLM le nom, la date de naissance et l'e-mail de 3 personnes. Le LLM tourne en local, mais l'énoncé demande une règle (section « Les données personnelles »). Une piste : pas de lignes d'exemple, ou des colonnes masquées, pour les tables de la paie. Les `code_values` posent moins de problèmes : une liste comme `["F", "M"]` ne dit pas à qui chaque valeur correspond.
 
-Deux décisions restent ouvertes :
-
-- **Les données personnelles.** Les exemples de `employees` envoient au LLM le nom, la date de naissance et l'e-mail de 3 personnes. Le LLM tourne en local, mais l'énoncé demande une règle (section « Les données personnelles »). Une piste : pas de lignes d'exemple, ou des colonnes masquées, pour les tables de la paie.
-- **La casse des valeurs.** Réglée par `find_values`, qui cherche sans tenir compte de la casse et renvoie l'orthographe exacte ([détail](find_values.md)).
+La casse des valeurs est réglée : `code_values` donne l'orthographe exacte des codes, et `find_values` cherche les autres valeurs sans tenir compte de la casse ([détail](find_values.md)).
