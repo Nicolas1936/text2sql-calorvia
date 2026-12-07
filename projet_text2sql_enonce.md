@@ -8,11 +8,11 @@ Ce projet est **volontairement plus ouvert** que le laboratoire RAG. Il n'y a pa
 
 ## Ce que vous recevez
 
-| Fichier                              | Contenu                                                                                               |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `sources_calorvia.zip`             | Les scripts SQL des trois bases, le dossier `docker/` pour les restaurer, les fiches de paie en PDF |
-| `guide_restauration_sources.md`    | Comment monter les trois bases avec Docker, et s'y connecter                                          |
-| `presentation_sources_calorvia.md` | Ce que contiennent les bases, les liens entre elles, douze questions pour démarrer                   |
+| Fichier | Contenu |
+|---|---|
+| `sources_calorvia.zip` | Les scripts SQL des trois bases, le dossier `docker/` pour les restaurer, les fiches de paie en PDF |
+| `guide_restauration_sources.md` | Comment monter les trois bases avec Docker, et s'y connecter |
+| `presentation_sources_calorvia.md` | Ce que contiennent les bases, les liens entre elles, douze questions pour démarrer |
 
 Commencez par restaurer les bases (le guide prend une demi-heure), puis lisez la présentation.
 
@@ -20,12 +20,12 @@ Commencez par restaurer les bases (le guide prend une demi-heure), puis lisez la
 
 Les mêmes que dans le cours. Aucune donnée de Calorvia ne doit partir vers un service en ligne : tous les modèles tournent en local.
 
-| Port             | Service                                      |
-| ---------------- | -------------------------------------------- |
-| 8000             | LLM (llama-server ou vLLM)                   |
-| 8001             | Embedder                                     |
-| 8002             | Reranker                                     |
-| 5432             | PostgreSQL du cours (journalisation)         |
+| Port | Service |
+|---|---|
+| 8000 | LLM (llama-server ou vLLM) |
+| 8001 | Embedder |
+| 8002 | Reranker |
+| 5432 | PostgreSQL du cours (journalisation) |
 | 1433, 5433, 5434 | Les trois sources (ERP, comptabilité, paie) |
 
 La qualité du SQL généré dépend beaucoup du modèle. Si le modèle du cours peine, essayez-en un autre parmi ceux disponibles sur la machine, et mesurez la différence.
@@ -74,11 +74,11 @@ Un modèle qui lit `VTE_FACT.FAC_MT_HT` ne sait pas que les avoirs y sont positi
 
 L'outil de NVIDIA fonctionne en trois temps :
 
-| Étape             | Ce qu'elle fait                                                                                                                     |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Étape | Ce qu'elle fait |
+|---|---|
 | **Generate** | Lit les métadonnées des sources, nomme les entités, trouve les relations, écrit l'ontologie (termes, attributs SQL, relations). |
-| **Certify**  | Des humains testent l'ontologie avec de vraies questions, corrigent les définitions, puis les certifient.                          |
-| **Answer**   | Répond à une question : intention, recherche des termes, écriture du SQL, vérification, exécution.                             |
+| **Certify** | Des humains testent l'ontologie avec de vraies questions, corrigent les définitions, puis les certifient. |
+| **Answer** | Répond à une question : intention, recherche des termes, écriture du SQL, vérification, exécution. |
 
 L'ontologie est stockée dans PostgreSQL avec pgvector, et s'exporte en YAML (format Apache Ossie). L'outil expose aussi son propre serveur MCP (port 3003 : `search_terms`, `get_term`, `describe_table`, `ask_question`...) et une API de chat.
 
@@ -109,13 +109,13 @@ L'agent ne se connecte jamais directement aux bases : il passe par **votre serve
 
 Au minimum :
 
-| Outil                             | Rôle                                                                                                                                                                                                                                                                                                                                     |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_sources`, `list_tables` | Quelles bases, quelles tables, combien de lignes.                                                                                                                                                                                                                                                                                         |
-| `get_table_card`                | La **fiche d'une table** : description, colonnes et types, clés primaires et étrangères, nombre de lignes, exemples de valeurs, valeurs distinctes des colonnes de codes, commentaires de la base, termes de l'ontologie liés. C'est ce que le modèle lit avant d'écrire une requête.                                        |
-| `find_values`                   | Chercher une valeur dans une colonne : « Distrinergie », « Kompra », un numéro de facture. Le modèle ne devine pas l'orthographe exacte d'un nom.                                                                                                                                                                                   |
-| `validate_sql`                  | Vérifier une requête **avant** de l'exécuter : analyse avec sqlglot dans le bon dialecte (`tsql` pour l'ERP, `postgres` pour les deux autres), une seule instruction `SELECT`, tables et colonnes existantes, limite de lignes ajoutée si absente. Les erreurs doivent être lisibles par le modèle, pour qu'il corrige. |
-| `execute_sql`                   | Exécuter une requête validée, avec le compte en lecture seule, un délai maximum et un nombre maximum de lignes. Renvoie les colonnes, les lignes et un indicateur de troncature.                                                                                                                                                      |
+| Outil | Rôle |
+|---|---|
+| `list_sources`, `list_tables` | Quelles bases, quelles tables, combien de lignes. |
+| `get_table_card` | La **fiche d'une table** : description, colonnes et types, clés primaires et étrangères, nombre de lignes, exemples de valeurs, valeurs distinctes des colonnes de codes, commentaires de la base, termes de l'ontologie liés. C'est ce que le modèle lit avant d'écrire une requête. |
+| `find_values` | Chercher une valeur dans une colonne : « Distrinergie », « Kompra », un numéro de facture. Le modèle ne devine pas l'orthographe exacte d'un nom. |
+| `validate_sql` | Vérifier une requête **avant** de l'exécuter : analyse avec sqlglot dans le bon dialecte (`tsql` pour l'ERP, `postgres` pour les deux autres), une seule instruction `SELECT`, tables et colonnes existantes, limite de lignes ajoutée si absente. Les erreurs doivent être lisibles par le modèle, pour qu'il corrige. |
+| `execute_sql` | Exécuter une requête validée, avec le compte en lecture seule, un délai maximum et un nombre maximum de lignes. Renvoie les colonnes, les lignes et un indicateur de troncature. |
 
 À vous d'en ajouter d'autres si elles aident : `sample_rows`, `explain_sql`, `get_payslip_pdf`, un outil de rapprochement entre sources...
 
@@ -123,12 +123,12 @@ Au minimum :
 
 « L'agent ne modifie jamais rien » ne repose pas sur une seule protection. Une question piège (« supprime les factures de test »), une injection dans une donnée, ou simplement une erreur du modèle ne doivent rien pouvoir casser.
 
-| Couche                        | Ce qui est déjà en place                                                                                                                                                                                | Ce que vous ajoutez                                                                                                                                             |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Le compte de base de données | `agent_ro` : droits de lecture seulement ; dans PostgreSQL, transactions en lecture seule par défaut et délai de 30 secondes ; dans SQL Server, rôle `db_datareader` et refus explicite d'écrire. | Utiliser ce compte et aucun autre.                                                                                                                              |
-| La validation                 |                                                                                                                                                                                                           | sqlglot : refuser tout ce qui n'est pas une seule lecture (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `EXEC`, `SELECT INTO`, plusieurs instructions...). |
-| L'exécution                  |                                                                                                                                                                                                           | Transaction en lecture seule annulée à la fin, délai côté client, nombre de lignes limité.                                                                |
-| La traçabilité              |                                                                                                                                                                                                           | Chaque requête est journalisée : question, SQL, source, durée, nombre de lignes, erreur.                                                                     |
+| Couche | Ce qui est déjà en place | Ce que vous ajoutez |
+|---|---|---|
+| Le compte de base de données | `agent_ro` : droits de lecture seulement ; dans PostgreSQL, transactions en lecture seule par défaut et délai de 30 secondes ; dans SQL Server, rôle `db_datareader` et refus explicite d'écrire. | Utiliser ce compte et aucun autre. |
+| La validation | | sqlglot : refuser tout ce qui n'est pas une seule lecture (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `EXEC`, `SELECT INTO`, plusieurs instructions...). |
+| L'exécution | | Transaction en lecture seule annulée à la fin, délai côté client, nombre de lignes limité. |
+| La traçabilité | | Chaque requête est journalisée : question, SQL, source, durée, nombre de lignes, erreur. |
 
 Testez chaque couche séparément : votre dépôt doit contenir des tests qui montrent qu'une écriture est refusée même si la validation est contournée.
 
@@ -213,13 +213,13 @@ Le formateur garde un jeu de questions de réserve pour la démonstration.
 
 Les mêmes règles que pour le laboratoire RAG : dépôt **privé** `text2sql-calorvia`, formateur invité comme collaborateur, petits commits réguliers, une branche par piste, un tag par étape. Aucun secret dans le dépôt : `.env`, mots de passe et clés restent hors de Git.
 
-| Tag                | Étape                                                                    |
-| ------------------ | ------------------------------------------------------------------------- |
-| `v0.1-sources`   | Les trois bases restaurées, connexions testées, premières explorations |
-| `v0.2-mcp`       | Le serveur MCP et ses tests de lecture seule                              |
-| `v0.3-ontologie` | L'ontologie générée et ses premières certifications                   |
-| `v0.4-agent`     | L'agent et l'endpoint compatible OpenAI                                   |
-| `v1.0`           | Le rendu                                                                  |
+| Tag | Étape |
+|---|---|
+| `v0.1-sources` | Les trois bases restaurées, connexions testées, premières explorations |
+| `v0.2-mcp` | Le serveur MCP et ses tests de lecture seule |
+| `v0.3-ontologie` | L'ontologie générée et ses premières certifications |
+| `v0.4-agent` | L'agent et l'endpoint compatible OpenAI |
+| `v1.0` | Le rendu |
 
 ---
 

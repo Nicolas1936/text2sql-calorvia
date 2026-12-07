@@ -89,7 +89,7 @@ services:
       timeout: 5s
       retries: 30
 
-    # Application database: query journal now, then experiments and conversations.
+  # Application database: query journal now, then experiments and conversations.
   # pgvector for the ontology or the agent's memory.
   t2sql-postgres:
     image: pgvector/pgvector:pg17
