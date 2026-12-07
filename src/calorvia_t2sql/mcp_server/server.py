@@ -159,7 +159,8 @@ def _find_table(source: str, table: str) -> tuple[str, str]:
 
 @mcp.tool()
 def get_table_card(source: str, table: str) -> dict:
-    """Fiche d'une table : description, colonnes (type, commentaire), clé primaire et 3 lignes d'exemple."""
+    """Fiche d'une table : description, colonnes (type, commentaire), clés primaire et étrangères,
+    et 3 lignes d'exemple."""
     _check_source(source)
     schema, name = _find_table(source, table)
     engine = engines[source]
@@ -187,6 +188,18 @@ def get_table_card(source: str, table: str) -> dict:
               AND c.conrelid = CAST(format('%I.%I', CAST(:schema AS text), CAST(:name AS text)) AS regclass)
             ORDER BY array_position(c.conkey, a.attnum)
         """
+        # conkey : les colonnes d'ici ; confkey : les colonnes visées. unnest les déplie côte à côte.
+        fk_sql = """
+            SELECT a.attname, cf.relname, af.attname
+            FROM pg_constraint c
+            CROSS JOIN unnest(c.conkey, c.confkey) AS k(col, ref_col)
+            JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.col
+            JOIN pg_class cf ON cf.oid = c.confrelid
+            JOIN pg_attribute af ON af.attrelid = c.confrelid AND af.attnum = k.ref_col
+            WHERE c.contype = 'f'
+              AND c.conrelid = CAST(format('%I.%I', CAST(:schema AS text), CAST(:name AS text)) AS regclass)
+            ORDER BY a.attnum
+        """
     else:
         # L'ERP n'a aucun commentaire dans la base : description à NULL.
         columns_sql = """
@@ -206,6 +219,16 @@ def get_table_card(source: str, table: str) -> dict:
             WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY' AND tc.TABLE_SCHEMA = :schema AND tc.TABLE_NAME = :name
             ORDER BY kcu.ORDINAL_POSITION
         """
+        # Le catalogue : INFORMATION_SCHEMA de SQL Server n'a pas POSITION_IN_UNIQUE_CONSTRAINT,
+        # qui associe une colonne à la colonne visée. sys.foreign_key_columns le fait directement.
+        fk_sql = """
+            SELECT COL_NAME(fkc.parent_object_id, fkc.parent_column_id),
+                   OBJECT_NAME(fkc.referenced_object_id),
+                   COL_NAME(fkc.referenced_object_id, fkc.referenced_column_id)
+            FROM sys.foreign_key_columns fkc
+            WHERE fkc.parent_object_id = OBJECT_ID(QUOTENAME(:schema) + '.' + QUOTENAME(:name))
+            ORDER BY fkc.parent_column_id
+        """
 
     params = {"schema": schema, "name": name}
     with engine.connect() as conn:
@@ -215,6 +238,10 @@ def get_table_card(source: str, table: str) -> dict:
         ]
         description = conn.execute(text(table_comment_sql), params).scalar() if table_comment_sql else None
         primary_key = [column for (column,) in conn.execute(text(pk_sql), params)]
+        foreign_keys = [
+            {"column": column, "references": f"{ref_table}.{ref_column}"}
+            for column, ref_table, ref_column in conn.execute(text(fk_sql), params)
+        ]
 
     # Exemples : on liste les colonnes une à une (jamais SELECT *) et on passe par _execute,
     # donc par la validation et la transaction en lecture seule. Le journal ne garde que
@@ -225,7 +252,8 @@ def get_table_card(source: str, table: str) -> dict:
 
     return {
         "source": source, "schema": schema, "table": name, "description": description,
-        "columns": columns, "primary_key": primary_key, "sample_rows": sample["rows"],
+        "columns": columns, "primary_key": primary_key, "foreign_keys": foreign_keys,
+        "sample_rows": sample["rows"],
     }
     
 
