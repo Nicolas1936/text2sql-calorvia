@@ -214,9 +214,14 @@ services:
     #   --fit-target 512: keep 512 MB of GPU memory free; the layers that don't fit run on the CPU.
     #   -np 3 -kvu -c 32768: 3 requests at a time, sharing a context of 32k tokens.
     #   -ctk/-ctv q8_0: the context (KV cache) in 8 bits, half the memory of 16 bits.
+    #
     # --reasoning off: no thinking. Measured on 7 December 2026 with a structured answer: the same
     #   JSON in 1.9 s without thinking, against 9 to 14 s with it (236 tokens of thinking). The
     #   ontology compilation makes hundreds of calls. To be measured again for the agent (step 4).
+    #
+    # --temp 0: default temperature for requests that send none (auto-ontology's openai/ client).
+    #   The GGUF's own default is 1.0: 4 tries of the same question gave 4 different answers,
+    #   against 4 identical ones at 0 (measured on 7 December 2026).
     command: >
       -m /models/qwen3.8-27b/llama/Qwen3.8-27B-UD-Q4_K_XL.gguf
       --alias qwen3.8-27b
@@ -225,6 +230,7 @@ services:
       -np 3 -kvu -c 32768
       -ctk q8_0 -ctv q8_0
       --reasoning off
+      --temp 0
       --host 0.0.0.0 --port 8080
     # 17 GB to load from disk: give it time before counting failures.
     healthcheck:

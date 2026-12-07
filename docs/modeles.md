@@ -75,9 +75,18 @@ auto-ontology choisit le format de la requête d'après la fin de l'adresse (`au
 
 Les scores de bge-reranker sont petits (0,094 pour le bon document, 0,0 pour l'autre dans notre test). Ce n'est pas un problème : auto-ontology s'en sert seulement pour trier les candidats.
 
-### La température n'est pas fixée par le serveur
+### La température est fixée à 0 (`--temp 0`)
 
-Une requête sans `temperature` reçoit la valeur par défaut de llama.cpp (0,8) : deux essais de la même question ont donné « Facture de vente » puis « Vente ». Le client NVIDIA d'auto-ontology envoie `temperature: 0`, son client OpenAI n'en envoie pas. On en tiendra compte en configurant auto-ontology.
+Le fichier du modèle apporte ses propres réglages par défaut, que llama.cpp applique : température 1,0, top-k 20, top-p 0,95 (lus sur `http://localhost:8000/props`). Une requête qui n'envoie pas de `temperature` recevait donc 1,0. C'est le cas d'auto-ontology : son code demande 0 à chaque appel, mais avec un modèle préfixé `openai/`, son client n'envoie pas la valeur.
+
+| Même question, même schéma, 4 essais | Température 1,0 | Température 0 |
+|---|---|---|
+| Nom | « Facture de vente » 3 fois, « Facture de Vente » 1 fois | « Facture de vente » 4 fois |
+| Synonymes | 4 paires différentes | La même paire 4 fois |
+
+`--temp 0` ne change que la valeur par défaut : une requête qui envoie sa propre température la garde. Les réponses deviennent répétables, ce qui permettra de comparer deux versions de l'ontologie à l'étape 5.
+
+À surveiller : pour Qwen 3, l'éditeur déconseille la température 0 en mode réflexion, où les longues réponses peuvent tourner en boucle. Ici la réflexion est coupée et les réponses d'auto-ontology sont courtes, mais une réponse qui se répète sans fin serait le signe de revoir ce choix.
 
 ### Des versions fixées
 
