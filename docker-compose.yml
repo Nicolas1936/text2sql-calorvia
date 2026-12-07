@@ -4,6 +4,7 @@
 #   Accounting        PostgreSQL 16     localhost:5433   database compta
 #   Payroll           PostgreSQL 16     localhost:5434   database paie
 #   Application DB    PostgreSQL 17     localhost:5435   database calorvia_t2sql (pgvector)
+#   Embeddings        vLLM (bge-m3)     localhost:8001   profile "models"
 #
 # Usage (from the project root):  cp .env.template .env   then   docker compose up -d
 # The databases are restored on the first start only. To start again from scratch: docker compose down -v
@@ -109,8 +110,48 @@ services:
       timeout: 5s
       retries: 30
 
+    # --- Local models (profile "models"): docker compose --profile models up -d ---
+  # Weights read from MODELS_DIR (.env), the same folder as calorvia_rag. Never run the models
+  # of both projects at once: one 24 GB GPU, and the same ports 8000 to 8002.
+
+  # Embeddings: BGE-M3 served by vLLM, OpenAI API on port 8001
+  t2sql-embedder:
+    image: vllm/vllm-openai:v0.34.0
+    container_name: t2sql-embedder
+    profiles: ["models"]
+    ports:
+      - "8001:8001"
+    volumes:
+      - ${MODELS_DIR:?MODELS_DIR missing in .env}:/models:ro
+      - vllm-cache:/root/.cache
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    entrypoint: ["vllm", "serve"]
+    # An encoder has no KV cache: memory = weights + activations. Same settings as calorvia_rag,
+    # which shares the GPU with the 27B LLM.
+    command: >
+      /models/rag/embedder/bge-m3
+      --served-model-name bge-m3
+      --gpu-memory-utilization 0.08
+      --max-model-len 2048
+      --enforce-eager
+      --host 0.0.0.0 --port 8001
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 20
+
 volumes:
   erp-data:
   compta-data:
   paie-data:
   t2sql-data:
+  vllm-cache:
