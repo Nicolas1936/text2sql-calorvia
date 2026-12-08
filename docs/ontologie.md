@@ -2,7 +2,7 @@
 
 L'[énoncé](../projet_text2sql_enonce.md) demande une ontologie des trois sources : le vocabulaire métier (chiffre d'affaires, client, effectif, EBITDA...) et la manière de le calculer dans chaque base (tables, colonnes, filtres, jointures). On la construit avec [NVIDIA auto-ontology](https://github.com/NVIDIA/auto-ontology), version 1.3.0, branché sur les [modèles locaux](modeles.md) du projet.
 
-Cette page décrit l'installation, la configuration, le démarrage, la première lecture des sources et la compilation de compta et de paie. L'ERP, la certification et l'export viendront au fil de l'[étape 3](feuille_de_route.md).
+Cette page décrit l'installation, la configuration, le démarrage, la première lecture des sources, la compilation de compta et de paie, puis l'arrivée de l'ERP. La certification et l'export viendront au fil de l'[étape 3](feuille_de_route.md).
 
 ## Installer auto-ontology
 
@@ -12,22 +12,25 @@ auto-ontology est un projet à part, avec son propre dépôt git, ses conteneurs
 git clone --branch v1.3.0 --depth 1 https://github.com/NVIDIA/auto-ontology.git ../23-auto-ontology
 ```
 
-### Deux correctifs
+### Trois correctifs
 
-La v1.3.0 a besoin de deux corrections, gardées dans [`ontology/patches/`](../ontology/patches/) :
+La v1.3.0 a besoin de trois corrections, gardées dans [`ontology/patches/`](../ontology/patches/) :
 
 - [`vector-size.patch`](../ontology/patches/vector-size.patch) : **des vecteurs de 1 024 dimensions.** auto-ontology range ses vecteurs dans des colonnes de 2 048 dimensions, la taille du modèle d'embeddings de NVIDIA. bge-m3 en produit 1 024 : PostgreSQL refuserait de les enregistrer. Le correctif lit la taille dans la variable `AUTO_ONTOLOGY_VECTOR_SIZE` (2 048 si elle est absente). NVIDIA prépare la même variable, sous le même nom, dans la [PR #711](https://github.com/NVIDIA/auto-ontology/pull/711) : quand une version l'inclura, il suffira de ne plus appliquer ce correctif, et le `.env` restera valable.
 - [`empty-key-probe.patch`](../ontology/patches/empty-key-probe.patch) : **une colonne de clé entièrement vide.** Pour chaque colonne qui ressemble à une clé, la compilation lit ses valeurs distinctes. Si la colonne n'a aucune valeur, comme `budget.code_centre` dans compta, la requête ne renvoie aucune ligne, le code plante (`IndexError`) et toute la table est abandonnée. C'est la correction de NVIDIA, reprise telle quelle : la [PR #599](https://github.com/NVIDIA/auto-ontology/pull/599), fusionnée le 23 novembre 2026 mais absente de la v1.3.0.
+- [`sql-server-connector.patch`](../ontology/patches/sql-server-connector.patch) : **un connecteur SQL Server**, pour lire l'ERP. C'est la [PR #512](https://github.com/NVIDIA/auto-ontology/pull/512), pas encore fusionnée, adaptée à la v1.3.0 (voir [L'ERP](#lerp-sql-server)).
 
 ```bash
 git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/vector-size.patch"
 git -C ../23-auto-ontology apply "$PWD/ontology/patches/vector-size.patch"
 git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/empty-key-probe.patch"
 git -C ../23-auto-ontology apply "$PWD/ontology/patches/empty-key-probe.patch"
-git -C ../23-auto-ontology diff --stat    # 2 files changed, 11 insertions(+)
+git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/sql-server-connector.patch"
+git -C ../23-auto-ontology apply "$PWD/ontology/patches/sql-server-connector.patch"
+git -C ../23-auto-ontology diff --stat    # 18 files changed, 376 insertions(+), 36 deletions(-), plus 6 fichiers nouveaux
 ```
 
-`git -C` exécute git dans le clone, d'où le chemin complet des correctifs (`$PWD/...`). `--check` vérifie qu'un correctif s'applique sans rien modifier. Les deux s'appliquent l'un après l'autre sur une v1.3.0 neuve (vérifié).
+`git -C` exécute git dans le clone, d'où le chemin complet des correctifs (`$PWD/...`). `--check` vérifie qu'un correctif s'applique sans rien modifier. Les trois s'appliquent l'un après l'autre, dans cet ordre, sur une v1.3.0 neuve (vérifié). `diff --stat` ne compte pas les 6 fichiers que le troisième ajoute, dont le connecteur (`auto_ontology/connectors/mssql.py`).
 
 ## Le configurer
 
@@ -57,7 +60,7 @@ Le `.env` du clone est ignoré par son git : les secrets ne sont jamais commité
 | `AUTO_ONTOLOGY_VECTOR_SIZE` | 1024 | La taille des vecteurs de bge-m3 (voir le correctif). |
 | `LLM_MAX_INFLIGHT` | 3 | Le LLM traite 3 requêtes à la fois (`-np 3`). Au-delà, les appels attendent, et risquent de dépasser leur délai de 120 s. |
 | `KUMO_RFM_API_KEY` | Absent | Avec une clé, la prédiction KumoRFM s'allume et envoie les tables à un service en ligne. L'énoncé l'interdit. |
-| `CONNECTION_STRINGS` | compta seule au départ, paie ensuite, avec `agent_ro` | Voir la section suivante. |
+| `CONNECTION_STRINGS` | compta seule au départ, paie ensuite, puis l'ERP, avec `agent_ro` | Voir la section suivante, et [L'ERP](#lerp-sql-server). |
 | `POSTGRES_PORT` | 5436 | La base interne d'auto-ontology. 5432 est pris par le PostgreSQL du cours, 5433 à 5435 par ce projet. |
 | `PGADMIN_EMAIL`, `AUTO_ONTOLOGY_ADMIN_EMAIL` | `admin@example.com` | pgAdmin refuse les adresses en `.local`. |
 
@@ -81,7 +84,7 @@ Tout reste sur la machine : les modèles sont locaux, et la base d'auto-ontology
 
 ## Démarrer
 
-Le `docker-compose.yml` d'auto-ontology suppose que les modèles sont hébergés en ligne. Le fichier [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml) le complète, sans toucher au clone : il déclare `host.docker.internal` dans les deux services qui appellent les modèles et lisent les sources (`auto-ontology` et `ingestion-service`). Sous Linux, Docker ne connaît pas ce nom tout seul. Depuis la racine de calorvia_t2sql, avec les modèles démarrés :
+Le `docker-compose.yml` d'auto-ontology suppose que les modèles sont hébergés en ligne. Le fichier [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml) le complète, sans toucher au clone : il déclare `host.docker.internal` dans les deux services qui appellent les modèles et lisent les sources (`auto-ontology` et `ingestion-service`). Sous Linux, Docker ne connaît pas ce nom tout seul. Il y monte aussi [`ontology/freetds.conf`](../ontology/freetds.conf), pour la connexion à l'ERP ([le certificat](#le-certificat-de-sql-server)). Depuis la racine de calorvia_t2sql, avec les modèles démarrés :
 
 ```bash
 AO="docker compose --project-directory ../23-auto-ontology -f ../23-auto-ontology/docker-compose.yml -f ontology/auto-ontology.compose.yml"
@@ -197,14 +200,117 @@ Ce que la compilation a donné :
 - **Les noms sont stables.** Les 14 termes de compta portent exactement les mêmes noms dans les deux compilations, grâce à la température 0 : on pourra comparer deux versions de l'ontologie.
 - **Les données personnelles restent protégées.** Aucune des 29 colonnes `PII` n'a de valeur, ni dans le catalogue, ni dans le texte des vecteurs (vérifié dans la base d'auto-ontology). Pour deviner un lien, auto-ontology peut comparer les valeurs de deux colonnes d'identifiants (`auto_ontology/semantic/semantic_fk.py`) ; ici, aucun lien n'a été deviné.
 
+## L'ERP (SQL Server)
+
+SQL Server n'est pas dans la liste des moteurs d'auto-ontology 1.3.0 (`auto_ontology/connectors/registry.py`). L'énoncé demande de comparer au moins deux pistes avant de choisir.
+
+### Quatre pistes comparées
+
+Ce qu'on sait de l'ERP (mesuré le 8 décembre 2026, avec `agent_ro`) : 23 tables, 211 colonnes, environ 139 000 lignes, **aucun commentaire**, mais 23 clés primaires et **41 clés étrangères déclarées**. Ses données sont **figées** : elles s'arrêtent au 31 mai 2026, dernière photo de GesPro 7 avant le nouvel ERP ([présentation des sources](../presentation_sources_calorvia.md)).
+
+| | A. Trino | B. Copie dans PostgreSQL | C. Description YAML importée | D. Connecteur SQL Server (PR #512) |
+|---|---|---|---|---|
+| Les 41 liens déclarés | **perdus** : le connecteur Trino n'en lit aucun (`connectors/trino.py`) | gardés, si la copie recrée les clés | gardés (lus dans SQL Server) | gardés (vérifié : 41) |
+| Génération automatique (échantillons, descriptions) | oui | oui | **non** : tout à écrire à la main | oui |
+| Fraîcheur | directe | figée : sans effet ici. Avec un ERP vivant, au mieux une nuit de retard | sans objet | directe |
+| Ce qu'on ajoute | un service Trino (Java), avec le mot de passe d'`agent_ro` dans sa configuration | un script de copie et une base de plus | un générateur de YAML | un correctif de 1 600 lignes, pas encore relu par NVIDIA |
+| SQL de l'ontologie | dialecte Trino, à traduire en T-SQL | dialecte PostgreSQL, à traduire en T-SQL (8 colonnes `bit` deviennent `boolean`) | T-SQL | **T-SQL, celui de l'agent** |
+| Certification | sur la vraie base, par Trino | **sur la copie**, pas sur la base que l'agent interroge | impossible dans auto-ontology, qui n'a pas de connexion | sur la vraie base |
+| Données personnelles | lues sur place | copiées une fois de plus | rien de copié | lues sur place |
+
+**Choix retenu : D, avec B en secours.** D est la piste la plus fidèle : le SQL de l'ontologie est celui que l'agent exécutera, avec les vrais noms (`GESPRO.dbo.VTE_FACT`), la certification porte sur la vraie base, rien n'est copié et les 41 liens sont gardés. Son risque est la robustesse d'un code pas encore fusionné : on l'a donc essayé d'abord, en gardant B possible à tout moment, puisque l'ERP est figé. A perd les liens, alors que sur compta et paie auto-ontology n'en a deviné aucun par lui-même : l'ERP n'en aurait eu aucun. C écarte la génération automatique là où elle sert le plus, sur des abréviations sans documentation.
+
+### Le correctif `sql-server-connector.patch`
+
+C'est la [PR #512](https://github.com/NVIDIA/auto-ontology/pull/512) au commit `46c8cbb`, ouverte le 14 novembre 2026 par un contributeur extérieur. Elle ajoute le connecteur (`auto_ontology/connectors/mssql.py`, pilote `pymssql`) et adapte au T-SQL les requêtes que la compilation envoie aux sources (`TOP` au lieu de `LIMIT`). Faite sur une version plus récente que la 1.3.0, elle ne s'applique pas telle quelle. Deux conflits ont été résolus à la main :
+
+- `pyproject.toml` : la ligne `pymssql` est ajoutée à la fin des dépendances ;
+- `visit_enter.py` : la requête d'échantillons de la 1.3.0 **garde sa liste de colonnes sans les colonnes `PII`**, et seule sa limite passe par la fonction de la PR. Reprendre la version de la PR (`SELECT *`) relirait les données personnelles.
+
+La PR change aussi trois choses hors du connecteur : le client du LLM envoie désormais la température (0.0 à chaque appel, comme notre `--temp 0`), une variable `EMBEDDING_DIMENSIONS` règle la taille des vecteurs (sans effet, `vector-size.patch` passe déjà la taille), et une variable `LLM_CLIENT` change de client (inactive par défaut).
+
+Vérifié avant de l'adopter : les tests de la PR et des fichiers touchés passent (151) ; sur une table SQL Server avec une colonne `PII`, la requête devient `SELECT TOP 1000 [VDR_CODE], [VDR_SITE] FROM [dbo].[VDR_VENDEUR]`, sans la colonne ; les trois correctifs s'appliquent à la suite sur une v1.3.0 neuve. Les images d'avant sont gardées sous un autre nom, pour revenir en arrière :
+
+```bash
+docker tag auto-ontology:latest auto-ontology:v1.3.0-avant-mssql                     # avant $AO build
+docker tag auto-ontology-frontend:latest auto-ontology-frontend:v1.3.0-avant-mssql
+docker tag auto-ontology:v1.3.0-avant-mssql auto-ontology:latest                     # pour revenir en arrière
+```
+
+Après la reconstruction, compta et paie sont relues comme avant : mêmes tables, mêmes colonnes, mêmes étiquettes `PII` et mêmes descriptions.
+
+### Le certificat de SQL Server
+
+Le connecteur exige une connexion chiffrée, **et** un certificat du serveur signé par une autorité reconnue et valable pour son nom (`freetds.conf` de la PR). Notre SQL Server n'a qu'un certificat auto-signé : son propre test de santé passe `-C` (« faire confiance au certificat ») à `sqlcmd`. Avec la configuration de la PR, la connexion échoue (`TDS server connection failed`).
+
+**Choix retenu : ne pas vérifier le certificat.** [`ontology/freetds.conf`](../ontology/freetds.conf), monté par le compose, remplace celui de la PR sans `ca file` : la connexion reste chiffrée (`encryption="require"` dans le connecteur), mais l'identité du serveur n'est pas vérifiée. C'est acceptable ici, la connexion allant d'un conteneur à la machine elle-même ; c'est le même niveau de confiance que le `-C` du test de santé. La bonne pratique en entreprise serait un vrai certificat sur SQL Server, pour `host.docker.internal`, et l'autorité qui l'a signé reconnue par auto-ontology : on reviendrait alors à la configuration de la PR.
+
+### La lecture
+
+L'ERP s'ajoute au `.env` du clone, **avec la compilation coupée** (*Settings → Semantic Compilation*), pour corriger ses étiquettes avant qu'elle ne lise des valeurs. La ligne est prête en commentaire dans le modèle :
+
+```
+,mssql://agent_ro:MOT_DE_PASSE@host.docker.internal:1433/GESPRO
+```
+
+Une adresse qui échoue arrête **toute** la lecture : avec un mauvais mot de passe pour l'ERP (`Login failed for user 'agent_ro'`), compta et paie n'ont pas été relues non plus. Leur catalogue, lui, est resté intact.
+
+Mesurée le 8 décembre 2026 : 23 tables, 211 colonnes, 234 vecteurs, les 23 clés primaires et les 41 clés étrangères, en 6 min 23. La détection des données personnelles fait un appel au LLM par colonne (211), et en a étiqueté 66.
+
+### Les étiquettes de l'ERP
+
+La règle est celle de compta et paie, précisée pour les tiers : on garde l'étiquette sur les noms, n° de TVA, adresses de rue, e-mails, initiales, matricules, noms d'utilisateurs et références en texte libre ; on la retire des identifiants, numéros de documents, montants, dates, codes et lieux (code postal, ville, pays) des ventes et des achats. Pour les colonnes ambiguës, on a regardé la **forme** des valeurs (lettres → `A`, chiffres → `9`), sans les afficher : `VDR_CODE` a trois lettres (sans doute des initiales), `VDR_MATRICULE` cinq chiffres (le lien vers `employee_id`), `CDE_REF_CLI` du texte libre (un nom de chantier est possible), `CLI_CODE` et `RL_LOT` de simples codes.
+
+Résultat, avec [`ontology/pii_corrections.py`](../ontology/pii_corrections.py) : 66 étiquettes avant, **15 après**. 13 sont gardées (`CLI_NOM`, `CLI_TVA`, `CLI_ADR`, les mêmes pour `FRN_`, cinq colonnes de `VDR_VENDEUR`, `MVT_USER`, `CDE_REF_CLI`), 2 ajoutées (`TRP_NOM` et `TRP_TVA` : un transporteur indépendant est une personne) et 53 retirées. Il y a 44 étiquettes en tout : 7 en compta, 22 en paie, 15 dans l'ERP.
+
+Les noms des clients (Distrinergie, Kompra) restent donc cachés à auto-ontology. L'agent les retrouve par `find_values`, qui ne dépend pas de l'ontologie.
+
+### La compilation de l'ERP
+
+Rallumée après les corrections, elle ne compile que les tables sans terme : celles de l'ERP. Mesurée le 8 décembre 2026 : **23 termes, 170 attributs, 41 liens** repris des clés déclarées, aucun lien deviné, aucun attribut SQL (l'ERP n'a pas d'historique de requêtes), en **7 min 27**.
+
+Vérifié ensuite :
+
+- **compta et paie n'ont pas bougé** : leur catalogue, leurs 27 termes, leurs 34 clés et leurs 34 liens sont identiques à l'instantané pris avant l'ERP ;
+- **aucune donnée personnelle** : aucune des 44 colonnes `PII` n'a de valeur dans le catalogue, et aucune valeur des 15 colonnes de l'ERP n'est dans l'export ni dans le texte des vecteurs. Les 4 correspondances trouvées sont des coïncidences : une ligne de `VDR_VENDEUR` n'est pas une personne (code et nom sont le même mot courant, sans matricule ni e-mail : sans doute les ventes directes du siège), et ses mots apparaissent ailleurs (type de site, libellé de TVA, code de centre analytique).
+
+Les abréviations françaises trompent le modèle : 14 termes sont justes, **9 seront à corriger** à la certification.
+
+| Table | Terme généré | Ce que c'est |
+|---|---|---|
+| `ACH_CDE_LIG` | ACH Code Line Item | une ligne de commande d'achat (`CDE` = commande) |
+| `ACH_FACT` | ACH Fact | une facture fournisseur (`FACT` = facture) |
+| `ACH_RECEP`, `ACH_RECEP_LIG` | ACH Receipt, ACH Receipt Line | une réception de marchandise, et sa ligne |
+| `LOG_EXPED` | Export Log | une expédition (`LOG` = logistique) |
+| `VDR_VENDEUR` | Vendor | un **commercial** (en anglais, *vendor* est un fournisseur) |
+| `VTE_CDE` | Delivery Order | une **commande client** |
+| `VTE_CDE_LIG`, `VTE_FACT_LIG` | Line Item, Line Item (GESPRO.dbo.VTE_FACT_LIG) | une ligne de commande, une ligne de facture |
+
+`Vendor` et `Delivery Order` sont les plus dangereux : un agent pourrait confondre les commerciaux avec les fournisseurs.
+
+### Les instantanés
+
+L'ontologie générée est exportée avant toute correction, au format d'auto-ontology et au format Ossie, dans `ontology/snapshots/` : `2026-12-08-generee/` (compta et paie) et `2026-12-08-generee-avec-erp/` (les trois bases, l'état « avant certification »). Le dossier est ignoré par git : un export se relit (noms, salaires) avant d'être commité. Les deux ont été vérifiés : aucun mot de passe, aucune adresse de connexion, aucun nom, e-mail ou matricule de salarié, aucune valeur des colonnes `PII` de l'ERP.
+
+```bash
+docker exec -i auto-ontology python - > auto-ontology-model.yaml <<'EOF'
+import sys
+from auto_ontology.server.model_interchange import service
+from auto_ontology.server.model_interchange.schemas import ExportRequest
+sys.stdout.write(service.export_model(ExportRequest()))
+EOF
+```
+
 ## Les fichiers
 
 | Fichier | Rôle |
 |---|---|
 | [`ontology/patches/vector-size.patch`](../ontology/patches/vector-size.patch) | Le correctif des 1 024 dimensions. |
 | [`ontology/patches/empty-key-probe.patch`](../ontology/patches/empty-key-probe.patch) | Le correctif de NVIDIA pour une colonne de clé vide (PR #599). |
+| [`ontology/patches/sql-server-connector.patch`](../ontology/patches/sql-server-connector.patch) | Le connecteur SQL Server (PR #512), adapté à la v1.3.0. |
 | [`ontology/auto-ontology.env.template`](../ontology/auto-ontology.env.template) | Le `.env` d'auto-ontology, sans les secrets. |
-| [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml) | Le complément au compose du clone : `host.docker.internal`. |
+| [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml) | Le complément au compose du clone : `host.docker.internal` et `freetds.conf`. |
+| [`ontology/freetds.conf`](../ontology/freetds.conf) | La connexion à l'ERP, chiffrée sans vérifier son certificat auto-signé. |
 | [`ontology/pii_corrections.py`](../ontology/pii_corrections.py) | Les corrections des étiquettes de données personnelles. |
 | [`ontology/import_comments.py`](../ontology/import_comments.py) | L'import des commentaires des bases dans le catalogue. |
 | [`ontology/README.md`](../ontology/README.md) | Ces fichiers, où chacun agit et comment l'utiliser. |
@@ -215,6 +321,6 @@ Ce que la compilation a donné :
 - [X] Démarrer auto-ontology, lire compta puis paie, corriger les étiquettes de données personnelles.
 - [X] La table `employees` : laissée hors de l'ontologie (une vue si la certification en montre le besoin).
 - [X] Importer les commentaires des bases, compiler compta et paie.
-- [ ] L'ERP : auto-ontology n'a pas de connecteur SQL Server. Comparer au moins deux pistes (Trino, copie dans PostgreSQL, description en YAML).
-- [ ] Certifier avec les [questions d'exemple](exemples_questions.md) et `explore/notes.md`, en gardant des exemples avant et après correction.
+- [X] L'ERP : quatre pistes comparées, connecteur SQL Server retenu (PR #512 adaptée), lu, étiquettes corrigées, compilé.
+- [ ] Certifier avec les [questions d'exemple](exemples_questions.md) et `explore/notes.md`, en gardant des exemples avant et après correction (les 9 termes de l'ERP, les mots de Calorvia, les `employee_id` de la paie).
 - [ ] Exporter le YAML, le relire, et écrire la note qui explique les choix.

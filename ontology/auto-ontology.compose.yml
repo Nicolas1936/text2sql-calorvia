@@ -5,10 +5,27 @@
 # --project-directory : compose lit le .env du clone, pas celui de calorvia_t2sql.
 services:
   # Les deux services qui appellent les modèles (ports 8000 à 8002) et lisent les sources
-  # (5433, 5434) sur la machine. Sous Linux, Docker ne connaît pas host.docker.internal seul.
+  # (1433, 5433, 5434) sur la machine. Sous Linux, Docker ne connaît pas host.docker.internal seul.
+  # freetds.conf : connexion chiffrée à l'ERP sans vérifier son certificat auto-signé (voir le fichier).
+  # ${PWD} parce que compose lit les chemins relatifs depuis le clone ; la commande se lance déjà
+  # depuis la racine de calorvia_t2sql. create_host_path: false : arrêt net si le fichier manque.
   auto-ontology:
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - type: bind
+        source: ${PWD}/ontology/freetds.conf
+        target: /etc/freetds/freetds.conf
+        read_only: true
+        bind:
+          create_host_path: false
   ingestion-service:
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - type: bind
+        source: ${PWD}/ontology/freetds.conf
+        target: /etc/freetds/freetds.conf
+        read_only: true
+        bind:
+          create_host_path: false

@@ -5,9 +5,11 @@ mais étiquette aussi des données de l'entreprise : comptes du plan comptable, 
 identifiants techniques. La compilation ne lirait aucune valeur de ces colonnes.
 Règle suivie (docs/ontologie.md) :
   - garder l'étiquette sur ce qui identifie une personne ou un tiers (noms, IBAN, n° de TVA,
-    employee_id, identifiants de connexion) et sur les montants et heures individuels ;
-  - la retirer des codes, des identifiants techniques de ligne, des comptes du plan comptable
-    et des données qui décrivent l'entreprise.
+    adresses de rue, e-mails, initiales, matricules, employee_id, identifiants de connexion,
+    références en texte libre) et sur les montants et heures individuels ;
+  - la retirer des codes, des identifiants techniques de ligne, des comptes du plan comptable,
+    des montants, dates et lieux (code postal, ville, pays) des ventes et des achats, et des
+    données qui décrivent l'entreprise.
 
 Le script passe par les fonctions d'auto-ontology (attach_tag, detach_tag), qui n'existent que
 dans son conteneur. Lancé depuis le projet, il se relance donc lui-même dans le conteneur
@@ -55,6 +57,8 @@ except ModuleNotFoundError:
 # Colonnes à étiqueter PII : avec quantity, on recalcule le montant d'une ligne de paie.
 ADD = {
     "paie": ["payslip_lines.rate", "payslip_lines.quantity"],
+    # Transporteurs traités comme les clients et les fournisseurs : un indépendant est une personne.
+    "GESPRO": ["LOG_TRANSP.TRP_NOM", "LOG_TRANSP.TRP_TVA"],
 }
 
 # Colonnes dont on retire l'étiquette.
@@ -87,6 +91,31 @@ REMOVE = {
         "payslip_lines.line_id", "payslip_lines.payslip_id", "salary_history.salary_id",
         "timesheets.timesheet_id",
     ],
+    "GESPRO": [
+        # Identifiants techniques (VDR_ID : des numéros de 1 à 13, sans nom)
+        "ACH_CDE.AC_ID", "ACH_FACT.AC_ID", "ACH_RECEP.AC_ID",
+        "ACH_CDE.FRN_ID", "ACH_FACT.FRN_ID", "FRN_FOURNISSEUR.FRN_ID",
+        "CLI_CLIENT.CLI_ID", "ART_TARIF.CLI_ID", "VTE_CDE.CLI_ID", "VTE_FACT.CLI_ID",
+        "VDR_VENDEUR.VDR_ID", "CLI_CLIENT.VDR_ID", "VTE_CDE.VDR_ID",
+        "VTE_CDE.CDE_ID", "VTE_FACT.CDE_ID", "ART_NOMENC.NOM_ID", "LOG_TRANSP.TRP_ID",
+        "VTE_FACT.FAC_ID_ORIG", "VTE_FACT_LIG.FL_ID", "ART_ARTICLE.FRN_ID_PRINC", "VTE_CDE_LIG.LIG_NO",
+        # Numéros de documents (FAC_NUM : le lien vers ecriture.reference_externe en compta)
+        "ACH_CDE.AC_NUM", "ACH_FACT.AF_NUM_FRN", "ACH_RECEP.REC_BL_FRN", "VTE_CDE.CDE_NUM",
+        "VTE_FACT.FAC_NUM",
+        # Montants et taux des ventes et des achats
+        "ACH_FACT.AF_MT_TVA", "ACH_FACT.AF_MT_TTC", "CLI_CLIENT.CLI_PLAFOND", "VTE_CDE.CDE_MT_HT",
+        "VTE_CDE_LIG.LIG_PU", "VTE_FACT.FAC_MT_TVA", "VTE_FACT.FAC_MT_TTC", "VTE_FACT.FAC_TX_TVA",
+        "VTE_FACT_LIG.FL_MT_HT",
+        # Dates
+        "ACH_FACT.AF_DT_ECH", "ART_NOMENC.NOM_DT_DEB", "CLI_CLIENT.CLI_DT_CREA", "PRD_OF.OF_DT_DEB",
+        # Codes et états (RL_LOT : numéros de lot, question 3)
+        "CLI_CLIENT.CLI_CODE", "FRN_FOURNISSEUR.FRN_CODE", "ART_FAMILLE.FAM_CPT_ACHAT",
+        "ACH_RECEP_LIG.RL_LOT", "VTE_CDE.CDE_STATUT", "FRN_FOURNISSEUR.FRN_COND_PAIE",
+        "CLI_CLIENT.CLI_ACTIF", "FRN_FOURNISSEUR.FRN_ACTIF",
+        # Lieux, utiles pour le chiffre d'affaires par pays
+        "CLI_CLIENT.CLI_CP", "CLI_CLIENT.CLI_VILLE", "CLI_CLIENT.CLI_PAYS",
+        "FRN_FOURNISSEUR.FRN_CP", "FRN_FOURNISSEUR.FRN_VILLE", "FRN_FOURNISSEUR.FRN_PAYS",
+    ],
 }
 
 # Colonnes qui doivent rester étiquetées : le script vérifie seulement qu'elles le sont.
@@ -104,6 +133,15 @@ KEEP = {
         "salary_history.monthly_gross", "salary_history.hourly_rate", "salary_history.valid_from",
         "timesheets.planned_hours", "timesheets.worked_hours", "timesheets.overtime_hours",
         "timesheets.absence_hours",
+    ],
+    "GESPRO": [
+        "CLI_CLIENT.CLI_NOM", "CLI_CLIENT.CLI_TVA", "CLI_CLIENT.CLI_ADR",
+        "FRN_FOURNISSEUR.FRN_NOM", "FRN_FOURNISSEUR.FRN_TVA", "FRN_FOURNISSEUR.FRN_ADR",
+        # VDR_CODE : trois lettres, sans doute les initiales ; VDR_MATRICULE : employee_id de la paie
+        "VDR_VENDEUR.VDR_CODE", "VDR_VENDEUR.VDR_NOM", "VDR_VENDEUR.VDR_PRENOM",
+        "VDR_VENDEUR.VDR_MATRICULE", "VDR_VENDEUR.VDR_EMAIL",
+        # Noms d'utilisateurs, et référence de commande en texte libre (nom de chantier possible)
+        "STK_MVT.MVT_USER", "VTE_CDE.CDE_REF_CLI",
     ],
 }
 
