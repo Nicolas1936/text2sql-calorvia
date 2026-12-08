@@ -5,9 +5,11 @@ La configuration d'[auto-ontology](https://github.com/NVIDIA/auto-ontology) pour
 | Fichier | À quoi il sert | Où il agit | Comment l'utiliser |
 |---|---|---|---|
 | [`patches/vector-size.patch`](patches/vector-size.patch) | Des vecteurs de 1 024 dimensions (bge-m3) au lieu de 2 048 | Le code du clone, avant de construire les images | `git -C ../23-auto-ontology apply "$PWD/ontology/patches/vector-size.patch"` |
+| [`patches/empty-key-probe.patch`](patches/empty-key-probe.patch) | La correction de NVIDIA (PR #599) : une colonne de clé vide ne fait plus planter la compilation de sa table | Le code du clone, avant de construire les images | `git -C ../23-auto-ontology apply "$PWD/ontology/patches/empty-key-probe.patch"` |
 | [`auto-ontology.env.template`](auto-ontology.env.template) | Le `.env` d'auto-ontology, sans les secrets : modèles locaux, sources, réglages | Copié dans le clone | `cp ontology/auto-ontology.env.template ../23-auto-ontology/.env`, puis remplir les `<...>` et `MOT_DE_PASSE` |
 | [`auto-ontology.compose.yml`](auto-ontology.compose.yml) | Ajoute `host.docker.internal`, pour joindre les modèles et les bases de la machine | Ajouté au `docker-compose.yml` du clone | Voir ci-dessous |
 | [`pii_corrections.py`](pii_corrections.py) | Corrige les étiquettes de données personnelles posées par la détection, avant la compilation | Dans le conteneur `auto-ontology` : le script s'y relance tout seul | `python ontology/pii_corrections.py` montre ce qu'il ferait, `--apply` l'applique |
+| [`import_comments.py`](import_comments.py) | Recopie les commentaires des bases dans les descriptions vides du catalogue, avant la compilation | Dans le conteneur `auto-ontology` : le script s'y relance tout seul | `python ontology/import_comments.py` montre ce qu'il ferait, `--apply` l'applique |
 
 ## Lancer auto-ontology
 
