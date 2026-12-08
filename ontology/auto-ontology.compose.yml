@@ -1,0 +1,14 @@
+# Complément au docker-compose.yml d'auto-ontology, pour calorvia_t2sql (voir docs/ontologie.md).
+# Depuis la racine de calorvia_t2sql :
+#   docker compose --project-directory ../23-auto-ontology \
+#     -f ../23-auto-ontology/docker-compose.yml -f ontology/auto-ontology.compose.yml <commande>
+# --project-directory : compose lit le .env du clone, pas celui de calorvia_t2sql.
+services:
+  # Les deux services qui appellent les modèles (ports 8000 à 8002) et lisent les sources
+  # (5433, 5434) sur la machine. Sous Linux, Docker ne connaît pas host.docker.internal seul.
+  auto-ontology:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  ingestion-service:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

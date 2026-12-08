@@ -1,0 +1,23 @@
+# ontology/
+
+La configuration d'[auto-ontology](https://github.com/NVIDIA/auto-ontology) pour calorvia_t2sql. L'outil lui-même est cloné **à côté** du projet (`../23-auto-ontology` dans les exemples) : ce dossier garde seulement ce qu'on y change, pour pouvoir tout refaire sur un clone neuf. Les raisons des choix sont dans [docs/ontologie.md](../docs/ontologie.md).
+
+| Fichier | À quoi il sert | Où il agit | Comment l'utiliser |
+|---|---|---|---|
+| [`patches/vector-size.patch`](patches/vector-size.patch) | Des vecteurs de 1 024 dimensions (bge-m3) au lieu de 2 048 | Le code du clone, avant de construire les images | `git -C ../23-auto-ontology apply "$PWD/ontology/patches/vector-size.patch"` |
+| [`auto-ontology.env.template`](auto-ontology.env.template) | Le `.env` d'auto-ontology, sans les secrets : modèles locaux, sources, réglages | Copié dans le clone | `cp ontology/auto-ontology.env.template ../23-auto-ontology/.env`, puis remplir les `<...>` et `MOT_DE_PASSE` |
+| [`auto-ontology.compose.yml`](auto-ontology.compose.yml) | Ajoute `host.docker.internal`, pour joindre les modèles et les bases de la machine | Ajouté au `docker-compose.yml` du clone | Voir ci-dessous |
+| [`pii_corrections.py`](pii_corrections.py) | Corrige les étiquettes de données personnelles posées par la détection, avant la compilation | Dans le conteneur `auto-ontology` : le script s'y relance tout seul | `python ontology/pii_corrections.py` montre ce qu'il ferait, `--apply` l'applique |
+
+## Lancer auto-ontology
+
+Depuis la racine de calorvia_t2sql, avec les modèles démarrés (`docker compose --profile models up -d --wait t2sql-llm`) :
+
+```bash
+AO="docker compose --project-directory ../23-auto-ontology -f ../23-auto-ontology/docker-compose.yml -f ontology/auto-ontology.compose.yml"
+$AO build      # la première fois, et après chaque changement du clone
+$AO up -d
+$AO ps -a
+```
+
+`--project-directory` fait lire à compose le `.env` du clone, pas celui de calorvia_t2sql. L'interface web est sur http://localhost:3000.
