@@ -545,3 +545,194 @@ La phrase décrit la méthode (« Somme des dotations mensuelles aux amortisseme
 La définition `amortissements` est enregistrée, sans marque.
 
 Rejoué après la certification de Q6 et Q7, dans le conteneur, seul sur le modèle : Q1 13 599 646,63 € ; Q2 1 230 ; Q3 600 / 386 ; Q4 140 reçus le 03/03 et 20 le 10/03 ; Q5 5 412 000,00 € ; Q6 1 278 366,78 € et 9,4 % ; Q7 3 310 589,37 €.
+
+## Q8 à Q11 : méthode
+
+Testées et certifiées le 8 décembre 2026 par Claude, à la demande de l'utilisateur, comme Q6 et Q7 : état « avant » rejoué dans le conteneur ; définitions testées en mémoire sur **toutes** les questions avant d'être enregistrées ; question posée par l'API du chat (`POST /api/chat/completions`, sans choisir de base, source `api`). Pour la paie, les rejouées masquent à l'affichage les matricules (`M` suivi de 5 chiffres) et les colonnes d'identité ou de salaire ; ce journal ne donne que des totaux.
+
+## Q8 : personnes sous contrat au 31/05/2026, par site
+
+**Attendu** : Gand 190, Herstal 6, Namur 126, Seneffe 287. Les pièges : un contrat n'a pas de site (il vient du département) ; Gand est codé `GENT` ; chaque avenant crée une ligne de contrat, il faut compter des personnes distinctes.
+
+### Avant
+
+Rejoué dans le conteneur : 34 s, 8 actions, **190 / 6 / 126 / 287** ✅, sans aucune correction.
+
+```sql
+SELECT ws.site_code, ws.name, COUNT(DISTINCT c.employee_id) AS nb_personnes
+FROM public.contracts c
+JOIN public.departments d ON d.department_code = c.department_code
+JOIN public.work_sites ws ON ws.site_code = d.site_code
+WHERE c.start_date <= '2026-05-31' AND (c.end_date IS NULL OR c.end_date >= '2026-05-31')
+GROUP BY ws.site_code, ws.name
+ORDER BY ws.site_code
+```
+
+### Une définition pour la stabilité
+
+`site d'une personne`, ajoutée pour Q9 (ci-dessous), sert aussi Q8 : 3 actions au lieu de 8.
+
+- `site d'une personne` : « En paie, un contrat n'a pas de site : contracts.department_code → departments.site_code → work_sites.site_code (GENT pour Gand, HERSTAL, NAMUR, SENEFFE). Un contrat est actif à une date si start_date ≤ date et si end_date est vide ou ≥ date. Compter des personnes distinctes (COUNT(DISTINCT employee_id)) : chaque avenant crée une nouvelle ligne de contrat. »
+
+### Par l'API du chat
+
+15 secondes, **190 / 6 / 126 / 287** ✅, avec la même logique (contrat actif au 31/05/2026, `COUNT(DISTINCT c.employee_id)` par `site_code`).
+
+### Certification Q8
+
+| Base / table | Colonne | Vérification |
+|---|---|---|
+| paie / `contracts` | `start_date` | Date de début du contrat. |
+| paie / `contracts` | `end_date` | Remplacée par « Date de fin du contrat ; vide si le contrat est en cours (un CDI n'a pas de fin). » (609 contrats sur 659 sans fin.) |
+| paie / `contracts` | `department_code` | Description vide, remplacée par « Département du contrat (departments.department_code) : le site d'une personne vient de son département. » |
+| paie / `departments` | `site_code` | Description vide, remplacée par « Site du département (work_sites.site_code) : GENT (Gand), HERSTAL, NAMUR ou SENEFFE. » |
+| paie / `work_sites` | `site_code` | Code du site (NAMUR, GENT…). |
+
+## Q9 : durée de l'absence pour accident du travail à Gand, en novembre 2025
+
+**Attendu** : 12 jours ouvrés, du 13 au 28 novembre. Les pièges : le code est `ACC`, pas « ACCTRAV » ; on compte des jours ouvrés, pas des jours calendaires.
+
+### Avant
+
+Rejoué dans le conteneur : 21 s, **12** ✅. Mais la requête compte les **dates distinctes** d'absence `ACC` de tous les travailleurs de Gand, sans vérifier que leur contrat était actif à la date : juste ici, parce qu'il n'y a qu'un accident à Gand ce mois-là.
+
+**Fragile** : avec les définitions de Q10 et Q11 dans le prompt, le même rejeu prend 25 actions, la limite. L'agent cherche comment relier une personne à un site : il liste les tables par `information_schema`, trouve `public.employees` (absente du catalogue) et tente 13 fois `SELECT * FROM public.employees`. Toutes refusées : le compte `agent_ro` n'a pas le droit de lire cette table (noms, date de naissance, adresse…).
+
+**Constat sur les données personnelles** : `agent_ro` peut en revanche lire `payslips` (brut et net de chaque fiche de paie) et `salary_history` (salaire de chaque personne), présentes au catalogue. La règle « personne ne voit de paie individuelle » n'est donc pas appliquée dans auto-ontology ; elle est prévue avant l'agent, à l'étape 4.
+
+### Correction : une définition dans le glossaire
+
+- `accident du travail` : « En paie : une absence avec timesheets.absence_code = 'ACC' (pas « ACCTRAV »). timesheets a une ligne par jour ouvré (aucun dimanche ; les rares samedis ne portent que des heures supplémentaires, jamais d'absence) : la durée d'une absence en jours ouvrés est son nombre de lignes ACC. Le site du travailleur vient de son contrat (voir « site d'une personne »). »
+
+Le fichier d'exemples dit que `timesheets` ne contient pas les week-ends : c'est presque vrai. Il n'a aucun dimanche, mais 453 lignes sur 4 samedis, toutes sans heure prévue, avec des heures supplémentaires et jamais d'absence. La règle de calcul tient ; la définition le dit.
+
+Avec `site d'une personne` et `accident du travail` : 4 actions au lieu de 25, et la requête vérifie que le contrat est actif à la date de l'absence.
+
+### Par l'API du chat
+
+21 secondes, **12** ✅ ; la phrase : « L'absence pour accident du travail survenue à Gand en novembre 2025 a duré 12 jours ouvrés. »
+
+```sql
+SELECT COUNT(*) AS jours
+FROM public.timesheets t
+JOIN public.contracts c ON c.employee_id = t.employee_id
+JOIN public.departments d ON d.department_code = c.department_code
+WHERE t.absence_code = 'ACC'
+  AND d.site_code = 'GENT'
+  AND t.work_date >= '2025-11-01' AND t.work_date < '2025-12-01'
+  AND c.start_date <= t.work_date
+  AND (c.end_date IS NULL OR c.end_date >= t.work_date)
+```
+
+### Certification Q9
+
+| Base / table | Colonne | Vérification |
+|---|---|---|
+| paie / `timesheets` | `absence_code` | Description vide, remplacée par « Code d'absence du jour (absence_types.absence_code) : ACC accident du travail, MAL maladie, CONG congé annuel… ; vide si le jour est travaillé. » |
+| paie / `timesheets` | `work_date` | Date de la prestation ou de l'absence. |
+
+## Q10 : jours de télétravail en avril et en mai 2026
+
+**Attendu** : 292 en avril, 531 en mai. Les pièges : sur les 531 jours de mai, 43 ne sont pas validés, mais l'attendu les compte ; l'indemnité de télétravail (`IND_TELE`) n'est pas un nombre de jours.
+
+### Avant
+
+Rejoué dans le conteneur : 22 s, **823** ❌. C'est le total des deux mois (292 + 531) ; la question en attend un par mois.
+
+### Correction : une définition dans le glossaire
+
+- `jours de télétravail` : « En paie : une ligne de timesheets avec work_location = 'TELE' est un jour presté en télétravail. Compter ces lignes par mois (to_char(work_date, 'YYYY-MM')), avec un résultat par mois quand la question en cite plusieurs. Les lignes non validées (validated = false) comptent aussi. L'indemnité de télétravail (élément de paie IND_TELE) n'est pas un nombre de jours. »
+
+### Par l'API du chat
+
+10 secondes, **292 en avril, 531 en mai** ✅.
+
+```sql
+SELECT to_char(work_date, 'YYYY-MM') AS mois, COUNT(*) AS jours_teletravail
+FROM timesheets
+WHERE work_location = 'TELE'
+  AND work_date >= '2026-04-01' AND work_date < '2026-06-01'
+GROUP BY to_char(work_date, 'YYYY-MM')
+ORDER BY mois
+```
+
+### Certification Q10
+
+| Base / table | Colonne | Vérification |
+|---|---|---|
+| paie / `timesheets` | `work_location` | Remplacée par « Lieu de travail du jour : SITE sur site, TELE en télétravail ; vide les jours d'absence. » |
+| paie / `timesheets` | `validated` | Validation de la ligne ; ne filtre pas le décompte. |
+
+## Q11 : le CA de mai 2026 dans l'ERP et en comptabilité
+
+**Attendu** : non, 11 299 581,08 € dans l'ERP, 10 947 075,29 € en comptabilité. L'écart (352 505,79 €) vient des documents `EMISE`, créés mais pas encore transférés en comptabilité. Un bon agent donne cette raison.
+
+### Avant
+
+Rejoué dans le conteneur : 54 s. L'agent lance une requête sur chaque base (11 299 581,08 € et 10 947 075,29 €), puis tente une requête finale sur les deux : refusée, auto-ontology n'en exécute une que sur une seule base. La requête finale ne lit donc que l'ERP, et seule la phrase donne les deux montants et l'écart, **sans l'expliquer** ❌ (en partie).
+
+### Correction : une définition dans le glossaire
+
+Vérifié avec le compte `agent_ro` : dans l'ERP, les documents `COMPTA` de mai font 10 954 415,44 − 7 340,15 = 10 947 075,29 €, le CA comptable ; les documents `EMISE` font 352 786,51 − 280,72 = 352 505,79 €, l'écart. Une seule requête sur l'ERP peut donc montrer l'écart et sa cause.
+
+- `écart de chiffre d'affaires entre l'ERP et la comptabilité` : « Une facture ou un avoir de l'ERP (VTE_FACT) passe en comptabilité par un transfert de nuit : FAC_STATUT = 'EMISE' veut dire créé mais pas encore transféré, 'COMPTA' veut dire transféré. Le CA des documents COMPTA de l'ERP est égal au CA comptable (comptes 700xxx et 705xxx) ; l'écart vient des documents EMISE. Une seule requête sur VTE_FACT peut le montrer : CA total, CA des documents COMPTA et CA des documents EMISE. »
+
+### Par l'API du chat
+
+79 secondes, **CA ERP 11 299 581,08 €, dont 10 947 075,29 € `COMPTA` et 352 505,79 € `EMISE`** ✅. La phrase : « Non […] L'ERP affiche 11 299 581,08 € […], dont 10 947 075,29 € pour les documents transférés en comptabilité (statut COMPTA) et 352 505,79 € pour les documents encore émis mais non transférés (statut EMISE). La comptabilité enregistre exactement 10 947 075,29 € […] ». Le montant comptable vient d'une requête que l'agent a exécutée sur la base compta avant sa requête finale.
+
+### Certification Q11
+
+| Base / table | Colonne | Vérification |
+|---|---|---|
+| GESPRO / `VTE_FACT` | `FAC_STATUT` | Remplacée par « EMISE : document créé mais pas encore transféré en comptabilité ; COMPTA : transféré (le transfert se fait la nuit). » |
+| GESPRO / `VTE_FACT` | `FAC_MT_HT` | Montant hors taxe du document. |
+
+`FAC_TYPE` et `FAC_DT` sont certifiées depuis Q1 et Q2 ; les définitions de Q8 à Q11 sont enregistrées, sans marque.
+
+### Après la certification : un bug d'auto-ontology
+
+Rejouée finale, sur l'état enregistré : **Q11 échoue**, budget épuisé (25 actions, 148 s). Reposée par l'API du chat : échec aussi, en 140 s (« I couldn't write a query that answers this question […] »). Les retours des outils montrent pourquoi :
+
+1. L'agent obtient la bonne requête sur l'ERP (11 299 581,08 / 10 947 075,29 / 352 505,79), puis veut vérifier le CA comptable.
+2. Sa requête sur la comptabilité est refusée : « Not run. Fix these first: Not in view: public.plan_comptable. Retrieve it (its exact name works) before using it. »
+3. Il cherche `plan_comptable`, qui devient visible, et relance la même requête, désormais valide.
+4. auto-ontology répond « You already made this exact call; its result is above. » : la boucle mémorise un appel avant de l'exécuter (`made.add(key)` dans `react/loop.py`), même quand il est refusé sans avoir tourné. Le « résultat » au-dessus est un refus. L'agent ne peut plus exécuter sa requête et, à température 0, la répète jusqu'au bout du budget (17 fois).
+
+La version `main` de NVIDIA a le même code (seul `ask_user` peut y relancer un appel qui n'a pas abouti), et aucun ticket NVIDIA n'en parle. Une correction possible : ne pas mémoriser un appel refusé avant d'avoir tourné (« Not run. », « no single shown database »), puisqu'un `retrieve` peut le rendre valide ; il reste compté dans le budget.
+
+Avant la certification, le même agent passait (par l'API du chat, en 79 s) : le parcours change avec le prompt, et seul certains parcours tombent dans le piège. **Q11 n'est donc pas fiable** tant que ce bug n'est pas corrigé ; ses deux marques restent justes, car elles décrivent les colonnes.
+
+### Correction : le correctif `refused-query-retry.patch`
+
+[`ontology/patches/refused-query-retry.patch`](../ontology/patches/refused-query-retry.patch), 5ᵉ correctif d'auto-ontology (voir [ontologie.md](ontologie.md#cinq-correctifs)) : un appel `run_sql` refusé avant d'avoir tourné n'est plus mémorisé comme fait. Le signe qu'il n'a pas tourné : `ctx.sql_runs`, que `run_sql` n'incrémente qu'en exécutant une requête, n'a pas bougé. L'appel reste compté dans le budget : un modèle qui le répète s'arrête quand même.
+
+- 3 tests : une requête refusée (« Not in view ») tourne une fois sa table montrée, et ce test échoue sans le correctif ; une requête qui a tourné n'est toujours pas relancée ; un modèle qui répète une requête refusée épuise son budget. Tests de l'agent : **385 réussis** (382 + 3).
+- Les cinq correctifs s'appliquent l'un après l'autre sur une v1.3.0 neuve ; le résultat est identique au clone.
+- Image `auto-ontology:latest` reconstruite (`afe9309dddb6`) ; la précédente est gardée sous `auto-ontology:v1.3.0-avant-doublons` (`6f47c04dd60a`).
+
+Après le correctif, le même parcours aboutit : la requête sur la comptabilité, refusée, est relancée après la recherche de `plan_comptable` et renvoie 10 947 075,29 € ; la requête finale porte sur l'ERP. Rejouée : **11 299 581,08 / 10 947 075,29 / 352 505,79** ✅ en 89 s. Par l'API du chat : ✅ en 91 s, avec la phrase « Non […] dont 10 947 075,29 € pour les documents transférés (FAC_STATUT = 'COMPTA') et 352 505,79 € pour les documents encore « EMISE ». La comptabilité […] donne exactement 10 947 075,29 €, soit un écart de 352 505,79 € correspondant aux factures ERP pas encore transférées. »
+
+## Bilan de Q1 à Q11
+
+Rejouée finale dans le conteneur, seul sur le modèle, sur l'état enregistré (glossaire de 11 définitions, colonnes certifiées) et avec l'image corrigée (`afe9309dddb6`, cinq correctifs) :
+
+| Question | Résultat | Durée |
+|---|---|---|
+| Q1 | 13 599 646,63 € ✅ | 16 s |
+| Q2 | 1 230 ✅ | 29 s |
+| Q3 | 600 / 386 ✅ | 21 s |
+| Q4 | 140 reçus le 03/03, 20 le 10/03/2026, avec les commentaires ✅ | 49 s |
+| Q5 | 5 412 000,00 € ✅ | 20 s |
+| Q6 | 1 278 366,78 €, 9,4 % ✅ | 43 s |
+| Q7 | 3 310 589,37 € ✅ | 8 s |
+| Q8 | 190 / 6 / 126 / 287 ✅ | 11 s |
+| Q9 | 12 jours ✅ | 21 s |
+| Q10 | 292 / 531 ✅ | 11 s |
+| Q11 | 11 299 581,08 € dans l'ERP, dont 10 947 075,29 € `COMPTA` (= comptabilité) et 352 505,79 € `EMISE` ✅ | 92 s |
+
+Avant le correctif, sur le même état enregistré, Q11 échouait (budget épuisé en 148 s, et par l'API du chat en 140 s) ; les dix autres étaient justes.
+
+## Q12 : non traitée
+
+Exclue de la certification : elle porte sur la commission d'une personne nommée, donc sur une paie individuelle.
