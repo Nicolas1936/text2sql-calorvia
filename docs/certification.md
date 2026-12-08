@@ -433,3 +433,115 @@ Marquées *Certified* le 8 décembre 2026 par l'API d'auto-ontology (`PATCH /api
 La définition `résultat net` du glossaire est enregistrée, sans marque.
 
 Rejoué après la certification, dans le conteneur, seul sur le modèle : Q5 5 412 000,00 € ; Q1 13 599 646,63 € ; Q2 1 230 ; Q3 600 / 386 ; Q4 les deux commentaires de réception, avec 140 reçus le 03/03 et 20 le 10/03.
+
+## Q6 : EBITDA et marge d'EBITDA de mars 2026
+
+**Attendu** : 1 278 366,78 €, soit 9,4 %. L'EBITDA exclut les amortissements (630000), les provisions (637000, 637100), les frais financiers (650000, 657000), l'impôt (670000) et l'affectation (693000). La marge divise par le CA des comptes 700 et 705, égal au CA de Q1. Le piège : cette définition n'est écrite nulle part.
+
+Testée et certifiée le 8 décembre 2026 par Claude, à la demande de l'utilisateur : rejouées dans le conteneur, puis posée par l'API du chat (`POST /api/chat/completions`, la route de l'écran, sans choisir de base ; source `api`, pour ne pas se mêler aux essais faits depuis l'écran).
+
+### Avant
+
+Rejoué dans le conteneur, avec le glossaire de Q5 déjà en place (la définition `résultat net` exclut 693000) : 58 s, **EBITDA 1 278 366,78 €** ✅, **marge 9,32 %** ❌.
+
+```sql
+SELECT
+  ROUND(SUM(CASE WHEN pc.classe = 6 AND le.numero_compte NOT IN ('630000','637100','650000','657000') THEN le.credit - le.debit ELSE 0 END)
+      + SUM(CASE WHEN pc.classe = 7 THEN le.credit - le.debit ELSE 0 END), 2) AS ebitda,
+  ROUND(100.0 * (SUM(CASE WHEN pc.classe = 6 AND le.numero_compte NOT IN ('630000','637100','650000','657000') THEN le.credit - le.debit ELSE 0 END)
+      + SUM(CASE WHEN pc.classe = 7 THEN le.credit - le.debit ELSE 0 END))
+      / NULLIF(SUM(CASE WHEN pc.classe = 7 THEN le.credit - le.debit ELSE 0 END), 0), 2) AS marge_ebitda_pct
+FROM public.ligne_ecriture le
+JOIN public.ecriture e ON e.id_ecriture = le.id_ecriture
+JOIN public.plan_comptable pc ON pc.numero_compte = le.numero_compte
+WHERE e.code_periode = '2026-03'
+  AND e.statut = 'VALIDEE'
+  AND pc.classe IN (6,7)
+  AND le.numero_compte <> '693000'
+```
+
+- **L'EBITDA est juste par hasard** : la liste oublie 637000 (dotations aux provisions) et 670000 (impôt), qui n'ont aucune écriture en mars 2026. Sur l'année 2025, ils pèsent 830 000 € et 2 013 716 €.
+- **La marge divise par tous les produits** de classe 7, dont 117 000 € de récupérations (743000) : 13 716 646,63 € au lieu du CA de 13 599 646,63 € (comptes 700xxx et 705000).
+
+### Correction : une définition dans le glossaire
+
+- `EBITDA` : « En comptabilité : produits (classe 7) moins charges (classe 6), soit SUM(ligne_ecriture.credit - ligne_ecriture.debit) sur les classes 6 et 7, sans les comptes 630000 (amortissements), 637000 et 637100 (provisions), 650000 et 657000 (charges financières), 670000 (impôt sur le résultat) et 693000 (affectation du résultat). La marge d'EBITDA = EBITDA / chiffre d'affaires, le chiffre d'affaires étant SUM(credit - debit) des seuls comptes de ventes 700xxx et 705xxx (743000 et les autres produits n'en font pas partie) : calculer d'abord les deux montants dans une sous-requête, puis diviser l'EBITDA par le chiffre d'affaires. »
+
+Une 1ʳᵉ version, sans la dernière phrase, donnait l'EBITDA juste mais une marge de **1,0** ❌ : le modèle divisait le CA par lui-même, en recopiant mal sa longue expression. La phrase « calculer d'abord les deux montants […] » corrige cela. Testée en mémoire avec la définition de Q7 : Q1 à Q7 justes. Ajoutée ensuite à `frontend.acronyms`.
+
+### Par l'API du chat
+
+46 secondes, **EBITDA 1 278 366,78 €, marge 9,40 %** ✅ ; la phrase est juste aussi.
+
+```sql
+SELECT
+  SUM(CASE WHEN pc.classe IN (6,7)
+           AND le.numero_compte NOT IN ('630000','637000','637100','650000','657000','670000','693000')
+           THEN le.credit - le.debit END) AS ebitda,
+  ROUND(100.0 *
+        SUM(CASE WHEN pc.classe IN (6,7)
+                 AND le.numero_compte NOT IN ('630000','637000','637100','650000','657000','670000','693000')
+                 THEN le.credit - le.debit END) /
+        NULLIF(SUM(CASE WHEN le.numero_compte LIKE '700%' OR le.numero_compte LIKE '705%'
+                        THEN le.credit - le.debit END), 0), 2) AS marge_ebitda_pct
+FROM public.ligne_ecriture le
+JOIN public.ecriture e ON e.id_ecriture = le.id_ecriture
+JOIN public.plan_comptable pc ON pc.numero_compte = le.numero_compte
+WHERE e.code_periode = '2026-03'
+```
+
+### Certification Q6
+
+Les colonnes de cette requête sont déjà certifiées avec Q5 (`ligne_ecriture.debit`, `credit`, `numero_compte`, `plan_comptable.classe`, `ecriture.code_periode`). S'y ajoute :
+
+| Base / table | Colonne | Vérification |
+|---|---|---|
+| compta / `plan_comptable` | `numero_compte` | « Numéro de compte » : la clé de jointure avec `ligne_ecriture`. |
+
+La définition `EBITDA` est enregistrée, sans marque.
+
+## Q7 : amortissements comptabilisés en 2025
+
+**Attendu** : 3 310 589,37 €, la somme des 239 dotations de 2025. Le compte 630000 du grand livre donne exactement le même montant.
+
+### Avant
+
+Rejoué dans le conteneur : 17 s, **239** ❌.
+
+```sql
+SELECT COUNT(*) AS nombre_amortissements
+FROM public.amortissement
+WHERE code_periode LIKE '2025-%'
+```
+
+L'agent compte les dotations au lieu de les additionner. La question est ambiguë : « Combien d'amortissements » peut se lire comme un nombre ; en comptabilité, on attend un montant.
+
+### Correction : une définition dans le glossaire
+
+- `amortissements` : « En comptabilité, les amortissements d'une période sont un montant en euros : SUM(amortissement.montant) sur ses périodes (amortissement.code_periode 'AAAA-MM'). Le grand livre donne le même total : SUM(ligne_ecriture.debit - ligne_ecriture.credit) du compte 630000 (dotations aux amortissements). »
+
+Vérifié avec le compte `agent_ro` : 239 dotations, 3 310 589,37 € ; le compte 630000 donne 3 310 589,37 € pour 2025. Testée en mémoire avec la définition de Q6 : Q1 à Q7 justes. Ajoutée ensuite à `frontend.acronyms`.
+
+### Par l'API du chat
+
+7 secondes, **3 310 589,37 €** ✅.
+
+```sql
+SELECT SUM(montant) AS total_amortissements
+FROM amortissement
+WHERE code_periode LIKE '2025-%'
+```
+
+La phrase décrit la méthode (« Somme des dotations mensuelles aux amortissements […] ») sans donner le montant : le tableau de résultat le donne.
+
+### Certification Q7
+
+| Base / table | Colonne | Vérification |
+|---|---|---|
+| compta / `amortissement` | (la table) | « Dotations mensuelles aux amortissements par immobilisation ». |
+| compta / `amortissement` | `montant` | « Dotation du mois », sommée pour la période. |
+| compta / `amortissement` | `code_periode` | « Période » remplacé par « Période comptable au format AAAA-MM. », comme `ecriture.code_periode`. |
+
+La définition `amortissements` est enregistrée, sans marque.
+
+Rejoué après la certification de Q6 et Q7, dans le conteneur, seul sur le modèle : Q1 13 599 646,63 € ; Q2 1 230 ; Q3 600 / 386 ; Q4 140 reçus le 03/03 et 20 le 10/03 ; Q5 5 412 000,00 € ; Q6 1 278 366,78 € et 9,4 % ; Q7 3 310 589,37 €.
