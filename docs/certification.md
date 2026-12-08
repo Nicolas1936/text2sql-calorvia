@@ -261,3 +261,103 @@ WHERE MVT_LOT = 'V-2544'
 Les dates (19/11/2025 et 03/12/2025, vérifiées dans `STK_MVT`) ne sont pas dans la réponse : cette formulation ne les demande pas. Elles l'étaient dans la variante « Donne les dates de réception et de retour » ci-dessus.
 
 Un essai précédent (12:41) avait calé : après la même première requête, le modèle local a écrit une réponse de plusieurs milliers de tokens, coupée à 2 minutes puis relancée (jusqu'à 6 fois, `LLM_INVOKE_TIMEOUT_S` = 120). Il a été annulé depuis l'écran.
+
+## Q4 : compresseurs manquants à la livraison Kompra du 3 mars 2026
+
+**Attendu** : 20 (une palette sur huit), reçus le 10/03/2026. La réponse est en texte libre, dans `ACH_RECEP.REC_COMMENT`.
+
+### Avant (8 décembre 2026)
+
+Dans l'écran du chat, sans choisir de base : l'agent part sur la bonne piste (3 requêtes sur `ACH_RECEP`, `ACH_CDE`, `ACH_CDE_LIG`, `ACH_RECEP_LIG`, en lisant `REC_COMMENT`), puis le modèle **s'emballe** : une réponse de plusieurs milliers de tokens, coupée au bout de 2 minutes (`LLM_INVOKE_TIMEOUT_S` = 120) et relancée. Annulé depuis l'écran.
+
+Rejoué dans le conteneur, seul sur le modèle, en enregistrant chaque réponse brute (délai porté à 10 minutes, réponse plafonnée à 4 096 tokens) :
+
+| Appel | Durée | Tokens écrits | Action | Taille du prompt |
+|---|---|---|---|---|
+| 1 | 1,7 s | 33 | retrieve | 1 492 |
+| 2 | 3,8 s | 60 | retrieve ×2 | 3 735 |
+| 3 | 19,0 s | 433 | run_sql | 8 525 |
+| 4 | 16,4 s | 309 | run_sql | 14 463 |
+| 5 | 16,1 s | 275 | run_sql | 20 209 |
+| 6 | 164,8 s | **4 096 (plafond)** | submit | 20 773 |
+
+L'emballement est dans la **requête SQL** que le modèle soumet : il empile des sous-requêtes `(SELECT SUM(l.ACL_QTE) - SUM(rl.RL_QTE_RECUE) FROM dbo.ACH_RECEP r JOIN … )` sans fin, jusqu'au plafond. Le serveur du modèle rejette alors l'appel (« Failed to parse tool call arguments as JSON […] missing closing quote », colonne 10 226).
+
+- Le modèle tourne à **température 0** (`--temp 0` dans [docker-compose.yml](../docker-compose.yml), et auto-ontology envoie `temperature = 0.0`) : à prompt égal, il réécrit exactement la même chose. Les 6 relances d'auto-ontology refont donc la même boucle.
+- Le prompt grossit vite (20 000 tokens au 5ᵉ appel) : les résultats des requêtes exploratoires, avec beaucoup de colonnes, s'accumulent.
+
+### Essai : un frein anti-répétition dans le modèle (retiré)
+
+llama.cpp a un échantillonneur, **DRY**, qui pénalise une suite de tokens que le modèle est en train de répéter mot pour mot. Essayé le 8 décembre 2026 sur `t2sql-llm`, avec `--dry-multiplier 0.8 --dry-base 1.75 --dry-allowed-length 16 --dry-penalty-last-n 512` : une répétition de 16 tokens au plus est permise, sur une fenêtre de 512 tokens, plus longue qu'un tour de la boucle de Q4 (environ 200).
+
+Rejoué dans le conteneur, seul sur le modèle :
+
+| Question | Sans DRY | Avec DRY |
+|---|---|---|
+| Q1 | 13 599 646,63 €, en 21 s | **échec** : 23 soumissions refusées, budget épuisé (106 s) |
+| Q2 | 1 230 | 1 230, en 78 s |
+| Q3 | 600 / 386 | 600 / 386, en 26 s |
+| Q4 | échec (boucle) | **20 manquants, arrivés le 10/03/2026**, en 54 s |
+
+- **Q4 réussit** : la requête finale renvoie le commentaire « 7 palettes sur 8 : 1 palette manquante (20 compresseurs) », 140 reçus le 03/03, 20 le 10/03. Le contenu de l'ontologie suffisait : c'est la génération qui bloquait.
+- **Q1 casse**, et pour une raison de fond. Sa requête d'exploration est juste (`SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END)`), mais l'agent la **recopie** dans sa soumission finale, et DRY voit cette copie comme une répétition : le modèle écrit `ELSE FAC_MT_HT ELSE FAC_MT_HT END`, puis des requêtes coupées à `ELSE FAC`. Or l'agent recopie presque toujours sa dernière requête essayée, et le `GROUP BY` recopie le `SELECT` : aucun réglage de DRY ne distingue une copie voulue d'une boucle.
+- DRY change aussi le texte recopié : la phrase de Q4 cite « NC-2026-01 » au lieu de « NC-2026-011 ».
+
+DRY est donc **retiré** ([docker-compose.yml](../docker-compose.yml) inchangé), et Q1 retrouve 13 599 646,63 € en 21 s. À ce stade, Q4 reste un échec ; la correction suivante la règle par l'ontologie. Leçons pour notre agent (étape 4) :
+
+- plafonner la longueur d'une réponse du modèle bien en dessous de 8 192 tokens : une requête de plusieurs milliers de tokens est une boucle, pas une requête ;
+- ne pas relancer à l'identique à température 0 : la relance refait la même boucle ;
+- résumer les résultats des requêtes exploratoires au lieu de les accumuler : le prompt de Q4 atteint 20 000 tokens au 5ᵉ appel ;
+- un frein anti-répétition ne convient pas à un agent SQL qui recopie ses requêtes.
+
+### Correction : deux définitions dans le glossaire
+
+Elles viennent de [exemples_questions.md](exemples_questions.md) : pour Q4 et Q3, on y reprend la **règle** (« Ce que ça montre », « Le piège »), jamais la réponse. Ajoutées le 8 décembre 2026 dans la table `frontend.acronyms`, que l'écran *Settings → Semantic Input → Glossary* affiche :
+
+- `livraison d'un fournisseur` : « Côté ERP, c'est une réception d'achat : FRN_FOURNISSEUR (FRN_NOM) → ACH_CDE (FRN_ID) → ACH_RECEP (AC_ID, REC_DT, REC_COMMENT). Ce qui manquait à une livraison, et l'arrivée du solde, sont écrits en texte libre dans ACH_RECEP.REC_COMMENT : lire ces commentaires suffit. Les envois aux clients sont dans LOG_EXPED. »
+- `retour au fournisseur` : « Côté ERP, c'est un mouvement de stock : STK_MVT avec MVT_TYPE = 'RET', la quantité MVT_QTE étant négative (MVT_TYPE = 'REC' pour une réception). ACH_RECEP_LIG.RL_QTE_REFUSEE ne compte que les refus faits à la réception : un retour décidé plus tard n'est que dans STK_MVT. »
+
+Testées d'abord sans toucher l'ontologie : rejouées dans le conteneur, avec les définitions ajoutées au glossaire **en mémoire** seulement.
+
+| Glossaire ajouté | Q1 | Q2 | Q3 | Q4 |
+|---|---|---|---|---|
+| `livraison d'un fournisseur` seule (une 1ʳᵉ version, qui nommait `RL_QTE_REFUSEE`) | 13 599 646,63 € | 1 230 | **600 / 0** ❌ | 20, le 10/03/2026 |
+| les deux définitions ci-dessus | 13 599 646,63 € | 1 230 | 600 / 386 | 20, le 10/03/2026 |
+
+- **Q4 passe** parce que l'agent lit les commentaires au lieu de recalculer les quantités : son prompt plafonne à 10 735 tokens (20 773 quand il bouclait).
+- **Une définition peut en casser une autre question** : la 1ʳᵉ version disait que `RL_QTE_REFUSEE` reste à 0 dans une livraison incomplète. À Q3, l'agent a alors pris `RL_QTE_REFUSEE` pour les retours, et trouvé 0 : c'est le piège de Q3. D'où la 2ᵉ définition. Après chaque ajout au glossaire, il faut rejouer **toutes** les questions.
+
+### Depuis l'écran du chat (8 décembre 2026, 14:29)
+
+Sans choisir de base : réponse en 67 secondes, **20 compresseurs manquants, arrivés le 10/03/2026** ✅.
+
+```sql
+SELECT
+  (SELECT l.RL_QTE_RECUE FROM dbo.ACH_RECEP_LIG l
+   JOIN dbo.ART_ARTICLE a ON a.ART_ID = l.ART_ID
+   WHERE l.REC_ID = 984 AND a.ART_TYPE = 'COMP') AS qte_manquante,
+  (SELECT MIN(r.REC_DT) FROM dbo.ACH_RECEP r
+   JOIN dbo.ACH_CDE c ON c.AC_ID = r.AC_ID
+   JOIN dbo.FRN_FOURNISSEUR f ON f.FRN_ID = c.FRN_ID
+   WHERE f.FRN_NOM LIKE '%Kompra%' AND r.REC_DT > '2026-03-03'
+     AND r.REC_COMMENT LIKE '%Solde de la livraison du 03/03%') AS date_arrivee
+```
+
+Réexécutée avec le compte `agent_ro` : `qte_manquante` = 20, `date_arrivee` = 2026-03-10. L'agent a trouvé la réception du solde par son commentaire ; le `REC_ID` 984 vient de ses requêtes précédentes. La phrase est juste aussi : « il manquait 20 compresseurs (1 palette sur 8, selon le commentaire de réception). Ils sont arrivés le 10 mars 2026 […] ».
+
+Q3 reposée juste après (14:30), pour vérifier la définition `retour au fournisseur` : 20 secondes, même requête sur `STK_MVT` qu'à 12:54, **600 reçues, 386 retournées** ✅.
+
+### Certification Q4
+
+Marquées *Certified* le 8 décembre 2026 par l'API d'auto-ontology (`PATCH /api/nodes/{id}`, la route qu'utilise l'écran du catalogue : une description modifiée y est aussi réindexée pour la recherche de l'agent). Marques relues dans la base ; la réussite depuis l'écran, ci-dessus, les justifie :
+
+| Base / table | Colonne | Vérification |
+|---|---|---|
+| GESPRO / `ACH_RECEP` | `REC_COMMENT` | La description cite les palettes manquantes : c'est là que l'agent lit la réponse. |
+| GESPRO / `ACH_RECEP` | `REC_DT` | Description vague remplacée par « Date de réception de la livraison du fournisseur. » |
+| GESPRO / `ACH_RECEP_LIG` | `RL_QTE_RECUE` | Quantité reçue sur la ligne de réception. |
+| GESPRO / `ACH_RECEP_LIG` | `RL_QTE_REFUSEE` | Quantité refusée au contrôle à la réception : le piège de Q3, un retour décidé plus tard n'y est pas. |
+
+Les deux définitions du glossaire sont enregistrées, sans marque : le glossaire n'a pas de sélecteur de certification.
+
+Rejoué après la certification, dans le conteneur, seul sur le modèle : Q1 13 599 646,63 €, Q2 1 230, Q3 600 / 386, et Q4 renvoie directement les deux commentaires de réception (« 7 palettes sur 8 : 1 palette manquante (20 compresseurs) […] » le 03/03, « Solde de la livraison du 03/03 (palette manquante) » le 10/03).
