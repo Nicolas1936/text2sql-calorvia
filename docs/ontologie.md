@@ -12,13 +12,14 @@ auto-ontology est un projet à part, avec son propre dépôt git, ses conteneurs
 git clone --branch v1.3.0 --depth 1 https://github.com/NVIDIA/auto-ontology.git ../23-auto-ontology
 ```
 
-### Trois correctifs
+### Quatre correctifs
 
-La v1.3.0 a besoin de trois corrections, gardées dans [`ontology/patches/`](../ontology/patches/) :
+La v1.3.0 a besoin de quatre corrections, gardées dans [`ontology/patches/`](../ontology/patches/) :
 
 - [`vector-size.patch`](../ontology/patches/vector-size.patch) : **des vecteurs de 1 024 dimensions.** auto-ontology range ses vecteurs dans des colonnes de 2 048 dimensions, la taille du modèle d'embeddings de NVIDIA. bge-m3 en produit 1 024 : PostgreSQL refuserait de les enregistrer. Le correctif lit la taille dans la variable `AUTO_ONTOLOGY_VECTOR_SIZE` (2 048 si elle est absente). NVIDIA prépare la même variable, sous le même nom, dans la [PR #711](https://github.com/NVIDIA/auto-ontology/pull/711) : quand une version l'inclura, il suffira de ne plus appliquer ce correctif, et le `.env` restera valable.
 - [`empty-key-probe.patch`](../ontology/patches/empty-key-probe.patch) : **une colonne de clé entièrement vide.** Pour chaque colonne qui ressemble à une clé, la compilation lit ses valeurs distinctes. Si la colonne n'a aucune valeur, comme `budget.code_centre` dans compta, la requête ne renvoie aucune ligne, le code plante (`IndexError`) et toute la table est abandonnée. C'est la correction de NVIDIA, reprise telle quelle : la [PR #599](https://github.com/NVIDIA/auto-ontology/pull/599), fusionnée le 23 novembre 2026 mais absente de la v1.3.0.
 - [`sql-server-connector.patch`](../ontology/patches/sql-server-connector.patch) : **un connecteur SQL Server**, pour lire l'ERP. C'est la [PR #512](https://github.com/NVIDIA/auto-ontology/pull/512), pas encore fusionnée, adaptée à la v1.3.0 (voir [L'ERP](#lerp-sql-server)).
+- [`sql-routing.patch`](../ontology/patches/sql-routing.patch) : **le choix de la base d'une requête.** Le chat ne dit pas à l'agent sur quelle base travailler : l'agent la déduit de toutes les tables que la recherche lui a montrées. Dès qu'elles viennent de deux bases (l'ERP et compta, par exemple), chacune de ses requêtes est refusée (« no database to run on »), et il abandonne au bout de ses 24 actions. Avec le correctif, c'est la requête qui décide : la base qui contient toutes les tables qu'elle lit. C'est la correction de NVIDIA ([ticket #585](https://github.com/NVIDIA/auto-ontology/issues/585)), arrivée dans la [PR #634](https://github.com/NVIDIA/auto-ontology/pull/634), fusionnée le 24 novembre 2026 mais absente de la v1.3.0. Cette PR ajoute surtout un connecteur BigQuery : seuls ses 9 fichiers du routage sont repris, sans le code propre à BigQuery. Plus une retouche à nous, absente de NVIDIA : une table que la recherche a seulement citée, sans la montrer en entier, ne bloque plus le choix de la base (sans elle, Q2 tournait en rond sur `ART_ARTICLE`). Voir [certification.md](certification.md), Q2.
 
 ```bash
 git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/vector-size.patch"
@@ -27,10 +28,12 @@ git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/empty-key-probe.
 git -C ../23-auto-ontology apply "$PWD/ontology/patches/empty-key-probe.patch"
 git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/sql-server-connector.patch"
 git -C ../23-auto-ontology apply "$PWD/ontology/patches/sql-server-connector.patch"
-git -C ../23-auto-ontology diff --stat    # 18 files changed, 376 insertions(+), 36 deletions(-), plus 6 fichiers nouveaux
+git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/sql-routing.patch"
+git -C ../23-auto-ontology apply "$PWD/ontology/patches/sql-routing.patch"
+git -C ../23-auto-ontology diff --stat    # 26 files changed, 736 insertions(+), 52 deletions(-), plus 7 fichiers nouveaux
 ```
 
-`git -C` exécute git dans le clone, d'où le chemin complet des correctifs (`$PWD/...`). `--check` vérifie qu'un correctif s'applique sans rien modifier. Les trois s'appliquent l'un après l'autre, dans cet ordre, sur une v1.3.0 neuve (vérifié). `diff --stat` ne compte pas les 6 fichiers que le troisième ajoute, dont le connecteur (`auto_ontology/connectors/mssql.py`).
+`git -C` exécute git dans le clone, d'où le chemin complet des correctifs (`$PWD/...`). `--check` vérifie qu'un correctif s'applique sans rien modifier. Les quatre s'appliquent l'un après l'autre, dans cet ordre, sur une v1.3.0 neuve (vérifié). `diff --stat` ne compte pas les 7 fichiers nouveaux : les 6 du troisième, dont le connecteur (`auto_ontology/connectors/mssql.py`), et un test du quatrième.
 
 ## Le configurer
 
@@ -308,6 +311,7 @@ EOF
 | [`ontology/patches/vector-size.patch`](../ontology/patches/vector-size.patch) | Le correctif des 1 024 dimensions. |
 | [`ontology/patches/empty-key-probe.patch`](../ontology/patches/empty-key-probe.patch) | Le correctif de NVIDIA pour une colonne de clé vide (PR #599). |
 | [`ontology/patches/sql-server-connector.patch`](../ontology/patches/sql-server-connector.patch) | Le connecteur SQL Server (PR #512), adapté à la v1.3.0. |
+| [`ontology/patches/sql-routing.patch`](../ontology/patches/sql-routing.patch) | Le correctif de NVIDIA pour le choix de la base d'une requête (PR #634, sans BigQuery), plus notre retouche pour les tables seulement citées. |
 | [`ontology/auto-ontology.env.template`](../ontology/auto-ontology.env.template) | Le `.env` d'auto-ontology, sans les secrets. |
 | [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml) | Le complément au compose du clone : `host.docker.internal` et `freetds.conf`. |
 | [`ontology/freetds.conf`](../ontology/freetds.conf) | La connexion à l'ERP, chiffrée sans vérifier son certificat auto-signé. |

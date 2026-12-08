@@ -1,0 +1,580 @@
+Correctif de NVIDIA, repris sans la partie BigQuery : PR #634, fusionnée le 24 novembre 2026, absente de la v1.3.0.
+https://github.com/NVIDIA/auto-ontology/pull/634 (ticket https://github.com/NVIDIA/auto-ontology/issues/585 ;
+la correction vient des PR #589 et #643, fermées au profit de la #634)
+Sans lui, quand plusieurs bases sont connectées et que le chat n'en choisit aucune, l'agent déduit la base
+de toutes les tables que la recherche lui a montrées : dès qu'elles viennent de deux bases, chacune de ses
+requêtes est refusée (« no database to run on »). Avec lui, c'est la requête qui décide : la base qui contient
+toutes les tables qu'elle lit. Seuls les 9 fichiers du routage sont repris sur les 22 de la PR, sans le
+connecteur BigQuery ni ses tables éclatées (wildcard_for, catalog_table) et leurs tests.
+Plus une retouche à nous, absente de NVIDIA (main compris, au 8 décembre 2026) : dans databases_for_sql, une
+table que la recherche a seulement citée, sans la montrer en entier, ne bloque plus le choix de la base ; la
+vérification « Not in view » de check_query la juge ensuite. Sans elle, une requête sur ART_ARTICLE (seulement
+citée) était refusée avec un message sur le mélange des bases, et l'agent tournait en rond. 3 tests l'accompagnent.
+À ne plus appliquer quand une version d'auto-ontology inclura la PR #634 et un équivalent de cette retouche.
+
+diff --git a/auto_ontology/retrieval/text_to_sql/connector_routing.py b/auto_ontology/retrieval/text_to_sql/connector_routing.py
+index 43d4662..c9441e3 100644
+--- a/auto_ontology/retrieval/text_to_sql/connector_routing.py
++++ b/auto_ontology/retrieval/text_to_sql/connector_routing.py
+@@ -15,6 +15,9 @@ from __future__ import annotations
+ 
+ from typing import Iterable
+ 
++import sqlglot
++from sqlglot import exp
++
+ from auto_ontology.connectors.base import SQLDatabase
+ 
+ 
+@@ -109,4 +112,108 @@ def resolve_connector_from_tables(
+     )
+ 
+ 
+-__all__ = ["resolve_connector_from_tables", "resolve_target_database_name"]
++def resolve_connector_for_sql(
++    tables: Iterable[dict],
++    connectors: list[SQLDatabase],
++    sql: str | None,
++) -> SQLDatabase | None:
++    """The connector *sql* runs on, or None when it cannot be told.
++
++    Like :func:`resolve_connector_from_tables`, but never raises: when *tables*
++    span databases, the one holding every table *sql* reads decides. A name
++    two of them hold (every SQLite file's schema is ``main``) is not guessed
++    at; :func:`databases_for_sql` lists them so the caller can ask.
++    """
++    tables = [t for t in tables or [] if isinstance(t, dict)]
++    try:
++        return resolve_connector_from_tables(tables, connectors)
++    except ValueError:
++        if not sql:
++            return None
++    candidates = databases_for_sql(tables, connectors, sql)
++    if len(candidates) != 1:
++        return None
++    return _connector_named(candidates[0], connectors)
++
++
++def _connector_named(
++    database_name: str, connectors: list[SQLDatabase]
++) -> SQLDatabase | None:
++    """The connector for *database_name*, matched exactly, then ignoring case."""
++    try:
++        resolved = resolve_target_database_name(database_name, connectors)
++    except ValueError:
++        return None
++    for connector in connectors:
++        if getattr(connector, "database_name", None) == resolved:
++            return connector
++    return None
++
++
++def databases_for_sql(
++    tables: Iterable[dict], connectors: list[SQLDatabase], sql: str
++) -> list[str]:
++    """The databases among *tables* holding every table *sql* reads.
++
++    A table *sql* reads that *tables* does not hold is left out: ``retrieve``
++    can name a table without showing it in full (on a join route, among the
++    ones found but not shown), and the model may use it. Leaving it out lets
++    the tables that *tables* does hold choose the database; the caller's
++    checks then judge that table against the chosen database. When *tables*
++    holds none of them, there is still no database.
++    """
++    referenced = _referenced_tables(sql, connectors)
++    if not referenced:
++        return []
++    candidates: list[str] | None = None
++    for schema, name in referenced:
++        names = {name}
++        holders = {
++            str(table.get("database_name") or "")
++            for table in tables
++            if isinstance(table, dict)
++            and str(table.get("name") or "").lower() in names
++            and (
++                schema is None or str(table.get("schema_name") or "").lower() == schema
++            )
++        }
++        holders.discard("")
++        if not holders:
++            continue
++        candidates = sorted(
++            holders if candidates is None else holders.intersection(candidates)
++        )
++    return candidates or []
++
++
++def _referenced_tables(
++    sql: str, connectors: list[SQLDatabase]
++) -> list[tuple[str | None, str]] | None:
++    """The ``(schema, table)`` pairs *sql* reads, lowercased; None if unparsable.
++
++    Tried in each connector's dialect too: the default one rejects BigQuery's
++    backquoted ``project.dataset.table`` and names starting with a digit.
++    """
++    dialects = [None] + list(
++        dict.fromkeys(d for c in connectors if (d := getattr(c, "dialect", None)))
++    )
++    for dialect in dialects:
++        try:
++            statement = sqlglot.parse_one(sql, read=dialect)
++        except (sqlglot.errors.SqlglotError, ValueError):
++            continue
++        derived = {cte.alias_or_name.lower() for cte in statement.find_all(exp.CTE)}
++        return [
++            ((table.db or "").lower() or None, table.name.lower())
++            for table in statement.find_all(exp.Table)
++            if table.name and table.name.lower() not in derived
++        ]
++    return None
++
++
++__all__ = [
++    "databases_for_sql",
++    "resolve_connector_for_sql",
++    "resolve_connector_from_tables",
++    "resolve_target_database_name",
++]
+diff --git a/auto_ontology/retrieval/text_to_sql/react/agent.py b/auto_ontology/retrieval/text_to_sql/react/agent.py
+index aebe41c..b84314d 100644
+--- a/auto_ontology/retrieval/text_to_sql/react/agent.py
++++ b/auto_ontology/retrieval/text_to_sql/react/agent.py
+@@ -55,6 +55,16 @@ def _tool_thought(call: dict[str, Any]) -> str:
+     return "Submitting the final query."
+ 
+ 
++def tables_in_database(tables: list[dict], database_name: str) -> list[dict]:
++    """*tables* of *database_name*, ignoring case as routing does, plus untagged ones."""
++    wanted = database_name.casefold()
++    return [
++        t
++        for t in tables
++        if not t.get("database_name") or str(t["database_name"]).casefold() == wanted
++    ]
++
++
+ class ReactSQLAgent(BaseAgent):
+     """Answer the question by letting the model search, query and submit."""
+ 
+@@ -141,6 +151,10 @@ class ReactSQLAgent(BaseAgent):
+                 "path_state": path_state,
+             }
+ 
++        if ctx.submitted_database:
++            path_state["relevant_tables"] = tables_in_database(
++                path_state["relevant_tables"], ctx.submitted_database
++            )
+         path_state["sql_code"] = submission.sql
+         path_state["sql_generation_result"] = SQLGenerationModel(
+             thought=submission.assumptions or _NO_ASSUMPTIONS,
+diff --git a/auto_ontology/retrieval/text_to_sql/react/context.py b/auto_ontology/retrieval/text_to_sql/react/context.py
+index 03bfd28..6c261d8 100644
+--- a/auto_ontology/retrieval/text_to_sql/react/context.py
++++ b/auto_ontology/retrieval/text_to_sql/react/context.py
+@@ -40,6 +40,9 @@ class ToolContext:
+     ``pages`` holds the ``run_sql`` results too long to show, for ``grep`` to
+     search; page *n* is ``pages[n - 1]``.
+ 
++    ``submitted_database`` is the database the accepted submission was written
++    for, whether it ran or was accepted unrun for lack of budget.
++
+     ``shown_tables`` is every table a ``retrieve`` result named — in a table
+     block, a JOIN route, a SIMILAR line or a definition's SQL — as lowercased
+     ``(schema, name)``. It is wider than ``seen_tables`` on purpose: a bridge
+@@ -72,6 +75,7 @@ class ToolContext:
+     prediction_llm: Any = None
+     custom_prompts: str = ""
+     seen_tables: dict[str, dict[str, Any]] = field(default_factory=dict)
++    submitted_database: str | None = None
+     joined_pairs: set[frozenset[str]] = field(default_factory=set)
+     join_paths: list[dict[str, Any]] = field(default_factory=list)
+     anchor_column_ids: dict[str, str | None] = field(default_factory=dict)
+diff --git a/auto_ontology/retrieval/text_to_sql/react/loop.py b/auto_ontology/retrieval/text_to_sql/react/loop.py
+index 2bd9b52..4478b02 100644
+--- a/auto_ontology/retrieval/text_to_sql/react/loop.py
++++ b/auto_ontology/retrieval/text_to_sql/react/loop.py
+@@ -45,6 +45,7 @@ from auto_ontology.utils.llm_invoke import invoke_with_retry
+ from auto_ontology.retrieval.text_to_sql.react.run_sql import (
+     check_query,
+     connector_for,
++    no_database_error,
+     run_sql,
+ )
+ 
+@@ -106,9 +107,9 @@ def submit(
+                 None,
+             )
+         return "Accepted.", Submission("", response, assumptions, None)
+-    connector = connector_for(ctx)
++    connector = connector_for(ctx, sql)
+     if connector is None:
+-        return "Error: no database to run on. Retrieve the tables you need first.", None
++        return no_database_error(ctx, sql), None
+     check = check_query(ctx, connector, sql)
+     if check.problems:
+         return "Not accepted. Fix these first:\n- " + "\n- ".join(check.problems), None
+@@ -116,6 +117,7 @@ def submit(
+         # Running it would be refused, and a refusal is not a wrong query.
+         unrun = QueryResponse(result=[], sliced=False)
+         submission = Submission(sql, (response or "").strip(), assumptions, unrun)
++        ctx.submitted_database = getattr(connector, "database_name", None)
+         return "Accepted without running it: no budget left for a query.", submission
+     db_response = _run_sql(
+         sql, connector, record_numeric_kinds=ctx.numeric_type_alignment
+@@ -131,6 +133,7 @@ def submit(
+             f"instead:\n{db_response.sql_correction}"
+         ), None
+     submission = Submission(sql, (response or "").strip(), assumptions, db_response)
++    ctx.submitted_database = getattr(connector, "database_name", None)
+     return "Accepted.", submission
+ 
+ 
+diff --git a/auto_ontology/retrieval/text_to_sql/react/run_sql.py b/auto_ontology/retrieval/text_to_sql/react/run_sql.py
+index 1777c74..77c5863 100644
+--- a/auto_ontology/retrieval/text_to_sql/react/run_sql.py
++++ b/auto_ontology/retrieval/text_to_sql/react/run_sql.py
+@@ -39,7 +39,8 @@ from auto_ontology.retrieval.text_to_sql.agents.sql_execution import (
+ )
+ from auto_ontology.retrieval.text_to_sql.chat_sql import execute_chat_sql
+ from auto_ontology.retrieval.text_to_sql.connector_routing import (
+-    resolve_connector_from_tables,
++    databases_for_sql,
++    resolve_connector_for_sql,
+ )
+ from auto_ontology.retrieval.text_to_sql.react import config
+ from auto_ontology.retrieval.text_to_sql.react.context import ToolContext
+@@ -364,11 +365,13 @@ def check_query(ctx: ToolContext, connector: SQLDatabase, sql: str) -> CheckResu
+     return CheckResult(tables_not_shown(check.statement, ctx, catalog), check.statement)
+ 
+ 
+-def connector_for(ctx: ToolContext) -> SQLDatabase | None:
++def connector_for(ctx: ToolContext, sql: str | None = None) -> SQLDatabase | None:
+     """The database the episode's SQL runs on.
+ 
+-    The target database when the caller named one; otherwise the connector that
+-    owns the tables ``retrieve`` has shown, or the only one configured.
++    The target database when the caller named one; otherwise the only one
++    configured, or the connector that owns the tables ``retrieve`` has shown.
++    When those span several databases, *sql* decides: the one database
++    holding every table it reads.
+     """
+     if ctx.database_name:
+         for connector in ctx.connectors:
+@@ -376,12 +379,33 @@ def connector_for(ctx: ToolContext) -> SQLDatabase | None:
+                 return connector
+     if len(ctx.connectors) == 1:
+         return ctx.connectors[0]
+-    try:
+-        return resolve_connector_from_tables(
+-            list(ctx.seen_tables.values()), ctx.connectors
++    return resolve_connector_for_sql(
++        list(ctx.seen_tables.values()), ctx.connectors, sql
++    )
++
++
++def no_database_error(ctx: ToolContext, sql: str) -> str:
++    """Why :func:`connector_for` found no database for *sql*."""
++    candidates = databases_for_sql(list(ctx.seen_tables.values()), ctx.connectors, sql)
++    if len(candidates) > 1:
++        return (
++            "Error: the tables this query reads are in more than one database "
++            f"({', '.join(candidates)}), and the query cannot say which. Use "
++            "tables only one of them has."
+         )
+-    except ValueError:
+-        return None
++    shown = sorted(
++        {
++            str(name)
++            for t in ctx.seen_tables.values()
++            if (name := t.get("database_name"))
++        }
++    )
++    if len(shown) > 1:
++        return (
++            "Error: no single shown database holds every table this query reads. "
++            f"Shown databases: {', '.join(shown)}. Query one database at a time."
++        )
++    return "Error: no database to run on. Retrieve the tables you need first."
+ 
+ 
+ def _cell(value: Any) -> str:
+@@ -427,9 +451,9 @@ def run_sql(ctx: ToolContext, sql: str) -> str:
+             "Error: no exploratory run_sql calls left in this episode. Run your "
+             "best query with final=true."
+         )
+-    connector = connector_for(ctx)
++    connector = connector_for(ctx, sql)
+     if connector is None:
+-        return "Error: no database to run on. Retrieve the tables you need first."
++        return no_database_error(ctx, sql)
+     dialect = getattr(connector, "dialect", None)
+     check = check_query(ctx, connector, sql)
+     if check.problems:
+diff --git a/auto_ontology/retrieval/text_to_sql/tests/test_connector_routing.py b/auto_ontology/retrieval/text_to_sql/tests/test_connector_routing.py
+index 5a5efa4..f0769c7 100644
+--- a/auto_ontology/retrieval/text_to_sql/tests/test_connector_routing.py
++++ b/auto_ontology/retrieval/text_to_sql/tests/test_connector_routing.py
+@@ -9,13 +9,89 @@ import pytest
+ from auto_ontology.connectors.base import SQLDatabase
+ 
+ from auto_ontology.retrieval.text_to_sql.connector_routing import (
++    databases_for_sql,
++    resolve_connector_for_sql,
+     resolve_connector_from_tables,
+     resolve_target_database_name,
+ )
++from auto_ontology.retrieval.text_to_sql.connector_routing import _connector_named
+ 
+ 
+-def _connector(database_name: str) -> SQLDatabase:
+-    return cast(SQLDatabase, SimpleNamespace(database_name=database_name))
++def _connector(database_name: str, dialect: str = "sqlite") -> SQLDatabase:
++    return cast(
++        SQLDatabase, SimpleNamespace(database_name=database_name, dialect=dialect)
++    )
++
++
++def _table(database_name: str, schema: str, name: str) -> dict:
++    return {"database_name": database_name, "schema_name": schema, "name": name}
++
++
++def test_sql_decides_when_the_shown_tables_span_databases() -> None:
++    census, works = _connector("census"), _connector("adventureworks")
++    shown = [
++        _table("census", "acs", "state_2014"),
++        _table("adventureworks", "main", "salesorderheader"),
++    ]
++
++    assert resolve_connector_for_sql(shown, [census, works], None) is None
++    sql = "SELECT SUM(totaldue) FROM main.salesorderheader"
++    assert resolve_connector_for_sql(shown, [census, works], sql) is works
++    joined = "SELECT 1 FROM acs.state_2014 JOIN main.salesorderheader ON TRUE"
++    assert resolve_connector_for_sql(shown, [census, works], joined) is None
++    assert resolve_connector_for_sql(shown, [census, works], "SELECT 1 FROM x") is None
++
++
++def test_sql_that_does_not_tokenize_routes_nowhere() -> None:
++    census, works = _connector("census"), _connector("adventureworks")
++    shown = [
++        _table("census", "acs", "state_2014"),
++        _table("adventureworks", "main", "salesorderheader"),
++    ]
++
++    sql = "SELECT 'unterminated FROM main.salesorderheader"
++    assert resolve_connector_for_sql(shown, [census, works], sql) is None
++
++
++def test_sql_routing_ignores_cte_names() -> None:
++    first, second = _connector("first"), _connector("second")
++    shown = [_table("first", "main", "totals"), _table("second", "main", "orders")]
++    sql = "WITH totals AS (SELECT 1 AS n) SELECT * FROM totals JOIN main.orders ON TRUE"
++
++    assert resolve_connector_for_sql(shown, [first, second], sql) is second
++
++
++def test_sql_routing_parses_bigquery_names() -> None:
++    austin, works = _connector("austin", "bigquery"), _connector("adventureworks")
++    shown = [
++        _table("adventureworks", "main", "orders"),
++        _table("austin", "austin_311", "311_service_requests"),
++    ]
++
++    for sql in (
++        "SELECT COUNT(*) FROM `bigquery-public-data.austin_311.311_service_requests`",
++        "SELECT COUNT(*) FROM austin_311.311_service_requests",
++    ):
++        assert resolve_connector_for_sql(shown, [austin, works], sql) is austin
++
++
++def test_a_table_name_in_several_databases_is_not_guessed() -> None:
++    shop, works = _connector("shop"), _connector("adventureworks")
++    shown = [
++        _table("adventureworks", "main", "orders"),
++        _table("shop", "main", "orders"),
++    ]
++    sql = "SELECT COUNT(*) FROM main.orders"
++
++    assert resolve_connector_for_sql(shown, [shop, works], sql) is None
++    assert databases_for_sql(shown, [shop, works], sql) == ["adventureworks", "shop"]
++
++
++def test_connector_named_ignores_case() -> None:
++    shop, works = _connector("shop"), _connector("AdventureWorks")
++
++    assert _connector_named("adventureworks", [shop, works]) is works
++    assert _connector_named("missing", [shop, works]) is None
+ 
+ 
+ def test_routes_all_tables_to_their_database() -> None:
+@@ -63,3 +139,21 @@ def test_rejects_unknown_target_database() -> None:
+             "42d62c22-b1c4-4ed7-8173-6aec9e2bd432",
+             connectors,
+         )
++
++
++def test_a_table_only_named_by_retrieve_does_not_block_the_route() -> None:
++    erp, compta = _connector("GESPRO", "tsql"), _connector("compta")
++    shown = [
++        _table("GESPRO", "dbo", "VTE_FACT"),
++        _table("compta", "public", "periode"),
++    ]
++    sql = (
++        "SELECT SUM(l.FL_QTE) FROM dbo.VTE_FACT f "
++        "JOIN dbo.VTE_FACT_LIG l ON l.FAC_ID = f.FAC_ID "
++        "JOIN dbo.ART_ARTICLE a ON a.ART_ID = l.ART_ID"
++    )
++
++    assert resolve_connector_for_sql(shown, [erp, compta], sql) is erp
++    assert databases_for_sql(shown, [erp, compta], sql) == ["GESPRO"]
++    only_named = "SELECT COUNT(*) FROM dbo.ART_ARTICLE"
++    assert resolve_connector_for_sql(shown, [erp, compta], only_named) is None
+diff --git a/auto_ontology/retrieval/text_to_sql/tests/test_react_loop.py b/auto_ontology/retrieval/text_to_sql/tests/test_react_loop.py
+index aa2e614..74be585 100644
+--- a/auto_ontology/retrieval/text_to_sql/tests/test_react_loop.py
++++ b/auto_ontology/retrieval/text_to_sql/tests/test_react_loop.py
+@@ -825,6 +825,7 @@ def test_out_of_budget_offers_only_submit_and_accepts_without_running(
+     assert result.reason == "submitted"
+     assert result.submission.sql == FINAL_SQL
+     assert result.submission.db_response.result == []
++    assert ctx.submitted_database == ctx.connectors[0].database_name
+     assert model.bound_tool_names[1] == ["submit"]
+     assert model.seen[1][-1].content == prompts.NO_QUERIES_LEFT
+ 
+diff --git a/auto_ontology/retrieval/text_to_sql/tests/test_react_run_sql.py b/auto_ontology/retrieval/text_to_sql/tests/test_react_run_sql.py
+index d4c76bc..2c9d3f0 100644
+--- a/auto_ontology/retrieval/text_to_sql/tests/test_react_run_sql.py
++++ b/auto_ontology/retrieval/text_to_sql/tests/test_react_run_sql.py
+@@ -325,6 +325,62 @@ def test_connector_for_prefers_the_target_database() -> None:
+     assert tool.connector_for(ctx) is second
+ 
+ 
++def _shown(database_name: str, schema: str, name: str) -> dict:
++    return {
++        "id": f"{database_name}.{schema}.{name}",
++        "database_name": database_name,
++        "schema_name": schema,
++        "name": name,
++    }
++
++
++def _connectors(*names: str) -> list[SQLiteConnector]:
++    connectors = []
++    for name in names:
++        connector = SQLiteConnector(SHOP_SCRIPT)
++        connector.database_name = name
++        connectors.append(connector)
++    return connectors
++
++
++def test_connector_for_routes_by_the_tables_the_sql_reads() -> None:
++    census, works = _connectors("census", "adventureworks")
++    ctx = ToolContext(None, [census, works])
++    for table in (
++        _shown("census", "acs", "state_2014"),
++        _shown("adventureworks", "main", "salesorderheader"),
++        _shown("census", "acs", "county_2014"),
++    ):
++        ctx.seen_tables[table["id"]] = table
++
++    assert tool.connector_for(ctx) is None
++    sql = "SELECT SUM(totaldue) FROM main.salesorderheader"
++    assert tool.connector_for(ctx, sql) is works
++    assert tool.connector_for(ctx, "SELECT 1 FROM main.missing") is None
++
++
++def test_a_name_in_two_databases_has_nowhere_to_run(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    shop, works = _connectors("shop", "adventureworks")
++    monkeypatch.setattr(tool, "catalog_for", lambda *_: CATALOG)
++    ctx = show_shop_tables(ToolContext(None, [shop, works]))
++    for table in (
++        _shown("adventureworks", "main", "orders"),
++        _shown("shop", "main", "orders"),
++    ):
++        ctx.seen_tables[table["id"]] = table
++    sql = "SELECT COUNT(*) FROM orders"
++
++    assert tool.connector_for(ctx, sql) is None
++    assert tool.run_sql(ctx, sql).startswith(
++        "Error: the tables this query reads are in more than one database "
++        "(adventureworks, shop)"
++    )
++    ctx.database_name = "adventureworks"
++    assert tool.connector_for(ctx, sql) is works
++
++
+ def test_catalog_for_loads_only_the_connectors_database(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:
+@@ -381,3 +437,44 @@ def test_catalog_for_falls_back_to_every_schema_without_a_database_name(
+     tool.catalog_for(ctx, connector)
+ 
+     assert ctx.schemas == {None: {"public": ["schema-a", "schema-b"]}}
++
++
++def _orders_seen_in_shop(
++    monkeypatch: pytest.MonkeyPatch,
++) -> tuple[ToolContext, SQLiteConnector, SQLiteConnector]:
++    """Two databases in view; only ``orders`` (in shop) shown in full."""
++    shop, works = _connectors("shop", "adventureworks")
++    monkeypatch.setattr(tool, "catalog_for", lambda *_: CATALOG)
++    ctx = ToolContext(None, [shop, works])
++    for table in (
++        _shown("shop", "main", "orders"),
++        _shown("adventureworks", "main", "salesorderheader"),
++    ):
++        ctx.seen_tables[table["id"]] = table
++    ctx.show_table(None, "orders")
++    return ctx, shop, works
++
++
++JOINED = "SELECT COUNT(*) AS n FROM orders o JOIN customers c ON c.customer_id = o.cust_ref"
++
++
++def test_a_table_retrieve_only_named_runs_with_the_ones_it_showed(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    ctx, shop, works = _orders_seen_in_shop(monkeypatch)
++    ctx.show_table(None, "customers")
++
++    assert tool.connector_for(ctx, JOINED) is shop
++    assert not tool.run_sql(ctx, JOINED).startswith(("Error", "Not run"))
++    assert shop.executed and not works.executed
++
++
++def test_a_table_never_shown_is_asked_for_by_name(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    ctx, shop, works = _orders_seen_in_shop(monkeypatch)
++
++    text = tool.run_sql(ctx, JOINED)
++
++    assert text.startswith("Not run.") and "Not in view: customers" in text
++    assert not shop.executed and not works.executed
+diff --git a/auto_ontology/retrieval/text_to_sql/tests/test_react_agent_tables.py b/auto_ontology/retrieval/text_to_sql/tests/test_react_agent_tables.py
+new file mode 100644
+index 0000000..0b79348
+--- /dev/null
++++ b/auto_ontology/retrieval/text_to_sql/tests/test_react_agent_tables.py
+@@ -0,0 +1,18 @@
++# SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES.
++# All rights reserved.
++# SPDX-License-Identifier: Apache-2.0
++
++from auto_ontology.retrieval.text_to_sql.react.agent import tables_in_database
++
++
++def test_the_submitted_database_keeps_its_tables_whatever_their_case() -> None:
++    tables = [
++        {"name": "orders", "database_name": "adventureworks"},
++        {"name": "state_2014", "database_name": "census"},
++        {"name": "legacy", "database_name": None},
++        {"name": "blank", "database_name": ""},
++    ]
++
++    kept = tables_in_database(tables, "AdventureWorks")
++
++    assert [t["name"] for t in kept] == ["orders", "legacy", "blank"]
