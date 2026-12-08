@@ -361,3 +361,75 @@ Marquées *Certified* le 8 décembre 2026 par l'API d'auto-ontology (`PATCH /api
 Les deux définitions du glossaire sont enregistrées, sans marque : le glossaire n'a pas de sélecteur de certification.
 
 Rejoué après la certification, dans le conteneur, seul sur le modèle : Q1 13 599 646,63 €, Q2 1 230, Q3 600 / 386, et Q4 renvoie directement les deux commentaires de réception (« 7 palettes sur 8 : 1 palette manquante (20 compresseurs) […] » le 03/03, « Solde de la livraison du 03/03 (palette manquante) » le 10/03).
+
+## Q5 : résultat net de l'exercice 2025
+
+**Attendu** : 5 412 000,00 €. Le piège : l'écriture d'affectation du résultat (n° 14123, du 31/12/2025) débite 5 412 000 € sur le compte 693000, de classe 6, et annule exactement le résultat.
+
+### Avant (8 décembre 2026, 14:36)
+
+Dans l'écran du chat, sans choisir de base : réponse en environ 1 minute, **296 392 074,92 €** ❌.
+
+```sql
+SELECT SUM(CASE WHEN pc.type_compte = 'PRODUIT' THEN le.credit - le.debit
+                WHEN pc.type_compte = 'CHARGE'  THEN le.debit - le.credit
+                ELSE 0 END) AS resultat_net
+FROM public.ligne_ecriture le
+JOIN public.ecriture e ON e.id_ecriture = le.id_ecriture
+JOIN public.plan_comptable pc ON pc.numero_compte = le.numero_compte
+WHERE e.code_periode LIKE '2025-%'
+  AND e.statut = 'VALIDEE'
+  AND pc.classe IN (6, 7)
+```
+
+La requête **additionne** les produits et les charges, au lieu de soustraire les charges. Le calcul décomposé, avec le compte `agent_ro` :
+
+| Calcul, exercice 2025 | Montant |
+|---|---|
+| Produits (classe 7, `credit − debit`) | 148 196 037,46 |
+| Charges (classe 6, `debit − credit`), 693000 compris | 148 196 037,46 |
+| Produits + charges (la requête de l'agent) | 296 392 074,92 ❌ |
+| Produits − charges, 693000 compris | 0,00 ❌ (le piège) |
+| Produits − charges, sans 693000 | **5 412 000,00** ✅ |
+
+Corriger le signe ne suffit donc pas : sans exclure 693000, l'agent trouverait 0,00 €.
+
+### Correction : une définition dans le glossaire
+
+Tirée de [exemples_questions.md](exemples_questions.md) (« Le principe », « Le piège ») ; elle donne la règle, pas le montant. Le compte est exclu par son numéro, plus solide que le filtre sur le libellé « Affectation… » que le fichier juge fragile :
+
+- `résultat net` : « En comptabilité : produits moins charges, soit SUM(ligne_ecriture.credit - ligne_ecriture.debit) sur les comptes de classe 6 et 7 (plan_comptable.classe), pour les périodes de l'exercice (ecriture.code_periode 'AAAA-MM'). Exclure le compte 693000 (affectation du résultat) : cette écriture de clôture solde le résultat et le ramènerait à 0. »
+
+Testée d'abord en mémoire, dans le conteneur : Q5 **5 412 000,00 €** en 22 s ; Q1 à Q4 inchangées (13 599 646,63 € ; 1 230 ; 600 / 386 ; 20 manquants, arrivés le 10/03/2026). Ajoutée ensuite à `frontend.acronyms`.
+
+### Depuis l'écran du chat (8 décembre 2026, 14:41)
+
+Nouvelle conversation, sans choisir de base : réponse en 20 secondes, **5 412 000,00 €** ✅.
+
+```sql
+SELECT SUM(le.credit - le.debit) AS resultat_net
+FROM public.ligne_ecriture le
+JOIN public.ecriture e ON e.id_ecriture = le.id_ecriture
+JOIN public.plan_comptable pc ON pc.numero_compte = le.numero_compte
+WHERE e.code_periode LIKE '2025-%'
+  AND pc.classe IN (6,7)
+  AND le.numero_compte <> '693000'
+```
+
+Réexécutée avec le compte `agent_ro` : 5 412 000,00. La phrase est juste aussi.
+
+### Certification Q5
+
+Marquées *Certified* le 8 décembre 2026 par l'API d'auto-ontology (`PATCH /api/nodes/{id}`, comme pour Q4). Marques relues dans la base ; la réussite depuis l'écran, ci-dessus, les justifie :
+
+| Base / table | Colonne | Vérification |
+|---|---|---|
+| compta / `ligne_ecriture` | `debit` | « Montant au débit ». |
+| compta / `ligne_ecriture` | `credit` | « Montant au crédit ». |
+| compta / `ligne_ecriture` | `numero_compte` | « Compte » remplacé par « Numéro du compte du plan comptable (plan_comptable.numero_compte). » |
+| compta / `plan_comptable` | `classe` | « Classe du PCMN (1 à 7) » : classe 6 les charges, classe 7 les produits. |
+| compta / `ecriture` | `code_periode` | « Période » remplacé par « Période comptable au format AAAA-MM. » |
+
+La définition `résultat net` du glossaire est enregistrée, sans marque.
+
+Rejoué après la certification, dans le conteneur, seul sur le modèle : Q5 5 412 000,00 € ; Q1 13 599 646,63 € ; Q2 1 230 ; Q3 600 / 386 ; Q4 les deux commentaires de réception, avec 140 reçus le 03/03 et 20 le 10/03.
