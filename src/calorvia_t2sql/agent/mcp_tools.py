@@ -36,9 +36,13 @@ def to_langchain(session: ClientSession, tool) -> StructuredTool:
 
 
 @asynccontextmanager
-async def mcp_tools():
-    """Démarre le serveur MCP et donne ses outils, tant que le bloc `async with` reste ouvert."""
-    async with stdio_client(SERVER) as (read, write):
+async def mcp_tools(env: dict[str, str] | None = None):
+    """Démarre le serveur MCP et donne ses outils, tant que le bloc `async with` reste ouvert.
+
+    env : des variables pour le serveur, qui l'emportent sur le .env. Par exemple
+    {'USE_ONTOLOGY': 'false'} pour l'expérience « sans ontologie ».
+    """
+    async with stdio_client(SERVER.model_copy(update={'env': env})) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             listed = await session.list_tools()
