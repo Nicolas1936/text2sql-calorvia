@@ -145,7 +145,7 @@ Quelques questions avec leur réponse attendue, pour vos premiers tests. Elles n
 | 6 | Quels sont l'EBITDA et la marge d'EBITDA de mars 2026 ? | Comptabilité | 1 278 366,78 €, soit 9,4 % |
 | 7 | Combien d'amortissements ont été comptabilisés en 2025 ? | Comptabilité | 3 310 589,37 € |
 | 8 | Combien de personnes sont sous contrat au 31/05/2026, par site ? | Paie | Gand 190, Herstal 6, Namur 126, Seneffe 287 |
-| 9 | Combien de jours a duré l'absence pour accident du travail survenu à Gand en novembre 2025 ? | Paie | 12 jours ouvrés, du 13 au 28 novembre |
+| 9 | Combien de jours a duré l'absence pour accident du travail survenu à Gand en novembre 2025 ? | Paie | Retirée du dépôt : l'absence d'une personne. Voir sa version anonyme, [Q9b](docs/exemples_questions.md#q9b--la-version-anonyme-de-q9) |
 | 10 | Combien de jours de télétravail ont été prestés en avril et en mai 2026 ? | Paie | 292 en avril, 531 en mai |
 | 11 | Le chiffre d'affaires de mai 2026 est-il le même dans l'ERP et en comptabilité ? | ERP et comptabilité | Non : 11 299 581,08 € dans l'ERP, 10 947 075,29 € en comptabilité |
-| 12 | Quelle commission Joris Claes a-t-il reçue sur sa fiche de paie de mars 2026, et sur quelle base ? | ERP et paie | 731,38 €, soit 0,1 % de ses ventes facturées de février 2026 (731 384,61 €) |
+| 12 | Quelle commission Joris Claes a-t-il reçue sur sa fiche de paie de mars 2026, et sur quelle base ? | ERP et paie | Retirée du dépôt : la paie d'une personne. Voir sa version anonyme, [Q12b](docs/exemples_questions.md#q12b--la-version-anonyme-de-q12) |

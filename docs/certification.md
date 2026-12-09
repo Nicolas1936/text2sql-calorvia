@@ -590,11 +590,11 @@ ORDER BY ws.site_code
 
 ## Q9 : durée de l'absence pour accident du travail à Gand, en novembre 2025
 
-**Attendu** : 12 jours ouvrés, du 13 au 28 novembre. Les pièges : le code est `ACC`, pas « ACCTRAV » ; on compte des jours ouvrés, pas des jours calendaires.
+**Attendu** : un nombre de jours ouvrés. Le chiffre n'est plus publié depuis le 9 décembre 2026 : c'est l'absence d'une seule personne, une donnée de santé. Les pièges : le code est `ACC`, pas « ACCTRAV » ; on compte des jours ouvrés, pas des jours calendaires.
 
 ### Avant
 
-Rejoué dans le conteneur : 21 s, **12** ✅. Mais la requête compte les **dates distinctes** d'absence `ACC` de tous les travailleurs de Gand, sans vérifier que leur contrat était actif à la date : juste ici, parce qu'il n'y a qu'un accident à Gand ce mois-là.
+Rejoué dans le conteneur : 21 s, **juste** ✅. Mais la requête compte les **dates distinctes** d'absence `ACC` de tous les travailleurs de Gand, sans vérifier que leur contrat était actif à la date : juste ici, parce qu'il n'y a qu'un accident à Gand ce mois-là.
 
 **Fragile** : avec les définitions de Q10 et Q11 dans le prompt, le même rejeu prend 25 actions, la limite. L'agent cherche comment relier une personne à un site : il liste les tables par `information_schema`, trouve `public.employees` (absente du catalogue) et tente 13 fois `SELECT * FROM public.employees`. Toutes refusées : `SELECT *` comprend les 3 colonnes interdites à `agent_ro` (`national_number`, `iban`, `street_address`). Les autres colonnes, dont les noms et la date de naissance, restent lisibles si on les nomme.
 
@@ -610,7 +610,7 @@ Avec `site d'une personne` et `accident du travail` : 4 actions au lieu de 25, e
 
 ### Par l'API du chat
 
-21 secondes, **12** ✅ ; la phrase : « L'absence pour accident du travail survenue à Gand en novembre 2025 a duré 12 jours ouvrés. »
+21 secondes, **juste** ✅, en une phrase qui donne la durée en jours ouvrés.
 
 ```sql
 SELECT COUNT(*) AS jours

@@ -137,7 +137,7 @@ La vue `absence_monthly_totals` donne les absences par mois et par motif, pour t
 |---|---|
 | Pas de site | Des lignes par site à côté des lignes pour toute l'entreprise permettraient de soustraire les unes des autres et de retrouver un petit groupe écarté. |
 
-Sur un an (juin 2025 à mai 2026), 38 lignes sur 65 passent le seuil, dont la maladie (`MAL`) chaque mois. L'accident du travail (2 personnes en tout) et le congé sans solde n'y apparaissent jamais.
+Sur un an (juin 2025 à mai 2026), 38 lignes sur 65 passent le seuil, dont la maladie (`MAL`) chaque mois. L'accident du travail (moins de 5 personnes sur l'année) et le congé sans solde n'y apparaissent jamais.
 
 | Test | Vérifie |
 |---|---|

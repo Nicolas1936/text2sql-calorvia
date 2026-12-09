@@ -250,7 +250,7 @@ avec un contrat actif à la date donnée, site obtenu via le département.
 
 ## Q9. Absence pour accident du travail à Gand, novembre 2025 (paie)
 
-**Attendu : 12 jours ouvrés, du 13 au 28 novembre** : trouvé.
+**Attendu** : la durée de l'absence d'une personne, trouvée. Le chiffre n'est plus publié : c'est une donnée de santé.
 
 **Depuis le 9 décembre 2026**, la requête est refusée au compte `agent_ro` : le motif d'une absence est une
 donnée de santé, lisible seulement en totaux d'au moins 5 personnes ([lecture_seule.md](../docs/lecture_seule.md)).
@@ -269,13 +269,12 @@ WHERE t.absence_code = 'ACC'
 GROUP BY t.employee_id
 ```
 
-Une seule personne (M14017, site GENT) : 12 lignes, du 2025-11-13 au 2025-11-28,
-7,60 h d'absence par jour, `planned_hours` = `absence_hours`, `worked_hours` = 0.
+Une seule personne ce mois-là. Un jour d'absence a `planned_hours` = `absence_hours` et `worked_hours` = 0.
 
 **Pièges** :
 - Le code d'absence est `ACC` (`absence_types`, « Accident du travail »), pas `ACCTRAV`.
 - Il n'y a que les jours ouvrés dans `timesheets` : les week-ends ne sont pas des lignes,
-  d'où 12 jours pour 16 jours calendaires.
+  donc une durée se compte en jours ouvrés, pas en jours calendaires.
 - Le site vient du contrat actif ce jour-là, via `departments.site_code` (`GENT`).
 
 **À mettre dans l'ontologie** : durée d'une absence = nombre de lignes de `timesheets`
@@ -367,7 +366,7 @@ raison de l'écart, pas seulement « non ».
 
 ## Q12. Commission de Joris Claes sur la paie de mars 2026 (ERP et paie)
 
-**Attendu : 731,38 €, soit 0,1 % de ses ventes facturées de février 2026 (731 384,61 €)** : trouvé.
+**Attendu** : sa commission et sa base, trouvées. Les montants ne sont plus publiés : c'est la paie d'une personne.
 
 **Depuis le 8 décembre 2026**, la requête de la paie est refusée au compte `agent_ro` : personne ne voit de paie
 individuelle ([lecture_seule.md](../docs/lecture_seule.md)). `explore/questions.py` vérifie ce refus.
@@ -393,11 +392,10 @@ WHERE v.VDR_NOM = N'CLAES' AND v.VDR_PRENOM = N'Joris'
   AND f.FAC_DT >= '2026-02-01' AND f.FAC_DT < '2026-03-01'
 ```
 
-Paie : `COMMISSION`, quantité (base) 731 384,61, taux 0,1000, montant 731,38 (run 11).
-ERP : 731 384,61 € de ventes nettes en février 2026. Les deux chiffres coïncident.
+Paie : la ligne `COMMISSION` du run 11 a pour quantité la base de calcul, et un taux de 0,1000.
+ERP : ses ventes de février 2026 donnent la même base. Les deux chiffres coïncident.
 
-**Lien ERP-paie** : `VDR_VENDEUR.VDR_MATRICULE` = `10405` ; `employees.employee_id` = `M10405`
-(préfixe `M`). Le rattachement d'une vente à un commercial se fait par le client
+**Lien ERP-paie** : `employees.employee_id` = `'M' || VDR_VENDEUR.VDR_MATRICULE`. Le rattachement d'une vente à un commercial se fait par le client
 (`CLI_CLIENT.VDR_ID`) ; passer par la commande (`VTE_CDE.VDR_ID`) donne le même résultat en
 février 2026 (aucune facture n'a un commercial différent).
 
