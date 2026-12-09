@@ -115,7 +115,7 @@ L'option `-C` fait confiance au certificat auto-signé du serveur. Sans elle, la
 
 ```bash
 docker exec -it calorvia-compta psql -U agent_ro -d compta -c "SELECT COUNT(*) FROM ecriture"
-docker exec -it calorvia-paie psql -U agent_ro -d paie -c "SELECT COUNT(*) FROM payslips"
+docker exec -it calorvia-paie psql -U agent_ro -d paie -c "SELECT COUNT(*) FROM timesheets"
 ```
 
 ### Résultats attendus
@@ -124,7 +124,7 @@ docker exec -it calorvia-paie psql -U agent_ro -d paie -c "SELECT COUNT(*) FROM 
 | ------------------------------------------ | --------- |
 | `SELECT COUNT(*) FROM VTE_FACT` (GESPRO) | 10 185    |
 | `SELECT COUNT(*) FROM ecriture` (compta) | 20 562    |
-| `SELECT COUNT(*) FROM payslips` (paie)   | 7 298     |
+| `SELECT COUNT(*) FROM timesheets` (paie) | 156 223   |
 
 ### Le compte agent_ro est bien en lecture seule
 
@@ -140,6 +140,13 @@ docker exec -it calorvia-erp /opt/mssql-tools18/bin/sqlcmd -S localhost -U agent
 ```
 
 Dans la base `paie`, `agent_ro` ne peut pas lire les colonnes `national_number`, `iban` et `street_address` de la table `employees` : `SELECT * FROM employees` est refusé, il faut nommer les colonnes.
+
+Il ne lit pas non plus la paie individuelle : `payslips`, `payslip_lines` et `salary_history` lui sont retirées par [docker/postgres/20_paie_individual_pay.sql](docker/postgres/20_paie_individual_pay.sql), qui s'exécute à la création de la base. Sur une base `paie` restaurée avant le 8 décembre 2026, il faut le lancer une fois ([détail](docs/lecture_seule.md)).
+
+```bash
+docker exec -it calorvia-paie psql -U agent_ro -d paie -c "SELECT COUNT(*) FROM payslips"
+# ERROR:  permission denied for table payslips
+```
 
 ## 6. Comment ça marche
 
@@ -260,7 +267,7 @@ Si votre agent tourne lui aussi dans Docker, `localhost` désigne le conteneur d
 
 ## 9. Les fiches de paie
 
-La table `payslips` contient `pdf_path`, un chemin relatif comme `fiches_paie/2026-05/M10405_2026-05.pdf`. Les PDF ne sont pas dans la base : ils sont dans le dossier `fiches_paie` livré à côté. Si votre agent doit les lire ou les renvoyer, montez ce dossier en lecture seule dans son conteneur (`- ../fiches_paie:/data/fiches_paie:ro`).
+La table `payslips` contient `pdf_path`, un chemin relatif comme `fiches_paie/2026-05/M10405_2026-05.pdf`. Les PDF ne sont pas dans la base : ils sont dans le dossier `fiches_paie` livré à côté. Si votre agent doit les lire ou les renvoyer, montez ce dossier en lecture seule dans son conteneur (`- ../fiches_paie:/data/fiches_paie:ro`). Avec la règle actuelle du projet, personne ne voit de paie individuelle : l'agent ne lit ni ces PDF ni la table `payslips`.
 
 Ces fiches contiennent des données personnelles (fictives, mais traitez-les comme réelles).
 

@@ -63,7 +63,7 @@ SELECT COUNT(*) FROM dbo.VTE_FACT;
 -- Comptabilité (PostgreSQL)
 SELECT COUNT(*) FROM ecriture;
 -- Paie (PostgreSQL)
-SELECT COUNT(*) FROM payslips;
+SELECT COUNT(*) FROM timesheets;
 ```
 
 Les résultats attendus, la connexion depuis Python et le dépannage sont dans le [guide de restauration](guide_restauration_sources.md).

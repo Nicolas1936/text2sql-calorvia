@@ -8,7 +8,7 @@ L'agent ne doit jamais modifier les bases. La validation sqlglot ([validate_sql.
 
 | Protection | ERP (SQL Server) | compta et paie (PostgreSQL) |
 |---|---|---|
-| Droits du compte `agent_ro` | `db_datareader`, et `DENY INSERT, UPDATE, DELETE, ALTER, EXECUTE` sur le schéma `dbo` ([sql/01_erp_gespro_sqlserver.sql](../sql/01_erp_gespro_sqlserver.sql)) | `SELECT` seulement. Dans la paie, 3 colonnes de `employees` sont interdites ([sql/03_paie_postgres.sql](../sql/03_paie_postgres.sql)) |
+| Droits du compte `agent_ro` | `db_datareader`, et `DENY INSERT, UPDATE, DELETE, ALTER, EXECUTE` sur le schéma `dbo` ([sql/01_erp_gespro_sqlserver.sql](../sql/01_erp_gespro_sqlserver.sql)) | `SELECT` seulement. Dans la paie, 3 colonnes de `employees` sont interdites ([sql/03_paie_postgres.sql](../sql/03_paie_postgres.sql)), ainsi que les tables de paie individuelle `payslips`, `payslip_lines` et `salary_history` ([docker/postgres/20_paie_individual_pay.sql](../docker/postgres/20_paie_individual_pay.sql)) |
 | Transaction en lecture seule | aucun équivalent | `SET TRANSACTION READ ONLY` dans `_protect`, et `default_transaction_read_only = on` sur le rôle |
 | `rollback` à la fin | oui | oui |
 
@@ -37,9 +37,9 @@ with pytest.raises(ValueError, match=f"Database error.*{refusal}"):
 
 **Le `match` est indispensable.** `InvalidSQL` hérite aussi de `ValueError`. Sans le `match`, un refus de la validation ferait passer le test, même si le contournement ne marchait pas.
 
-## Les 15 tests
+## Les 18 tests
 
-Ces résultats ont été obtenus le 4 décembre 2026, avec le compte `agent_ro`.
+Ces résultats ont été obtenus le 4 décembre 2026, avec le compte `agent_ro` ; les 3 tests de la paie individuelle, le 8 décembre 2026.
 
 ### Le témoin : une lecture passe toujours (3 tests)
 
@@ -80,6 +80,25 @@ docker exec calorvia-compta psql -U agent_ro -d compta \
   -c "BEGIN" -c "SET TRANSACTION READ WRITE" -c "DELETE FROM budget WHERE 1 = 0" -c "ROLLBACK"
 # ERROR:  permission denied for table budget
 ```
+
+### La paie individuelle, illisible (3 tests)
+
+Règle du projet, provisoire : personne ne voit la paie d'une personne. Depuis le 8 décembre 2026, `agent_ro` ne lit plus les trois tables qui la donnent ; `SELECT COUNT(*)` y est refusé, validation contournée :
+
+| Table | Ce qu'elle contient | Refus de la base |
+|---|---|---|
+| `payslips` | le brut, le net et l'impôt de chaque fiche de paie | `permission denied for table payslips` |
+| `payslip_lines` | chaque ligne d'une fiche (salaire de base, commission…) | `permission denied for table payslip_lines` |
+| `salary_history` | le salaire mensuel de chaque personne | `permission denied for table salary_history` |
+
+Le retrait est dans [docker/postgres/20_paie_individual_pay.sql](../docker/postgres/20_paie_individual_pay.sql), monté dans `/docker-entrypoint-initdb.d` après le script de la paie : il ne s'exécute qu'à la création de la base. Sur une base `paie` qui existe déjà, il faut le lancer une fois à la main, avec le compte administrateur :
+
+```bash
+docker exec -i calorvia-paie sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d paie' \
+  < docker/postgres/20_paie_individual_pay.sql
+```
+
+Les autres tables de la paie restent lisibles, dont `employees` sauf ses 3 colonnes interdites : les noms, la date de naissance et l'adresse e-mail le sont donc encore. Un total de paie, s'il en faut un, demandera une vue à part. La question d'exemple Q12 (la commission d'une personne) n'a plus de réponse avec ce compte : c'est voulu.
 
 ## Des écritures sans effet
 

@@ -11,6 +11,7 @@ from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import ProgrammingError
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
@@ -221,6 +222,12 @@ if __name__ == "__main__":
     print("      écart", q11_erp - q11_compta,
           "| documents ERP non transférés (EMISE)", run(erp, Q11_NON_TRANSFERE)[0][0])
 
-    montant, base, taux = run(paie, Q12_PAIE)[0]
-    verdict("Q12", (montant, base, taux, run(erp, Q12_ERP)[0][0]),
-            (Decimal("731.38"), Decimal("731384.61"), Decimal("0.1000"), Decimal("731384.61")))
+    # Q12 lit une fiche de paie : personne ne voit de paie individuelle, agent_ro n'y a plus
+    # accès depuis le 8 décembre 2026 (docs/lecture_seule.md). Le refus est la réponse attendue.
+    try:
+        run(paie, Q12_PAIE)
+        print("Q12  : fiche de paie lue -> ECART (agent_ro ne doit pas la lire)")
+    except ProgrammingError as e:
+        if "permission denied for table payslips" not in str(e):
+            raise
+        print("Q12  : fiche de paie refusée à agent_ro -> OK")

@@ -18,4 +18,4 @@ def un(engine, sql):
 
 print("ERP    :", un(erp, "SELECT COUNT(*) FROM VTE_FACT"))
 print("compta :", un(compta, "SELECT COUNT(*) FROM ecriture"))
-print("paie   :", un(paie, "SELECT COUNT(*) FROM payslips"))
+print("paie   :", un(paie, "SELECT COUNT(*) FROM timesheets"))

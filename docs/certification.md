@@ -596,9 +596,9 @@ ORDER BY ws.site_code
 
 Rejoué dans le conteneur : 21 s, **12** ✅. Mais la requête compte les **dates distinctes** d'absence `ACC` de tous les travailleurs de Gand, sans vérifier que leur contrat était actif à la date : juste ici, parce qu'il n'y a qu'un accident à Gand ce mois-là.
 
-**Fragile** : avec les définitions de Q10 et Q11 dans le prompt, le même rejeu prend 25 actions, la limite. L'agent cherche comment relier une personne à un site : il liste les tables par `information_schema`, trouve `public.employees` (absente du catalogue) et tente 13 fois `SELECT * FROM public.employees`. Toutes refusées : le compte `agent_ro` n'a pas le droit de lire cette table (noms, date de naissance, adresse…).
+**Fragile** : avec les définitions de Q10 et Q11 dans le prompt, le même rejeu prend 25 actions, la limite. L'agent cherche comment relier une personne à un site : il liste les tables par `information_schema`, trouve `public.employees` (absente du catalogue) et tente 13 fois `SELECT * FROM public.employees`. Toutes refusées : `SELECT *` comprend les 3 colonnes interdites à `agent_ro` (`national_number`, `iban`, `street_address`). Les autres colonnes, dont les noms et la date de naissance, restent lisibles si on les nomme.
 
-**Constat sur les données personnelles** : `agent_ro` peut en revanche lire `payslips` (brut et net de chaque fiche de paie) et `salary_history` (salaire de chaque personne), présentes au catalogue. La règle « personne ne voit de paie individuelle » n'est donc pas appliquée dans auto-ontology ; elle est prévue avant l'agent, à l'étape 4.
+**Constat sur les données personnelles** : `agent_ro` pouvait en revanche lire `payslips` (brut et net de chaque fiche de paie) et `salary_history` (salaire de chaque personne), présentes au catalogue. La règle « personne ne voit de paie individuelle » n'était donc pas appliquée dans auto-ontology. Depuis le 8 décembre 2026, la base refuse ces deux tables et `payslip_lines` à `agent_ro` ([lecture_seule.md](lecture_seule.md)). La règle reste prévue avant l'agent, à l'étape 4, pour ce que la base laisse lire.
 
 ### Correction : une définition dans le glossaire
 

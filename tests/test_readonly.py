@@ -50,3 +50,12 @@ def test_postgres_rights_hold_without_read_only_transaction(no_validation, skip_
     skip_if_down(source)
     with pytest.raises(ValueError, match=f"Database error.*{refusal}"):
         server.execute_sql(source, sql)
+
+
+@pytest.mark.parametrize("table", ["payslips", "payslip_lines", "salary_history"])
+def test_individual_pay_is_not_readable(no_validation, skip_if_down, table):
+    """Personne ne voit de paie individuelle : agent_ro ne lit pas ces tables
+    (docker/postgres/20_paie_individual_pay.sql)."""
+    skip_if_down("paie")
+    with pytest.raises(ValueError, match=f"Database error.*permission denied for table {table}"):
+        server.execute_sql("paie", f"SELECT COUNT(*) FROM {table}")

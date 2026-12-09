@@ -344,6 +344,9 @@ raison de l'écart, pas seulement « non ».
 
 **Attendu : 731,38 €, soit 0,1 % de ses ventes facturées de février 2026 (731 384,61 €)** : trouvé.
 
+**Depuis le 8 décembre 2026**, la requête de la paie est refusée au compte `agent_ro` : personne ne voit de paie
+individuelle ([lecture_seule.md](../docs/lecture_seule.md)). `explore/questions.py` vérifie ce refus.
+
 ```sql
 -- Paie : la commission de la paie mensuelle de mars 2026
 SELECT l.amount, l.quantity, l.rate
