@@ -9,12 +9,12 @@ import uuid
 
 import psycopg
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 from psycopg.rows import dict_row
 
 from calorvia_t2sql import db
 from calorvia_t2sql.config import settings
 from calorvia_t2sql.mcp_server import journal, server
-from calorvia_t2sql.mcp_server.validation import InvalidSQL
 
 # Lu à l'import du fichier, avant que la fixture journal_off (conftest.py) ne l'efface.
 JOURNAL_URL = settings.postgres_url
@@ -77,7 +77,7 @@ def test_validated_query_is_logged(journal_on, fake_schema):
 def test_refused_write_is_logged(journal_on, fake_schema):
     """Une tentative d'écriture laisse une trace, que l'outil renvoie le refus ou le lève."""
     assert server.validate_sql("compta", "DELETE FROM budget", journal_on)["valid"] is False
-    with pytest.raises(InvalidSQL):
+    with pytest.raises(ToolError, match="Only a SELECT"):
         server.execute_sql("compta", "DELETE FROM budget", journal_on)
     rows = _logged(journal_on)
     assert [(r["tool"], r["status"], r["error"], r["validated_sql"]) for r in rows] == [
@@ -98,7 +98,7 @@ def test_executed_query_is_logged(journal_on, skip_if_down):
 def test_database_error_is_logged(journal_on, skip_if_down):
     """La requête passe la validation mais échoue dans la base : le journal garde le message."""
     skip_if_down("compta")
-    with pytest.raises(ValueError, match="division by zero"):
+    with pytest.raises(ToolError, match="division by zero"):
         server.execute_sql("compta", "SELECT 1 / 0 AS x", journal_on)
     [row] = _logged(journal_on)
     assert row["status"] == "error"
@@ -129,7 +129,7 @@ def test_find_values_error_is_logged(journal_on, monkeypatch):
         raise ValueError("Unknown source")
 
     monkeypatch.setattr(server, "_find_values", fail)
-    with pytest.raises(ValueError, match="Unknown source"):
+    with pytest.raises(ToolError, match="Unknown source"):
         server.find_values("unknown", "Distrinergie", question=journal_on)
 
     [row] = _logged(journal_on)

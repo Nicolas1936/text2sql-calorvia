@@ -2,6 +2,7 @@
 sqlglot est contournée. Ces tests ont besoin des trois bases (docker compose up -d)."""
 import pytest
 from calorvia_t2sql.mcp_server import server
+from mcp.server.mcpserver.exceptions import ToolError
 
 
 @pytest.fixture
@@ -32,7 +33,7 @@ def test_select_still_works(no_validation, skip_if_down, source):
 )
 def test_write_is_refused_by_the_database(no_validation, skip_if_down, source, sql, refusal):
     skip_if_down(source)
-    with pytest.raises(ValueError, match=f"Database error.*{refusal}"):
+    with pytest.raises(ToolError, match=f"Database error.*{refusal}"):
         server.execute_sql(source, sql)
         
 @pytest.mark.parametrize(
@@ -48,7 +49,7 @@ def test_write_is_refused_by_the_database(no_validation, skip_if_down, source, s
 )
 def test_postgres_rights_hold_without_read_only_transaction(no_validation, skip_if_down, source, sql, refusal):
     skip_if_down(source)
-    with pytest.raises(ValueError, match=f"Database error.*{refusal}"):
+    with pytest.raises(ToolError, match=f"Database error.*{refusal}"):
         server.execute_sql(source, sql)
 
 
@@ -57,7 +58,7 @@ def test_individual_pay_is_not_readable(no_validation, skip_if_down, table):
     """Personne ne voit de paie individuelle : agent_ro ne lit pas ces tables
     (docker/postgres/20_paie_individual_pay.sql)."""
     skip_if_down("paie")
-    with pytest.raises(ValueError, match=f"Database error.*permission denied for table {table}"):
+    with pytest.raises(ToolError, match=f"Database error.*permission denied for table {table}"):
         server.execute_sql("paie", f"SELECT COUNT(*) FROM {table}")
 
 def test_commission_totals_are_readable(skip_if_down):
@@ -80,7 +81,7 @@ def test_absence_reason_is_not_readable(no_validation, skip_if_down):
     """Le motif d'une absence (maladie, accident du travail) est une donnée de santé :
     agent_ro ne lit pas timesheets.absence_code (docker/postgres/40_paie_absence_totals.sql)."""
     skip_if_down("paie")
-    with pytest.raises(ValueError, match="Database error.*permission denied for table timesheets"):
+    with pytest.raises(ToolError, match="Database error.*permission denied for table timesheets"):
         server.execute_sql("paie", "SELECT absence_code FROM timesheets")
 
 

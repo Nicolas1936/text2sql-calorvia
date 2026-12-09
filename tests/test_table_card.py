@@ -3,6 +3,7 @@
 import pytest
 
 from calorvia_t2sql.mcp_server import server
+from mcp.server.mcpserver.exceptions import ToolError
 
 
 @pytest.mark.parametrize(
@@ -63,5 +64,5 @@ def test_table_name_ignores_case(skip_if_down):
 
 def test_unknown_table(skip_if_down):
     skip_if_down("erp")
-    with pytest.raises(ValueError, match="Unknown table 'VTE_FACTURE'"):
+    with pytest.raises(ToolError, match="Unknown table 'VTE_FACTURE'"):
         server.get_table_card("erp", "VTE_FACTURE")
