@@ -217,7 +217,7 @@ uv run pytest tests/test_table_card.py -v --tb=short
 
 ## Ce qui reste à faire
 
-L'[énoncé](../projet_text2sql_enonce.md#les-outils) demande aussi, dans la fiche, **les termes de l'ontologie liés à la table**. Ils viendront à l'étape 3.
+L'[énoncé](../projet_text2sql_enonce.md#les-outils) demande aussi, dans la fiche, **les termes de l'ontologie liés à la table**. Ils viendront à l'étape 4 : l'agent pourra les lire dans la fiche, ou directement par le serveur MCP d'auto-ontology, selon ce qu'on choisira en le construisant.
 
 Une décision reste ouverte : **les données personnelles.** Les exemples de `employees` envoient au LLM le nom, la date de naissance et l'e-mail de 3 personnes. Le LLM tourne en local, mais l'énoncé demande une règle (section « Les données personnelles »). Une piste : pas de lignes d'exemple, ou des colonnes masquées, pour les tables de la paie. Les `code_values` posent moins de problèmes : une liste comme `["F", "M"]` ne dit pas à qui chaque valeur correspond.
 
