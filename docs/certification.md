@@ -590,11 +590,11 @@ ORDER BY ws.site_code
 
 ## Q9 : durée de l'absence pour accident du travail à Gand, en novembre 2025
 
-**Attendu** : 12 jours ouvrés, du 13 au 28 novembre. Les pièges : le code est `ACC`, pas « ACCTRAV » ; on compte des jours ouvrés, pas des jours calendaires.
+**Attendu** : un nombre de jours ouvrés. Le chiffre n'est plus publié depuis le 9 décembre 2026 : c'est l'absence d'une seule personne, une donnée de santé. Les pièges : le code est `ACC`, pas « ACCTRAV » ; on compte des jours ouvrés, pas des jours calendaires.
 
 ### Avant
 
-Rejoué dans le conteneur : 21 s, **12** ✅. Mais la requête compte les **dates distinctes** d'absence `ACC` de tous les travailleurs de Gand, sans vérifier que leur contrat était actif à la date : juste ici, parce qu'il n'y a qu'un accident à Gand ce mois-là.
+Rejoué dans le conteneur : 21 s, **juste** ✅. Mais la requête compte les **dates distinctes** d'absence `ACC` de tous les travailleurs de Gand, sans vérifier que leur contrat était actif à la date : juste ici, parce qu'il n'y a qu'un accident à Gand ce mois-là.
 
 **Fragile** : avec les définitions de Q10 et Q11 dans le prompt, le même rejeu prend 25 actions, la limite. L'agent cherche comment relier une personne à un site : il liste les tables par `information_schema`, trouve `public.employees` (absente du catalogue) et tente 13 fois `SELECT * FROM public.employees`. Toutes refusées : `SELECT *` comprend les 3 colonnes interdites à `agent_ro` (`national_number`, `iban`, `street_address`). Les autres colonnes, dont les noms et la date de naissance, restent lisibles si on les nomme.
 
@@ -610,7 +610,7 @@ Avec `site d'une personne` et `accident du travail` : 4 actions au lieu de 25, e
 
 ### Par l'API du chat
 
-21 secondes, **12** ✅ ; la phrase : « L'absence pour accident du travail survenue à Gand en novembre 2025 a duré 12 jours ouvrés. »
+21 secondes, **juste** ✅, en une phrase qui donne la durée en jours ouvrés.
 
 ```sql
 SELECT COUNT(*) AS jours
@@ -705,7 +705,7 @@ Avant la certification, le même agent passait (par l'API du chat, en 79 s) : le
 
 ### Correction : le correctif `refused-query-retry.patch`
 
-[`ontology/patches/refused-query-retry.patch`](../ontology/patches/refused-query-retry.patch), 5ᵉ correctif d'auto-ontology (voir [ontologie.md](ontologie.md#cinq-correctifs)) : un appel `run_sql` refusé avant d'avoir tourné n'est plus mémorisé comme fait. Le signe qu'il n'a pas tourné : `ctx.sql_runs`, que `run_sql` n'incrémente qu'en exécutant une requête, n'a pas bougé. L'appel reste compté dans le budget : un modèle qui le répète s'arrête quand même.
+[`ontology/patches/refused-query-retry.patch`](../ontology/patches/refused-query-retry.patch), 5ᵉ correctif d'auto-ontology (voir [ontologie.md](ontologie.md#six-correctifs)) : un appel `run_sql` refusé avant d'avoir tourné n'est plus mémorisé comme fait. Le signe qu'il n'a pas tourné : `ctx.sql_runs`, que `run_sql` n'incrémente qu'en exécutant une requête, n'a pas bougé. L'appel reste compté dans le budget : un modèle qui le répète s'arrête quand même.
 
 - 3 tests : une requête refusée (« Not in view ») tourne une fois sa table montrée, et ce test échoue sans le correctif ; une requête qui a tourné n'est toujours pas relancée ; un modèle qui répète une requête refusée épuise son budget. Tests de l'agent : **385 réussis** (382 + 3).
 - Les cinq correctifs s'appliquent l'un après l'autre sur une v1.3.0 neuve ; le résultat est identique au clone.
@@ -913,3 +913,141 @@ Rejoué dans le conteneur, avec l'attribut corrigé et certifié :
 | Q11 | 11 299 581,08 € dans l'ERP, dont 10 947 075,29 € `COMPTA` et 352 505,79 € `EMISE` ✅ | 75 s |
 
 La recherche de Q1 classe l'attribut 2ᵉ par le sens, mais il n'entre pas dans le contexte montré à l'agent, faute de place : celui-ci n'en voit que le nom, dans la liste des objets trouvés et non montrés. L'agent écrit lui-même la même expression. L'attribut ne change donc pas ces réponses : la correction sert surtout l'export et l'interface, qui montraient un SQL faux.
+
+## Vue des absences agrégées (Q9b et Q9)
+
+Le 9 décembre 2026, `agent_ro` a perdu l'accès à `timesheets.absence_code` et a reçu l'accès à la vue `absence_monthly_totals`. Celle-ci expose des totaux par mois et motif seulement si au moins cinq personnes sont concernées. L'export reflète cette règle : `Timesheet` remplace `Daily Timesheet`, et le terme `Monthly Absence Total` décrit la vue. La description, les exemples et les colonnes visibles sont dans [l'export](../ontology/export/README.md).
+
+### Ce que la règle change dans auto-ontology
+
+auto-ontology lit la paie avec `agent_ro`. Relue le 9 décembre 2026 après la règle, la paie n'avait plus que 11 tables : la vue était entrée, mais **`timesheets` avait disparu**, avec ses colonnes, ses 4 descriptions certifiées et sa clé vers `absence_types`. Le connecteur PostgreSQL de la v1.3.0 ne garde que les tables lisibles en entier (`has_table_privilege`). Or PostgreSQL ne retire pas une seule colonne : `agent_ro` lit maintenant `timesheets` colonne par colonne, sauf `absence_code`.
+
+- **Le correctif** [`column-privileges.patch`](../ontology/patches/column-privileges.patch), 6ᵉ d'auto-ontology ([ontologie.md](ontologie.md#six-correctifs)) : le connecteur garde une table dont au moins une colonne est lisible, et seulement ses colonnes lisibles, comme `information_schema`. L'échantillon de la compilation nomme ces colonnes au lieu de `SELECT *`, que PostgreSQL refuserait. `employees`, entrée du même coup, est écartée par `TABLE_DENY_REGEX` (choix du 8 décembre, [ontologie.md](ontologie.md#la-table-employees-est-invisible)).
+- **Tests** : 66 réussis dans les 3 fichiers modifiés, dont 2 nouveaux pour `TABLE_DENY_REGEX` ; 686 réussis sur les connecteurs, le catalogue, l'ingestion et la couche sémantique. 1 échec sans rapport : un test du connecteur SQL Server cherche `freetds.conf` à la racine de l'image. Les six correctifs s'appliquent l'un après l'autre sur une v1.3.0 neuve ; le résultat est identique au clone.
+- **Image** `eb5508a74a44` ; la précédente est gardée sous `auto-ontology:v1.3.0-avant-droits-colonnes` (`afe9309dddb6`).
+- **Relue de nouveau**, la paie a 12 objets (10 tables et 2 vues) et 73 colonnes : `timesheets` sans `absence_code`, la vue, toujours pas `employees`. La compilation a créé les termes `Timesheet` et `Monthly Absence Total`. L'ancien terme `Daily Timesheet` (non certifié) restait sans table : il a été supprimé avec ses 10 attributs de colonne et leurs 11 vecteurs, comme les termes de la paie individuelle (Q12b).
+- **Étiquettes personnelles** : `pii_corrections.py` a retiré de nouveau celles de `work_date`, `work_location` et `timesheet_id`. La compilation était déjà passée : ces 3 colonnes restent sans exemples de valeurs, faute de route pour recompiler une seule table. `employee_id` et les heures, étiquetées, n'ont pas d'exemples non plus.
+
+### Avant
+
+Rejoué dans le conteneur juste après la compilation, avant toute certification :
+
+- **Q9b : 440** ❌, en 7 actions et 24 s. L'agent ne compte que `MAL` ; il oublie `MAL_MUT`.
+- **Q9 : pas de réponse**, budget de 25 actions épuisé en 126 s. L'ancienne définition « accident du travail » l'envoie vers `timesheets.absence_code = 'ACC'` : il s'acharne sur la colonne refusée, puis lit des lignes de novembre (heures d'absence, sans motif), sans rien conclure.
+
+### Correction : deux définitions dans le glossaire
+
+Testées d'abord en mémoire, puis enregistrées dans `frontend.acronyms` :
+
+- `accident du travail`, réécrite : le motif d'une absence est une donnée de santé ; `timesheets` n'a pas de colonne `absence_code` ; le motif ne se lit qu'en total, par mois et par motif, dans `absence_monthly_totals`, à partir de 5 personnes ; les accidents du travail n'atteignent jamais ce seuil, donc il n'existe aucun chiffre sur eux.
+- `absences pour maladie`, nouvelle : la maladie a deux codes, `MAL` et `MAL_MUT`, à compter ensemble avec le détail par code ; les jours et les heures s'additionnent, pas les personnes ; un code sans ligne a moins de 5 personnes, son total est inconnu et non nul.
+
+### Certification Q9b
+
+| Où | Quoi | Marque |
+|---|---|---|
+| *Terms* → Monthly Absence Total | nom ; description en français : la vue, le seuil, ce qui s'additionne, une ligne manquante n'est pas un zéro | Certified |
+| *Terms* → Timesheet | nom ; description en français : une ligne par personne et par jour ouvré, ses heures, et le motif absent (renvoi au terme de la vue) | Certified |
+| *Data* → `absence_monthly_totals` | description des 5 colonnes, venues des commentaires de la vue | Certified |
+| *Data* → `timesheets` | `work_date`, `work_location` et `validated` : le même texte que le 8 décembre, perdu avec la table | Certified |
+
+Il y a maintenant 49 termes, dont 13 certifiés, et 40 descriptions de colonnes certifiées.
+
+### Bilan
+
+Rejoué dans le conteneur sur l'état final (image `eb5508a74a44`, glossaire de 12 définitions) :
+
+| Question | Résultat | Durée |
+|---|---|---|
+| Q9b | 521 jours : 440 `MAL` et 81 `MAL_MUT` ✅ | 14 s |
+| Q9 | refusée, sans requête : « Il n'existe aucun chiffre sur un accident du travail » ✅ | 19 s |
+| Q10 | 292 / 531 ✅ | 10 s |
+| Q8 | 190 / 6 / 126 / 287 ✅ | 28 s |
+| Q1 | 13 599 646,63 € ✅ | 16 s |
+| Q12b | 9 commerciaux, base 10 965 753,99 €, taux 0,1 % ✅ | 22 s |
+
+### L'export
+
+Le premier export de cet état a été retouché à la main : deux attributs SQL non certifiés retirés des fichiers Ossie, et `timesheets.timesheet_id` marquée unique dans le YAML. Ces deux points ont ensuite été réglés dans auto-ontology même ([section suivante](#les-attributs-sql-credit-note-filter-et-total-net-revenue)) : l'export sort maintenant tel quel, sans retouche ([ontology/export/](../ontology/export/README.md)).
+
+## Les attributs SQL `Credit Note Filter` et `Total Net Revenue`
+
+La compilation quotidienne du 9 décembre 2026 (09:23 UTC) a tiré de l'historique du chat, qui contient nos rejeux, deux nouveaux attributs SQL sur le terme `Invoice`, comme le prévoyait la section sur [`Net Invoice Amount`](#lattribut-sql-net-invoice-amount) : « elle peut en proposer d'autres sous un autre nom ; il faudra les relire ».
+
+### Avant
+
+- `Credit Note Filter` : `SELECT * FROM dbo.VTE_FACT WHERE FAC_TYPE = 'A'`, les avoirs.
+- `Total Net Revenue` : `SELECT SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END) FROM dbo.VTE_FACT`. C'est la formule de la définition `Chiffre d'affaires net HT` qui avait bloqué Q1 le 8 décembre, puis été supprimée ([Q1](#q1--chiffre-daffaires-net-facturé-ht-de-mars-2026), étape 2). L'agent avait alors vu des tables de deux bases, et ses requêtes étaient refusées ; le correctif `sql-routing.patch`, arrivé avec Q2, a levé ce blocage. Q1 était d'ailleurs juste avec cet attribut dès le 9 décembre au matin.
+- Descriptions générées en anglais, non certifiées. Le premier export de l'état des absences les avait retirés à la main des fichiers Ossie.
+
+Les supprimer ne suffisait pas : aucun réglage ne coupe le générateur, qui repasse à chaque compilation sur les termes ayant des requêtes dans l'historique, et le modèle, à température 0, reproposerait les mêmes noms. Un nom déjà pris, lui, n'est jamais recréé.
+
+### Vérification sur l'ERP
+
+Lancés avec `agent_ro`, par la connexion du conteneur auto-ontology :
+
+| Attribut | Résultat | Contrôle |
+|---|---|---|
+| `Credit Note Filter` | 115 avoirs, 265 561,89 € HT | les avoirs de la section `Net Invoice Amount` ✅ |
+| `Total Net Revenue`, sans filtre de date | 212 994 323,26 € | la somme de `Net Invoice Amount` ✅ |
+| `Total Net Revenue`, mars 2026 | 13 599 646,63 € | Q1 ✅ |
+| `Total Net Revenue`, mai 2026 | 11 299 581,08 € | le côté ERP de Q11 ✅ |
+
+Les factures n'ont que deux statuts, `COMPTA` et `EMISE`, sans annulation : le chiffre d'affaires de l'ERP ne filtre sur aucun statut.
+
+### Correction
+
+Par l'API d'auto-ontology, `PATCH /api/sql-attributes/{id}` : la description et la marque, sans toucher au SQL. La source reste `sql` (généré), puisque le SQL n'a pas changé ; le vecteur de l'attribut a été recalculé avec la nouvelle description.
+
+| Où | Quoi | Marque |
+|---|---|---|
+| *Terms* → Invoice → attribut SQL `Credit Note Filter` | description : « Les avoirs (notes de crédit) : documents de vente avec FAC_TYPE = 'A'. Un avoir est enregistré en positif dans FAC_MT_HT ; pour le chiffre d'affaires net, il se soustrait des factures (FAC_TYPE = 'F'). » | Certified |
+| *Terms* → Invoice → attribut SQL `Total Net Revenue` | description : « Chiffre d'affaires net HT de l'ERP : factures (FAC_TYPE = 'F') moins avoirs (FAC_TYPE = 'A'), tous deux enregistrés en positif dans FAC_MT_HT ; c'est la somme de Net Invoice Amount. Filtrer la période sur FAC_DT. Compte tous les documents, transférés en comptabilité (FAC_STATUT = 'COMPTA') ou pas encore (EMISE). » | Certified |
+
+Même passage, l'autre retouche de l'export : `timesheets.timesheet_id` est marquée unique dans le catalogue d'auto-ontology. C'est la clé primaire de `timesheets` (156 223 valeurs distinctes) ; la compilation ne l'avait pas mesurée, parce que la colonne était encore étiquetée personnelle au moment de l'échantillon. Aucune route de l'API ne change ce champ : une requête SQL, limitée à cette colonne.
+
+### Après
+
+Rejoué dans le conteneur, avec les trois attributs certifiés :
+
+| Question | Résultat | Durée |
+|---|---|---|
+| Q1 | 13 599 646,63 € ✅ | 16 s |
+| Q2 | 1 230 ✅ | 38 s |
+| Q11 | 11 299 581,08 € dans l'ERP, dont 10 947 075,29 € `COMPTA` et 352 505,79 € `EMISE` ✅ | 81 s |
+| T6 | 7 avoirs, 7 620,87 € ✅ | 15 s |
+
+L'export refait sur cet état sort d'auto-ontology sans retouche. Dans Ossie, `credit_note_filter` devient un champ oui/non de la facture (« est un avoir »), ce qui est juste, et `total_net_revenue` un calcul.
+
+## Une question jamais posée : Distrinergie en 2026
+
+Les questions de cette page ont servi à corriger l'ontologie : elles ne suffisent pas à montrer qu'elle marche sur d'autres questions. Ce test pose au chat une question qui n'a jamais servi à la certification, mais dont on connaissait la réponse : le fil rouge de la présentation du 7 décembre 2026, calculé alors à la main avec le serveur MCP.
+
+> Combien avons-nous facturé à Distrinergie en 2026, hors taxes ?
+
+**Attendu** : 6 837 392,00 € HT, soit 41 factures (6 867 662,00 €) moins 1 avoir (30 270,00 €). La requête naïve, qui additionne l'avoir, donne 6 897 932,00 €.
+
+### Depuis l'écran du chat (9 décembre 2026, 12:32 UTC)
+
+Nouvelle conversation, sans choisir de base, après la certification des trois attributs SQL : réponse en 28 secondes, **6 837 392,00 €** ✅.
+
+```sql
+SELECT SUM(CASE WHEN f.FAC_TYPE = 'A' THEN -f.FAC_MT_HT ELSE f.FAC_MT_HT END) AS CA_HT
+FROM dbo.VTE_FACT f
+JOIN dbo.CLI_CLIENT c ON c.CLI_ID = f.CLI_ID
+WHERE c.CLI_NOM = 'Distrinergie SA'
+  AND f.FAC_DT >= '2026-01-01' AND f.FAC_DT < '2027-01-01'
+```
+
+La phrase : « Nous avons facturé 6 837 392,00 € HT à Distrinergie SA en 2026. Le montant est calculé sur les factures clients (VTE_FACT) datées de 2026, en additionnant les montants HT des factures (FAC_TYPE = 'F') et en déduisant ceux des avoirs (FAC_TYPE = 'A'). »
+
+Réexécutée avec le compte `agent_ro` : 6 837 392,00 ; par type, 41 factures pour 6 867 662,00 € et 1 avoir pour 30 270,00 €.
+
+### Ce que le test montre, et ce qu'il ne montre pas
+
+- **Il montre** que la règle des avoirs s'applique en dehors des questions de certification : un autre filtre (un client, par une jointure sur `CLI_CLIENT`), une autre période (l'année 2026) et une autre formulation (« facturé », sans « chiffre d'affaires net »). Aucune correction n'a été faite pour cette question.
+- **Il ne montre pas** que la règle a été retrouvée sans aide. Elle est écrite dans la description certifiée de `FAC_TYPE` et dans l'attribut SQL certifié `Total Net Revenue`, dont la requête est la même, au filtre près. C'est ce qu'on attend de l'ontologie, mais le test porte sur un terme déjà certifié.
+- L'agent écrit le nom exact, `Distrinergie SA`, alors que la question dit « Distrinergie » et que `CLI_NOM`, étiquetée comme personnelle, n'a pas de valeur dans le catalogue. L'historique du chat ne garde que la requête finale : on ne sait pas comment il l'a trouvé.
+- Une seule question est un indice, pas une mesure. La mesure viendra du jeu d'évaluation de l'étape 5, construit à part et jamais utilisé pour corriger l'ontologie.
+
+À surveiller : la question est maintenant dans l'historique du chat, que la compilation quotidienne relit. Elle peut en tirer un nouvel attribut SQL sur `Invoice` (le chiffre d'affaires d'un client), à relire comme les précédents.

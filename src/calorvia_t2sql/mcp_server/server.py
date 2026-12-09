@@ -1,5 +1,7 @@
 """Serveur MCP en lecture seule pour les trois sources Calorvia."""
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+
 from sqlalchemy import create_engine, text
 
 from calorvia_t2sql.config import settings
@@ -10,11 +12,28 @@ from decimal import Decimal
 from sqlalchemy.exc import DBAPIError
 
 from calorvia_t2sql.mcp_server.validation import InvalidSQL, validate
-from calorvia_t2sql.mcp_server import journal
+from calorvia_t2sql.mcp_server import journal, ontology
 
-from functools import cache
+from functools import cache, wraps
+from typing import Any
 
 mcp = MCPServer("calorvia-sources")
+
+def tool(fn):
+    """Déclare un outil MCP dont les erreurs prévues atteignent l'agent.
+
+    mcp 2.x ne transmet au modèle que le message d'une ToolError : pour toute autre
+    exception, il n'envoie que « Error executing tool <nom> ». Une ValueError (dont
+    InvalidSQL et « Database error ») devient donc une ToolError, avec le même message.
+    Le journal l'a notée avant la conversion : son statut reste 'refused' ou 'error'.
+    """
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except ValueError as e:
+            raise ToolError(str(e)) from e
+    return mcp.tool()(wrapper)
 
 def _make_engine(src: dict):
     # pymssql sait limiter la durée d'une requête ; PostgreSQL le fera dans la transaction.
@@ -24,7 +43,7 @@ def _make_engine(src: dict):
 
 engines = {name: _make_engine(src) for name, src in settings.sources.items()}
 
-@mcp.tool()
+@tool
 def list_sources() -> list[dict]:
     """Liste les sources de données disponibles et leur dialecte SQL."""
     return [
@@ -75,7 +94,7 @@ def _row_counts(source: str) -> dict[tuple[str, str], int]:
                 counts[(schema, name)] = conn.execute(text(sql)).scalar()
     return counts
 
-@mcp.tool()
+@tool
 def list_tables(source: str) -> list[dict]:
     """Liste les tables et les vues d'une source ('erp', 'compta' ou 'paie'), avec leur nombre de lignes."""
     _check_source(source)
@@ -112,12 +131,12 @@ def _protect(conn, dialect: str) -> None:
 
 def _execute(source: str, sql: str, entry: dict) -> dict:
     """Valide puis exécute un SELECT. Note dans `entry` ce qui part au journal."""
-    
+
     _check_source(source)
     dialect = settings.sources[source]["dialect"]
     safe_sql = validate(sql, dialect, settings.max_rows + 1, _schema(source))   # lève InvalidSQL si refusé
     entry["validated_sql"] = safe_sql
-    
+
     try:
         # Sortie du `with` sans commit : SQLAlchemy fait un rollback, rien n'est jamais écrit.
         with engines[source].connect() as conn:
@@ -138,9 +157,9 @@ def _execute(source: str, sql: str, entry: dict) -> dict:
         "row_count": len(rows),
         "truncated": truncated,
     }
-    
-@mcp.tool()
-def execute_sql(source: str, sql: str, question: str | None = None) -> dict:
+
+@tool
+def execute_sql(source: str, sql: str, question: str | None = None) -> dict[str, Any]:
     """Exécute un SELECT sur une source ('erp', 'compta' ou 'paie').
 
     Un seul SELECT est autorisé. Utilise la syntaxe du dialecte de la source
@@ -194,10 +213,11 @@ def _find_table(source: str, table: str) -> tuple[str, str]:
     raise ValueError(f"Unknown table '{table}' in source '{source}'. Use list_tables to see the tables.")
 
 
-@mcp.tool()
-def get_table_card(source: str, table: str) -> dict:
-    """Fiche d'une table : description, nombre de lignes, colonnes (type, commentaire),
-    clés primaire et étrangères, valeurs des colonnes de codes et 3 lignes d'exemple."""
+@tool
+def get_table_card(source: str, table: str) -> dict[str, Any]:
+    """Fiche d'une table : description, nombre de lignes, colonnes (type, description), clés primaire
+    et étrangères, valeurs des colonnes de codes, 3 lignes d'exemple, et les termes de l'ontologie
+    certifiée qui représentent la table, avec leurs attributs SQL (définitions et formules métier)."""
     _check_source(source)
     schema, name = _find_table(source, table)
     engine = engines[source]
@@ -245,9 +265,9 @@ def get_table_card(source: str, table: str) -> dict:
             WHERE table_schema = :schema AND table_name = :name
             ORDER BY ordinal_position
         """
-        
+
         table_comment_sql = None
-        
+
         pk_sql = """
             SELECT kcu.COLUMN_NAME
             FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
@@ -293,22 +313,47 @@ def get_table_card(source: str, table: str) -> dict:
     cols = ", ".join(quote(c["name"]) for c in columns)
     sample = _execute(source, f"SELECT {cols} FROM {quote(schema)}.{quote(name)} LIMIT 3", {})
 
+    # L'ontologie certifiée : sa description d'une colonne passe avant le commentaire de la base
+    # (l'ERP n'en a aucun) ; les termes de la table et leurs attributs SQL s'ajoutent à la fiche.
+    onto = ontology.table_ontology(source, schema, name)
+    for c in columns:
+        c["description"] = onto["columns"].get(c["name"]) or c["description"]
+
     return {
         "source": source, "schema": schema, "table": name, "description": description,
         "row_count": row_count,
         "columns": columns, "primary_key": primary_key, "foreign_keys": foreign_keys,
         "code_values": code_values,
         "sample_rows": sample["rows"],
+        "terms": onto["terms"],
+        "sql_attributes": onto["sql_attributes"],
     }
 
 
-@mcp.tool()
-def find_values(source: str, value: str, table: str | None = None) -> list[dict]:
+@tool
+def find_values(
+    source: str,
+    value: str,
+    table: str | None = None,
+    question: str | None = None,
+) -> list[dict]:
     """Cherche un texte (nom de client, de fournisseur, code, lot, libellé...) dans les colonnes
     texte d'une source, sans tenir compte de la casse. Renvoie les tables et colonnes où il
     apparaît, avec jusqu'à 5 valeurs exactes. À utiliser avant d'écrire un WHERE sur un nom,
     pour connaître la bonne colonne et l'orthographe exacte. `table` limite la recherche à une table.
+    `question` est la question d'origine, si l'agent la transmet ; la valeur recherchée et la table
+    sont conservées dans `tool_input` du journal.
     """
+    with journal.logged(
+        "find_values", source, "", question,
+        tool_input={"value": value, "table": table},
+    ) as entry:
+        found = _find_values(source, value, table)
+        entry.update(row_count=len(found))
+        return found
+
+
+def _find_values(source: str, value: str, table: str | None = None) -> list[dict]:
     _check_source(source)
     value = value.strip()
     if len(value) < 3:
@@ -350,8 +395,8 @@ def find_values(source: str, value: str, table: str | None = None) -> list[dict]
     return found
 
 
-@mcp.tool()
-def validate_sql(source: str, sql: str, question: str | None = None) -> dict:
+@tool
+def validate_sql(source: str, sql: str, question: str | None = None) -> dict[str, Any]:
     """Vérifie une requête SANS l'exécuter : un seul SELECT, tables et colonnes existantes,
     limite de lignes. À appeler avant execute_sql. Renvoie {"valid": true, "sql": ...}
     avec la requête telle qu'elle sera exécutée, ou {"valid": false, "error": ...}

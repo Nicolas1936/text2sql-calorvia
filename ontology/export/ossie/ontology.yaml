@@ -755,97 +755,6 @@ ontology:
     multiplicity: ManyToOne
     verbalizes:
     - '{CostCenter} has {WorkSite}'
-- concept: DailyTimesheet
-  type: EntityType
-  description: A record detailing the daily work performance, hours, and status of
-    an employee.
-  relationships:
-  - name: shift
-    description: Specifies the time-of-day shift, such as JOUR, MATIN, APREM, or NUIT,
-      assigned to the employee.
-    roles:
-    - concept: String
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{DailyTimesheet} has shift {String}'
-  - name: timesheet_id
-    description: Uniquely identifies each individual daily timesheet record within
-      the system.
-    roles:
-    - concept: Integer
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{DailyTimesheet} has timesheet id {Integer}'
-  - name: work_location
-    description: Indicates the physical or remote location, such as SITE or TELE,
-      where the work was performed.
-    roles:
-    - concept: String
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{DailyTimesheet} has work location {String}'
-  - name: validated
-    description: Indicates whether the timesheet entry has been approved or confirmed
-      by management using a boolean flag.
-    roles:
-    - concept: Boolean
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{DailyTimesheet} has validated {Boolean}'
-  - name: work_date
-    description: Specifies the calendar date, formatted as YYYY-MM-DD, on which the
-      employee's work or absence occurred.
-    roles:
-    - concept: Date
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{DailyTimesheet} has work date {Date}'
-  - name: absence_hours
-    description: Measures the number of hours the employee was absent from work during
-      their scheduled shift.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{DailyTimesheet} has absence hours {Decimal}'
-  - name: employee_id
-    description: Identifies the specific employee whose daily work performance and
-      hours are recorded in this timesheet entry.
-    roles:
-    - concept: String
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{DailyTimesheet} has employee id {String}'
-  - name: worked_hours
-    description: Records the actual number of hours the employee spent working on
-      the specified calendar date.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{DailyTimesheet} has worked hours {Decimal}'
-  - name: planned_hours
-    description: Indicates the number of hours originally scheduled or expected to
-      be worked by the employee for that specific date.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{DailyTimesheet} has planned hours {Decimal}'
-  - name: overtime_hours
-    description: Quantifies the number of hours worked that exceed the standard scheduled
-      hours for the day.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{DailyTimesheet} has overtime hours {Decimal}'
-  - name: absence_type
-    roles:
-    - concept: AbsenceType
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{DailyTimesheet} has {AbsenceType}'
 - concept: Department
   type: EntityType
   description: Organizational department
@@ -1294,6 +1203,15 @@ ontology:
     multiplicity: ManyToOne
     verbalizes:
     - '{Invoice} has net amount {Decimal}'
+  - name: credit_note_filter
+    description: 'Les avoirs (notes de crédit) : documents de vente avec FAC_TYPE
+      = ''A''. Un avoir est enregistré en positif dans FAC_MT_HT ; pour le chiffre
+      d''affaires net, il se soustrait des factures (FAC_TYPE = ''F'').'
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has credit note filter {Boolean}'
   - name: sales_order
     roles:
     - concept: SalesOrder
@@ -1526,6 +1444,56 @@ ontology:
     multiplicity: ManyToOne
     verbalizes:
     - '{JournalEntryLine} has {VatRate}'
+- concept: MonthlyAbsenceTotal
+  type: EntityType
+  description: 'Le total mensuel des absences par motif, pour toute l''entreprise,
+    sans détail par personne (vue absence_monthly_totals) : une ligne par mois (period_month)
+    et par code d''absence (absence_code, libellé dans absence_types), seulement si
+    au moins 5 personnes sont absentes avec ce code ce mois-là. Les jours (absence_days)
+    et les heures (absence_hours) s''additionnent entre codes ; les personnes (people)
+    non, car une personne peut avoir deux codes dans le mois. Un code sans ligne un
+    mois donné concerne moins de 5 personnes : son total est inconnu, pas zéro. Le
+    motif de l''absence d''une personne est une donnée de santé : il ne se lit nulle
+    part ailleurs.'
+  relationships:
+  - name: period_month
+    description: Identifies the specific calendar month for the attendance report,
+      formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyAbsenceTotal} has period month {Date}'
+  - name: total_people_count
+    description: Counts the total number of individuals included in the attendance
+      record for the specified period.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyAbsenceTotal} has total people count {Integer}'
+  - name: total_absence_hours
+    description: Summarizes the total number of hours of absence recorded for the
+      group during the period.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyAbsenceTotal} has total absence hours {Decimal}'
+  - name: total_absence_days
+    description: Summarizes the total number of days of absence recorded for the group
+      during the period.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyAbsenceTotal} has total absence days {Integer}'
+  - name: absence_type
+    roles:
+    - concept: AbsenceType
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyAbsenceTotal} has {AbsenceType}'
 - concept: MonthlyAmortization
   type: EntityType
   description: Records the monthly amortization allocation for a specific fixed asset.
@@ -3010,6 +2978,92 @@ ontology:
     multiplicity: ManyToOne
     verbalizes:
     - '{Tariff} has {Product}'
+- concept: Timesheet
+  type: EntityType
+  description: 'Une journée d''une personne : une ligne par personne et par jour ouvré
+    (aucun dimanche ; les rares samedis ne portent que des heures supplémentaires).
+    Heures prévues (planned_hours), prestées (worked_hours), supplémentaires (overtime_hours)
+    et d''absence (absence_hours), lieu de travail (work_location : SITE ou TELE,
+    vide les jours d''absence), équipe (shift) et validation (validated). Le motif
+    d''une absence n''y est pas : c''est une donnée de santé, donnée seulement en
+    total par mois et par motif dans absence_monthly_totals (terme Monthly Absence
+    Total). Le site d''une personne vient de son contrat (contracts).'
+  relationships:
+  - name: overtime_hours
+    description: Quantifies the hours worked that exceed the standard scheduled hours.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Timesheet} has overtime hours {Decimal}'
+  - name: shift
+    description: Categorizes the time-of-day shift as Morning, Afternoon, Evening,
+      or Night.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Timesheet} has shift {String}'
+  - name: absence_hours
+    description: Measures the number of hours the employee was absent during the scheduled
+      period.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Timesheet} has absence hours {Decimal}'
+  - name: validated
+    description: Indicates whether the timesheet entry has been approved or confirmed.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Timesheet} has validated {Boolean}'
+  - name: timesheet_id
+    description: Uniquely identifies each individual timesheet record within the system.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Timesheet} has timesheet id {Integer}'
+  - name: worked_hours
+    description: Records the actual number of hours the employee spent working during
+      the shift.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Timesheet} has worked hours {Decimal}'
+  - name: planned_hours
+    description: Indicates the number of hours originally scheduled for the employee
+      on that date.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Timesheet} has planned hours {Decimal}'
+  - name: employee_id
+    description: Identifies the specific employee associated with the recorded work
+      hours and absences.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Timesheet} has employee id {String}'
+  - name: work_location
+    description: Specifies the physical site where the work was performed.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Timesheet} has work location {String}'
+  - name: work_date
+    description: Specifies the calendar date on which the work or absence occurred.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Timesheet} has work date {Date}'
 - concept: TransportProvider
   type: EntityType
   description: Represents a logistics or shipping company that provides transportation

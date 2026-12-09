@@ -8,6 +8,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file='.env', extra='ignore')
 
+    # Agent : ses consignes, et le glossaire certifié de l'ontologie ajouté à la fin
+    agent_prompt: Path = Path('./prompts/agent.txt')
+    glossary_file: Path = Path('./ontology/export/glossaire.json')
+    ontology_file: Path = Path('./ontology/export/auto-ontology-model.yaml')
+
     # Sources de données : compte en lecture seule
     agent_ro_password: str
     erp_host: str = '127.0.0.1'
@@ -27,6 +32,9 @@ class Settings(BaseSettings):
     sql_statement_folder: Path = Path('./sql')
     llm_server_api_key: str | None = None
     llm_url: str = 'http://127.0.0.1:8000/v1'
+    llm_model: str = 'qwen3.8-27b'  # l'alias donné par --alias dans docker-compose.yml
+    llm_parallel_requests: int = 3      # les 3 slots de llama.cpp (-np 3 dans docker-compose.yml)
+
     embedding_url: str = 'http://127.0.0.1:8001/v1'
     rerank_url: str = 'http://127.0.0.1:8002/rerank'
 

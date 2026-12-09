@@ -1,6 +1,7 @@
 """Accès à la base de l'application (POSTGRES_URL) : le journal des requêtes, plus tard les expériences.
 Même forme que calorvia_rag/db.py, pour assembler les deux projets."""
 import psycopg as pg
+from psycopg.types.json import Jsonb
 
 from calorvia_t2sql.config import settings
 
@@ -22,11 +23,14 @@ def init_db():
 
 def insert_query_log(entry):
     """Une ligne du journal. `entry` est un dict avec une clé par colonne (sauf id et logged_at)."""
+    values = dict(entry)
+    if values.get("tool_input") is not None:
+        values["tool_input"] = Jsonb(values["tool_input"])
     with get_connection() as conn:
         conn.execute(
-            '''INSERT INTO query_log (tool, source, question, sql, validated_sql, status, error,
+            '''INSERT INTO query_log (tool, source, question, sql, tool_input, validated_sql, status, error,
                                       row_count, truncated, duration_ms)
-               VALUES (%(tool)s, %(source)s, %(question)s, %(sql)s, %(validated_sql)s, %(status)s, %(error)s,
+               VALUES (%(tool)s, %(source)s, %(question)s, %(sql)s, %(tool_input)s, %(validated_sql)s, %(status)s, %(error)s,
                        %(row_count)s, %(truncated)s, %(duration_ms)s)''',
-            entry,
+            values,
         )

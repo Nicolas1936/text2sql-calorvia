@@ -41,18 +41,20 @@ Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (av
 
 - [X] Modèles locaux dans docker compose (profil `models`) : Qwen 3.8 27B (llama.cpp), bge-m3 et bge-reranker (vLLM), réflexion coupée ([détail](modeles.md))
 - [X] Partir de `explore/notes.md` : les réponses attendues et les pièges des 12 questions
-- [X] Générer l'ontologie avec l'outil d'auto-ontologie NVIDIA (traiter le cas SQL Server) : auto-ontology v1.3.0, cinq correctifs dont le connecteur SQL Server ([détail](ontologie.md))
-- [X] Relire et corriger à la main : Q1 à Q11 certifiées (Q12 exclue), 11 définitions de glossaire, 31 descriptions de colonnes, 9 termes de l'ERP renommés ([détail](certification.md))
+- [X] Générer l'ontologie avec l'outil d'auto-ontologie NVIDIA (traiter le cas SQL Server et les droits partiels sur les colonnes) : auto-ontology v1.3.0, six correctifs ([détail](ontologie.md))
+- [X] Relire et corriger à la main : Q1 à Q11, Q12b et Q9b vérifiées (Q12 exclue), 12 définitions de glossaire, 40 colonnes certifiées, 9 termes de l'ERP renommés ([détail](certification.md))
 - [X] Q12 en version anonyme (Q12b) : le total des commissions par une vue d'au moins 5 personnes, lue par `agent_ro` et par le serveur MCP, certifiée ([détail](certification.md#q12b--le-total-des-commissions-de-mars-2026))
 - [X] Exporter l'ontologie certifiée et la relire : YAML Apache Ossie et auto-ontology, glossaire ([`ontology/export/`](../ontology/export/README.md))
 - [X] Pull request `feat/ontologie` vers `main`, puis tag `v0.3-ontologie`
 
 ## Étape 4 : l'agent (tag `v0.4-agent`)
 
-- [ ] Appliquer la règle des données personnelles avant de brancher l'agent : contrôle dans `validation.py` et ses tests, pas de lignes d'exemple pour les tables de la paie qui contiennent des personnes, journaliser `find_values`
-- [ ] Donner à l'agent les termes de l'ontologie liés à une table, comme le demande l'énoncé : dans `get_table_card`, ou par le serveur MCP d'auto-ontology, à choisir avec l'agent (case déplacée de l'étape 3)
-- [ ] Agent LangGraph ou n8n : choisir la source, écrire le SQL, appeler les outils MCP, corriger après une erreur, rédiger la réponse
-- [ ] API compatible OpenAI (port 9000), pour l'assembler plus tard avec `calorvia_rag`
+- [X] Compléter la règle des données personnelles avant de brancher l'agent (9 décembre 2026, pour la directrice financière et son équipe) : le motif des absences, donnée de santé, seulement en totaux par la vue `absence_monthly_totals` (4 tests de plus dans `test_readonly.py`, [détail](lecture_seule.md#les-absences-de-santé-par-une-vue-4-tests)) ; Q9 refusée, Q9b ajoutée. Le barème d'une personne et les lignes d'exemple de `get_table_card` restent lisibles
+- [X] Journaliser `find_values` : question, valeur/table recherchées, statut, erreurs, durée et nombre de colonnes correspondantes ([détail](journal.md))
+- [X] Donner à l'agent les termes de l'ontologie liés à une table, comme le demande l'énoncé (case déplacée de l'étape 3) : dans `get_table_card`, lus dans l'export certifié, avec leurs attributs SQL et la description des colonnes ; l'ERP, sans commentaire en base, gagne 230 descriptions ([détail](get_table_card.md#lontologie-dans-la-fiche))
+- [X] Agent LangGraph (`create_agent`, 9 décembre 2026) : choisir la source, écrire le SQL, appeler les outils MCP, corriger après une erreur, rédiger la réponse ; refuser de recalculer la paie d'une personne (la commission d'un commercial nommé : Q12, refusée au premier essai). Adaptateur MCP maison (mcp 2.3), erreurs des outils transmises en `ToolError` ([détail](agent.md))
+- [X] API compatible OpenAI (port 9000), pour l'assembler plus tard avec `calorvia_rag` : `/v1/models` et `/v1/chat/completions`, avec ou sans streaming ([détail](agent.md#lancer-lagent))
+- [X] Pull request `feat/agent` vers `main`, puis tag `v0.4-agent`
 
 ## Étape 5 : l'évaluation
 

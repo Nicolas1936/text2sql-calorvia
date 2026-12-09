@@ -1,0 +1,256 @@
+diff --git a/auto_ontology/connectors/postgres.py b/auto_ontology/connectors/postgres.py
+--- a/auto_ontology/connectors/postgres.py
++++ b/auto_ontology/connectors/postgres.py
+@@ -178,8 +178,10 @@ class PostgresDatabase(SQLDatabase):
+               -- Restores what information_schema filtered for free: a relation
+               -- the ingesting role cannot read must not be catalogued, or
+               -- text-to-SQL will offer it and every query dies with
+-              -- "permission denied".
+-              AND has_table_privilege(c.oid, 'SELECT')
++              -- "permission denied". Any column, as information_schema does:
++              -- has_table_privilege is false for a role granted SELECT on
++              -- some columns only, and dropped the whole table.
++              AND has_any_column_privilege(c.oid, 'SELECT')
+             ORDER BY n.nspname, c.relname
+         """)
+ 
+@@ -203,10 +205,12 @@ class PostgresDatabase(SQLDatabase):
+         ``DROP COLUMN`` would number its columns 1, 3, 4 and disagree with both
+         ``information_schema`` and the model-interchange export.
+ 
+-        ``has_table_privilege`` restores the filtering ``information_schema``
++        ``has_column_privilege`` restores the filtering ``information_schema``
+         applied for free: without it, a role with rights on one schema still
+         catalogues, embeds and offers every table it cannot read, and every
+-        generated query against them dies with ``permission denied``.
++        generated query against them dies with ``permission denied``. Per
++        column, because a role can be granted ``SELECT`` on some columns of a
++        table only: those columns are catalogued, the others are not.
+         """
+         return self.execute("""
+             SELECT
+@@ -225,8 +229,8 @@ class PostgresDatabase(SQLDatabase):
+               AND n.nspname NOT LIKE 'pg\\_%'
+               AND c.relispartition = false
+               AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+-              AND has_table_privilege(c.oid, 'SELECT')
+               AND a.attnum > 0
++              AND has_column_privilege(c.oid, a.attnum, 'SELECT')
+               AND NOT a.attisdropped
+             ORDER BY n.nspname, c.relname, a.attnum
+         """)
+diff --git a/auto_ontology/connectors/registry.py b/auto_ontology/connectors/registry.py
+--- a/auto_ontology/connectors/registry.py
++++ b/auto_ontology/connectors/registry.py
+@@ -11,7 +11,12 @@ import os
+ import re
+ from urllib.parse import urlparse
+ 
+-from auto_ontology.catalog.table_filter import TableFilter, from_connection
++from auto_ontology.catalog.table_filter import (
++    ALLOW_KEY,
++    DENY_KEY,
++    TableFilter,
++    from_connection,
++)
+ from auto_ontology.connectors.base import SQLDatabase
+ 
+ from auto_ontology.connectors.connection_string_factory import build_connection_string
+@@ -120,6 +125,24 @@ def _table_filter(connection: dict) -> TableFilter:
+         return TableFilter()
+ 
+ 
++def _env_table_filter() -> TableFilter:
++    """The table filter of the connections in ``CONNECTION_STRINGS``.
++
++    Those connections have no connection dict to carry one, so it comes from
++    ``TABLE_ALLOW_REGEX`` and ``TABLE_DENY_REGEX``, with the semantics of
++    ``table_allow_regex`` and ``table_deny_regex``, for every one of them.
++    Raised rather than dropped when malformed, unlike :func:`_table_filter`:
++    nothing validated it on save, and a deny pattern silently ignored would
++    ingest the very tables it names.
++    """
++    return from_connection(
++        {
++            ALLOW_KEY: os.environ.get("TABLE_ALLOW_REGEX"),
++            DENY_KEY: os.environ.get("TABLE_DENY_REGEX"),
++        }
++    )
++
++
+ def invalidate_connectors_cache() -> None:
+     """Drop cached connectors so the next :func:`get_connectors` reloads."""
+     global _connectors
+@@ -289,10 +312,11 @@ def get_connectors() -> list[SQLDatabase]:
+             specs = []
+         if not specs:
+             # CONNECTION_STRINGS carries no connection dict, so an env-configured
+-            # connection cannot express a table filter.
++            # connection takes its table filter from the environment too.
+             raw = os.environ.get("CONNECTION_STRINGS", "")
++            env_filter = _env_table_filter()
+             specs = [
+-                (connection_string, None, TableFilter())
++                (connection_string, None, env_filter)
+                 for connection_string in parse_connection_strings(raw)
+             ]
+         if not specs:
+diff --git a/auto_ontology/semantic/visit_enter.py b/auto_ontology/semantic/visit_enter.py
+--- a/auto_ontology/semantic/visit_enter.py
++++ b/auto_ontology/semantic/visit_enter.py
+@@ -594,22 +594,22 @@ def calculate_columns_profiling(
+ 
+     if pii_columns is None:
+         pii_columns = pii_column_names(columns)
+-    if pii_columns:
+-        dialect = getattr(connector, "dialect", None)
+-        selected = [
+-            quoted_identifier(name, dialect)
+-            for col in columns
+-            if (name := col.get("name")) and name not in pii_columns
+-        ]
+-        if not selected:
+-            logger.info(
+-                "[%s] every column is tagged PII — skipping value sampling",
+-                table_name,
+-            )
+-            return {}
+-        select_list = ", ".join(selected)
+-    else:
+-        select_list = "*"
++    # The catalogued columns by name, never ``*``: a role granted SELECT on
++    # some columns of a table only (PostgreSQL column privileges) has only
++    # those columns catalogued, and is refused a ``SELECT *`` on that table.
++    dialect = getattr(connector, "dialect", None)
++    selected = [
++        quoted_identifier(name, dialect)
++        for col in columns
++        if (name := col.get("name")) and name not in pii_columns
++    ]
++    if pii_columns and not selected:
++        logger.info(
++            "[%s] every column is tagged PII — skipping value sampling",
++            table_name,
++        )
++        return {}
++    select_list = ", ".join(selected) or "*"
+ 
+     try:
+         df = execute_capped(
+@@ -940,7 +940,7 @@ def process_table(
+     table_name = table["name"]
+ 
+     # Columns profiling — requires a live connector; skipped only when one is
+-    # unavailable. The bounded SELECT * sample runs unconditionally;
++    # unavailable. The bounded row sample runs unconditionally;
+     # the setting gates the unbounded DISTINCT probes inside. It persists
+     # sample_values, is_unique, and format onto Column nodes, and maps those
+     # values for FK detection below.
+diff --git a/auto_ontology/semantic/tests/test_visit_enter.py b/auto_ontology/semantic/tests/test_visit_enter.py
+--- a/auto_ontology/semantic/tests/test_visit_enter.py
++++ b/auto_ontology/semantic/tests/test_visit_enter.py
+@@ -316,7 +316,7 @@ def test_calculate_columns_profiling(
+     )
+ 
+     def _fake_execute(sql: str) -> pd.DataFrame:
+-        # The main profiling query (SELECT *) gets the full table. A
++        # The main profiling query (every column) gets the full table. A
+         # per-column DISTINCT probe (see _distinct_values_if_low_cardinality)
+         # fires for non-unique text columns ("status", "token" here) — a
+         # real connector would return only that column, so the mock must
+@@ -654,7 +654,7 @@ def test_distinct_probe_is_gated_but_the_row_sample_is_not(
+ ) -> None:
+     """The setting governs the DISTINCT probes only.
+ 
+-    ``SELECT * ... LIMIT`` is bounded and always runs. The DISTINCT probe is
++    ``SELECT <columns> ... LIMIT`` is bounded and always runs. The DISTINCT probe is
+     the unbounded one -- a full-column scan per column where DISTINCT + LIMIT
+     does not early-stop -- so it is the one worth turning off.
+     """
+@@ -675,8 +675,8 @@ def test_distinct_probe_is_gated_but_the_row_sample_is_not(
+     on_sql = [c[0][0] for c in on.execute.call_args_list]
+ 
+     # Both sample the rows; only the enabled one issues the DISTINCT probe.
+-    assert sum("SELECT * FROM" in s for s in off_sql) == 1
+-    assert sum("SELECT * FROM" in s for s in on_sql) == 1
++    assert sum('SELECT "status" FROM' in s for s in off_sql) == 1
++    assert sum('SELECT "status" FROM' in s for s in on_sql) == 1
+     assert not any("SELECT DISTINCT" in s for s in off_sql)
+     assert sum("SELECT DISTINCT" in s for s in on_sql) == 1
+ 
+@@ -866,7 +866,7 @@ def test_row_sample_runs_even_with_the_setting_off(
+     mock_merge_col_attr: MagicMock,
+     mock_get_connectors: MagicMock,
+ ) -> None:
+-    """``SELECT * ... LIMIT 1000`` is unconditional, end to end.
++    """``SELECT <columns> ... LIMIT 1000`` is unconditional, end to end.
+ 
+     Asserted against the real connector-resolution path (``get_connectors``)
+     rather than a patched ``_resolve_connector``, and by recording every SQL
+@@ -901,7 +901,9 @@ def test_row_sample_runs_even_with_the_setting_off(
+         probe_distinct_values=False,
+     )
+ 
+-    assert executed == ["SELECT * FROM `nvapp`.`public`.`orders` LIMIT 1000"]
++    # The catalogued columns by name, not ``*``: a role granted only some
++    # columns of a table is refused ``SELECT *``.
++    assert executed == ["SELECT `amount` FROM `nvapp`.`public`.`orders` LIMIT 1000"]
+ 
+ 
+ @patch("auto_ontology.semantic.visit_enter.calculate_columns_profiling")
+diff --git a/auto_ontology/catalog/tests/test_table_filter.py b/auto_ontology/catalog/tests/test_table_filter.py
+--- a/auto_ontology/catalog/tests/test_table_filter.py
++++ b/auto_ontology/catalog/tests/test_table_filter.py
+@@ -158,3 +158,52 @@ def test_get_connectors_passes_the_filter_to_every_connector(monkeypatch) -> Non
+     assert captured["table_filter"] is not None
+     assert captured["table_filter"].active is True
+     assert captured["table_filter"].keep("tmp_orders") is False
++
++
++def test_get_connectors_takes_the_filter_of_connection_strings_from_the_env(
++    monkeypatch,
++) -> None:
++    """A connection from CONNECTION_STRINGS has no dict to carry a filter.
++
++    TABLE_DENY_REGEX and TABLE_ALLOW_REGEX give it one, for every such
++    connection.
++    """
++    from auto_ontology.connectors import registry
++
++    captured: list = []
++
++    def fake_create_connector(cs, schemas=None, table_filter=None):
++        captured.append(table_filter)
++        return SimpleNamespace(database_name=cs.rsplit("/", 1)[-1], close=lambda: None)
++
++    monkeypatch.setattr(registry, "create_connector", fake_create_connector)
++    monkeypatch.setattr("auto_ontology.dal.connections.list_connections", lambda: [])
++    monkeypatch.setenv("CONNECTION_STRINGS", "sqlite:///first,sqlite:///second")
++    monkeypatch.setenv("TABLE_DENY_REGEX", "^employees$")
++    monkeypatch.delenv("TABLE_ALLOW_REGEX", raising=False)
++    monkeypatch.setattr(registry, "_connectors", None)
++
++    try:
++        registry.get_connectors()
++    finally:
++        monkeypatch.setattr(registry, "_connectors", None)
++
++    assert len(captured) == 2
++    assert all(f.keep("employees") is False for f in captured)
++    assert all(f.keep("timesheets") is True for f in captured)
++
++
++def test_an_invalid_env_filter_raises_rather_than_being_ignored(monkeypatch) -> None:
++    """Ignoring it would ingest the very tables the deny pattern names."""
++    from auto_ontology.connectors import registry
++
++    monkeypatch.setattr("auto_ontology.dal.connections.list_connections", lambda: [])
++    monkeypatch.setenv("CONNECTION_STRINGS", "sqlite:///first")
++    monkeypatch.setenv("TABLE_DENY_REGEX", "([unclosed")
++    monkeypatch.setattr(registry, "_connectors", None)
++
++    try:
++        with pytest.raises(InvalidTableFilterError):
++            registry.get_connectors()
++    finally:
++        monkeypatch.setattr(registry, "_connectors", None)

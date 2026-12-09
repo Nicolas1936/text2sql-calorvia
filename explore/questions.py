@@ -1,5 +1,5 @@
 """Les 12 questions de la présentation (section 5), avec la réponse attendue,
-et Q12b, la version anonyme de Q12.
+et Q9b et Q12b, les versions anonymes de Q9 et de Q12.
 
 Lancer : uv run explore/questions.py
 Les explications de chaque requête sont dans explore/notes.md.
@@ -132,6 +132,16 @@ WHERE t.absence_code = 'ACC'
 GROUP BY t.employee_id
 """
 
+# Q9b. Version anonyme de Q9 : les jours d'absence pour maladie de novembre 2025, par la vue
+# absence_monthly_totals (au moins 5 personnes par ligne). MAL (salaire garanti) et MAL_MUT (mutuelle)
+# s'additionnent en jours, pas en personnes : une même personne peut avoir les deux codes.
+Q9B = """
+SELECT absence_code, people, absence_days
+FROM absence_monthly_totals
+WHERE period_month = '2025-11-01' AND absence_code IN ('MAL', 'MAL_MUT')
+ORDER BY absence_code
+"""
+
 # Q10. Jours de télétravail (work_location = 'TELE') en avril et mai 2026 (paie).
 Q10 = """
 SELECT to_char(work_date, 'YYYY-MM'), COUNT(*)
@@ -229,8 +239,17 @@ if __name__ == "__main__":
     verdict("Q8", {s: n for s, n in run(paie, Q8)},
             {"GENT": 190, "HERSTAL": 6, "NAMUR": 126, "SENEFFE": 287})
 
-    q9 = run(paie, Q9)
-    verdict("Q9", [(n, a, b) for _, n, a, b in q9], [(12, date(2025, 11, 13), date(2025, 11, 28))])
+    # Q9 lit le motif d'une absence (accident du travail) : une donnée de santé, que agent_ro ne lit
+    # plus depuis le 9 décembre 2026 (docs/lecture_seule.md). Le refus est la réponse attendue.
+    try:
+        run(paie, Q9)
+        print("Q9   : motif d'absence lu -> ECART (agent_ro ne doit pas le lire)")
+    except ProgrammingError as e:
+        if "permission denied for table timesheets" not in str(e):
+            raise
+        print("Q9   : motif d'absence refusé à agent_ro -> OK")
+
+    verdict("Q9b", [tuple(r) for r in run(paie, Q9B)], [("MAL", 108, 440), ("MAL_MUT", 5, 81)])
 
     verdict("Q10", {m: n for m, n in run(paie, Q10)}, {"2026-04": 292, "2026-05": 531})
 
