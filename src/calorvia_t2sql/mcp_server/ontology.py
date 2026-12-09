@@ -30,8 +30,11 @@ def _tables() -> dict[tuple[str, str, str], dict]:
 
 
 def table_ontology(source: str, schema: str, table: str) -> dict:
-    """La description des colonnes, les termes qui représentent la table et leurs attributs SQL."""
-    found = _tables().get((DATABASES[source], schema, table))
+    """La description des colonnes, les termes qui représentent la table et leurs attributs SQL.
+
+    Rien si l'ontologie est coupée (USE_ONTOLOGY=false) : la fiche ne garde que ce que dit la base.
+    """
+    found = _tables().get((DATABASES[source], schema, table)) if settings.use_ontology else None
     if found is None:
         return {"columns": {}, "terms": [], "sql_attributes": []}
     semantic = _model()["semantic_layer"]

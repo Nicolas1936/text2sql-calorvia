@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     glossary_file: Path = Path('./ontology/export/glossaire.json')
     ontology_file: Path = Path('./ontology/export/auto-ontology-model.yaml')
 
+    # Évaluation : USE_ONTOLOGY=false retire le glossaire du prompt, et les descriptions, termes et
+    # attributs SQL de l'ontologie de la fiche des tables (expérience « sans ontologie »)
+    use_ontology: bool = True
+
     # Sources de données : compte en lecture seule
     agent_ro_password: str
     erp_host: str = '127.0.0.1'
