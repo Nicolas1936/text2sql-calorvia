@@ -1,6 +1,6 @@
 # L'outil `get_table_card`
 
-`get_table_card` renvoie la fiche d'une table. L'agent la lit avant d'écrire une requête : elle lui donne le nom exact des colonnes, leur type, leur sens quand la base le décrit, les clés qui servent aux jointures, le nombre de lignes, les valeurs possibles des colonnes de codes et trois lignes d'exemple. Le code est la fonction `get_table_card` de [server.py](../src/calorvia_t2sql/mcp_server/server.py). Les autres outils sont résumés dans le [README](../README.md#serveur-mcp-en-cours).
+`get_table_card` renvoie la fiche d'une table. L'agent la lit avant d'écrire une requête : elle lui donne le nom exact des colonnes, leur type, leur sens (la description de l'ontologie certifiée, sinon le commentaire de la base), les clés qui servent aux jointures, le nombre de lignes, les valeurs possibles des colonnes de codes, trois lignes d'exemple, et les termes de l'ontologie qui représentent la table. Le code est la fonction `get_table_card` de [server.py](../src/calorvia_t2sql/mcp_server/server.py). Les autres outils sont résumés dans le [README](../README.md#serveur-mcp).
 
 ## Ce que renvoie l'outil
 
@@ -11,11 +11,13 @@ L'appel est `get_table_card(source, table)`, où `source` vaut `erp`, `compta` o
 | `source`, `schema`, `table` | La table, avec son nom exact dans la base. |
 | `description` | Le commentaire de la table (`COMMENT ON TABLE`), ou `null`. |
 | `row_count` | Le nombre de lignes de la table. |
-| `columns` | Pour chaque colonne : `name`, `type`, `nullable` et `description` (`COMMENT ON COLUMN`, ou `null`). |
+| `columns` | Pour chaque colonne : `name`, `type`, `nullable` et `description` : celle de l'ontologie certifiée, sinon le commentaire de la base (`COMMENT ON COLUMN`), sinon `null`. |
 | `primary_key` | Les colonnes de la clé primaire, dans l'ordre de la clé. |
 | `foreign_keys` | Pour chaque colonne d'une clé étrangère : `column` et `references`, la colonne visée (`table.colonne`). |
 | `code_values` | Pour chaque colonne de codes : ses valeurs, triées ([la règle](#les-colonnes-de-codes)). |
 | `sample_rows` | 3 lignes d'exemple, dans l'ordre de `columns`. |
+| `terms` | Les termes de l'ontologie qui représentent la table : `name` et `description` ([détail](#lontologie-dans-la-fiche)). |
+| `sql_attributes` | Les attributs SQL de ces termes : `name`, `description` et `sql`, la formule. |
 
 ## Le fonctionnement, étape par étape
 
@@ -32,7 +34,8 @@ L'appel est `get_table_card(source, table)`, où `source` vaut `erp`, `compta` o
 5. **Prendre le nombre de lignes.** `_row_counts` compte toutes les tables d'une source (`COUNT(*)`) au premier appel de `list_tables`, puis garde le résultat (`@cache`). `_find_table` appelle `list_tables` : la fiche ne fait donc aucune requête de plus. Les bases ne changent pas pendant le projet ; sinon, il faut redémarrer le serveur.
 6. **Lire les valeurs des colonnes de codes**, avec `_code_values` (voir [plus bas](#les-colonnes-de-codes)).
 7. **Prendre 3 lignes d'exemple.** La requête liste les colonnes une à une. `quote` ne les met entre délimiteurs que si c'est nécessaire (`[STK_ETAT]` en SQL Server). La requête passe par `execute_sql`, donc par la validation sqlglot ([détail](validate_sql.md)), la transaction en lecture seule et le timeout. Pour l'ERP, sqlglot traduit `LIMIT 3` en `TOP 3`.
-8. **Renvoyer la fiche.** `_jsonable` convertit les montants en texte exact (`"97.000"`) et les dates au format ISO.
+8. **Ajouter l'ontologie certifiée.** `ontology.table_ontology` donne la description des colonnes, les termes de la table et leurs attributs SQL ([détail](#lontologie-dans-la-fiche)).
+9. **Renvoyer la fiche.** `_jsonable` convertit les montants en texte exact (`"97.000"`) et les dates au format ISO.
 
 ### Pourquoi jamais `SELECT *`
 
@@ -72,9 +75,48 @@ Deux effets de la règle :
 - **Des colonnes de commentaires passent**, parce qu'elles sont presque toujours vides : `ACH_FACT.AF_COMMENT` (4 textes, dont « Facture en double ? Vérification en cours »), `LOG_EXPED.EXP_INCIDENT` (4 incidents). Ce ne sont pas des codes, mais ils aident l'agent : on les garde.
 - **Une table de référence n'a pas de colonne de codes.** `journal` a 6 lignes et 6 codes : chaque valeur ne sert qu'une fois. L'agent les trouve dans la table qui s'en sert (`ecriture.code_journal`), ou dans les 6 lignes de `journal`.
 
+## L'ontologie dans la fiche
+
+Depuis le 9 décembre 2026, la fiche ajoute ce que l'ontologie certifiée dit de la table. Le code est dans [ontology.py](../src/calorvia_t2sql/mcp_server/ontology.py). Il lit l'export d'auto-ontology, [auto-ontology-model.yaml](../ontology/export/auto-ontology-model.yaml) (réglage `ONTOLOGY_FILE`), une seule fois par démarrage du serveur, en 0,04 s. auto-ontology n'a pas besoin de tourner, et l'ontologie lue est celle du commit.
+
+| Ajout | Règle | Pourquoi |
+|---|---|---|
+| La description des colonnes | Celle de l'export d'abord, sinon le commentaire de la base. | L'ERP n'a aucun commentaire : 230 colonnes étaient sans description. 106 descriptions sont identiques, car auto-ontology a importé les commentaires de la compta et de la paie. Les 7 qui diffèrent sont meilleures dans l'export : « Période » devient « Période comptable au format AAAA-MM », « Compte » devient « Numéro du compte du plan comptable (plan_comptable.numero_compte) ». |
+| `terms` | Les termes dont `represents` contient la table. Toutes les tables en ont au moins un. | Les définitions certifiées, comme celle d'`Invoice` : un avoir est enregistré en positif. |
+| `sql_attributes` | Les attributs SQL de ces termes, avec leur formule. | Les formules métier certifiées, comme `Total Net Revenue`. |
+| ~~Les attributs de colonne~~ | Non retenus. | Des paraphrases en anglais des colonnes : 1 677 caractères de plus pour `VTE_FACT`. |
+
+Ce que cela coûte, en caractères de la fiche :
+
+| Table | Avant | Après |
+|---|---|---|
+| `erp.VTE_FACT` | 1 984 | 4 771 (1 terme, 3 attributs SQL) |
+| `compta.ligne_ecriture` | 2 347 | 2 622 (1 terme) |
+| `paie.contracts` | 1 882 | 2 936 (1 terme) |
+
+Pour `VTE_FACT`, voici ce que la fiche gagne (descriptions abrégées) :
+
+```json
+"columns": [
+  {"name": "FAC_TYPE", "type": "nvarchar", "nullable": true,
+   "description": "F = facture, A = avoir. Un avoir a un montant POSITIF : CA net = SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END)."}
+],
+"terms": [
+  {"name": "Invoice",
+   "description": "Une facture ou un avoir client (VTE = vente, FACT = facture) : FAC_TYPE = 'F' pour une facture, 'A' pour un avoir (note de crédit). Un avoir a des montants positifs, comme une facture : chiffre d'affaires net = factures moins avoirs. [...]"}
+],
+"sql_attributes": [
+  {"name": "Net Invoice Amount", "description": "[...]", "sql": "SELECT CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END FROM dbo.VTE_FACT"},
+  {"name": "Credit Note Filter", "description": "[...]", "sql": "SELECT * FROM dbo.VTE_FACT WHERE FAC_TYPE = 'A'"},
+  {"name": "Total Net Revenue", "description": "[...]", "sql": "SELECT SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END) FROM dbo.VTE_FACT"}
+]
+```
+
+Au premier essai de l'agent, la question « et pour avril ? » a repris mot pour mot la formule de `Total Net Revenue` ([détail](agent.md#les-premiers-essais)).
+
 ## Trois exemples
 
-Ces résultats ont été obtenus le 3 décembre 2026 avec le compte `agent_ro`, puis complétés le 7 décembre (nombre de lignes, clés, colonnes de codes).
+Ces résultats ont été obtenus le 3 décembre 2026 avec le compte `agent_ro`, puis complétés le 7 décembre (nombre de lignes, clés, colonnes de codes). Ils datent d'avant l'ontologie : depuis le 9 décembre, les colonnes ont la description de l'export, et la fiche se termine par `terms` et `sql_attributes` ([plus haut](#lontologie-dans-la-fiche)).
 
 ### Exemple 1 : `get_table_card("compta", "Journal")`
 
@@ -199,7 +241,7 @@ Les lignes d'exemple ne sont pas reproduites ici. Ce sont des données personnel
 
 ## Les tests
 
-[tests/test_table_card.py](../tests/test_table_card.py) (14 tests) appelle `get_table_card` sur les vraies bases. Il a besoin des trois bases : la fixture `skip_if_down` ([tests/conftest.py](../tests/conftest.py)) saute les tests d'une base arrêtée.
+[tests/test_table_card.py](../tests/test_table_card.py) (17 tests) appelle `get_table_card` sur les vraies bases. Il a besoin des trois bases : la fixture `skip_if_down` ([tests/conftest.py](../tests/conftest.py)) saute les tests d'une base arrêtée.
 
 | Test | Ce qu'il vérifie |
 |---|---|
@@ -209,7 +251,10 @@ Les lignes d'exemple ne sont pas reproduites ici. Ce sont des données personnel
 | `test_code_values` | `FAC_TYPE` et `FAC_STATUT` sont retenus ; `FAC_NUM`, un numéro par facture, ne l'est pas. |
 | `test_one_value_per_row_is_not_a_code` (2) | `VDR_VENDEUR` et `work_sites` n'ont aucune colonne de codes. |
 | `test_table_name_ignores_case` | `vte_fact` trouve `VTE_FACT`. |
-| `test_unknown_table` | Une table inconnue donne le message `Unknown table`. |
+| `test_unknown_table` | Une table inconnue donne le message `Unknown table`, en `ToolError` pour que l'agent le lise. |
+| `test_erp_columns_get_ontology_descriptions` | Une colonne de l'ERP, sans commentaire en base, reçoit la description certifiée de l'export (`FAC_TYPE`). |
+| `test_card_has_ontology_terms` | La fiche de `VTE_FACT` a le terme `Invoice` et l'attribut SQL `Total Net Revenue`. |
+| `test_table_missing_from_ontology` | Une table absente de l'export n'a ni description, ni terme, ni attribut SQL. Sans base. |
 
 ```bash
 uv run pytest tests/test_table_card.py -v --tb=short
@@ -217,7 +262,9 @@ uv run pytest tests/test_table_card.py -v --tb=short
 
 ## Ce qui reste à faire
 
-L'[énoncé](../projet_text2sql_enonce.md#les-outils) demande aussi, dans la fiche, **les termes de l'ontologie liés à la table**. Ils viendront à l'étape 4 : l'agent pourra les lire dans la fiche, ou directement par le serveur MCP d'auto-ontology, selon ce qu'on choisira en le construisant.
+**Les descriptions de l'export ne sont pas toutes certifiées.** 40 colonnes le sont ; les autres ont été écrites en anglais par le LLM d'auto-ontology, à la compilation. L'évaluation dira si l'une d'elles trompe l'agent.
+
+Les termes de l'ontologie, que l'[énoncé](../projet_text2sql_enonce.md#les-outils) demande dans la fiche, y sont depuis le 9 décembre 2026 ([plus haut](#lontologie-dans-la-fiche)).
 
 Une décision reste ouverte : **les données personnelles.** Les exemples de `employees` envoient au LLM le nom, la date de naissance et l'e-mail de 3 personnes. Le LLM tourne en local, mais l'énoncé demande une règle (section « Les données personnelles »). Une piste : pas de lignes d'exemple, ou des colonnes masquées, pour les tables de la paie. Les `code_values` posent moins de problèmes : une liste comme `["F", "M"]` ne dit pas à qui chaque valeur correspond.
 

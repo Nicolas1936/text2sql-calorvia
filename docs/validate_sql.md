@@ -1,6 +1,6 @@
 # L'outil `validate_sql`
 
-`validate_sql` vérifie une requête **sans l'exécuter**. L'agent l'appelle avant `execute_sql` : si la requête est refusée, le message lui dit pourquoi, et souvent comment corriger. Le code est la fonction `validate_sql` de [server.py](../src/calorvia_t2sql/mcp_server/server.py), qui appelle `validate` de [validation.py](../src/calorvia_t2sql/mcp_server/validation.py). Les autres outils sont résumés dans le [README](../README.md#serveur-mcp-en-cours).
+`validate_sql` vérifie une requête **sans l'exécuter**. L'agent l'appelle avant `execute_sql` : si la requête est refusée, le message lui dit pourquoi, et souvent comment corriger. Le code est la fonction `validate_sql` de [server.py](../src/calorvia_t2sql/mcp_server/server.py), qui appelle `validate` de [validation.py](../src/calorvia_t2sql/mcp_server/validation.py). Les autres outils sont résumés dans le [README](../README.md#serveur-mcp).
 
 ## Ce que renvoie l'outil
 

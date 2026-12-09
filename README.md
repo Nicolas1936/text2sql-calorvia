@@ -22,7 +22,7 @@ Il n'y a pas de clé étrangère entre les bases : les liens sont des convention
 ## Prérequis
 
 - Docker et Docker Compose.
-- Les ports `1433`, `5433`, `5434` et `5435` libres sur la machine.
+- Les ports `1433`, `5433`, `5434` et `5435` libres sur la machine, et `9000` pour l'API de l'agent.
 - Pour les modèles locaux (optionnels, profil `models`) : une carte NVIDIA de 24 Go, le NVIDIA Container Toolkit, et les ports `8000` à `8002` libres ([détail](docs/modeles.md)).
 - Du temps au premier démarrage : le script de l'ERP fait 140 000 lignes.
 - Mac avec puce Apple : l'image SQL Server tourne en émulation `linux/amd64` (voir le guide de restauration).
@@ -114,7 +114,7 @@ Les cas qui font échouer une requête ou donner un faux résultat :
 
 La section 5 de la [présentation des sources](presentation_sources_calorvia.md#5-questions-pour-démarrer) contient douze questions avec leur réponse attendue (chiffre d'affaires, stock, résultat net, effectifs, télétravail, commissions). Elles servent aux premiers tests : complétez-les avec les vôtres pour évaluer l'agent. Un exemple de données réelles et le raisonnement pour chaque question sont dans [docs/exemples_questions.md](docs/exemples_questions.md).
 
-## Serveur MCP (en cours)
+## Serveur MCP
 
 Le serveur [src/calorvia_t2sql/mcp_server/server.py](src/calorvia_t2sql/mcp_server/server.py) est la seule porte d'entrée de l'agent vers les trois bases. Il est en lecture seule.
 
@@ -122,12 +122,12 @@ Le serveur [src/calorvia_t2sql/mcp_server/server.py](src/calorvia_t2sql/mcp_serv
 |---|---|
 | `list_sources` | Les sources et leur dialecte SQL (`tsql` ou `postgres`). |
 | `list_tables` | Les tables d'une source, avec leur nombre de lignes (`COUNT(*)` exact, compté une fois par source au premier appel). |
-| `get_table_card` | Fiche d'une table : description, nombre de lignes, colonnes (type, commentaire), clés primaire et étrangères, valeurs des colonnes de codes et 3 lignes d'exemple. Seules les colonnes accessibles à `agent_ro` apparaissent. Détail et exemples : [docs/get_table_card.md](docs/get_table_card.md). |
+| `get_table_card` | Fiche d'une table : description, nombre de lignes, colonnes (type, description), clés primaire et étrangères, valeurs des colonnes de codes, 3 lignes d'exemple, et les termes de l'ontologie certifiée avec leurs attributs SQL. Seules les colonnes accessibles à `agent_ro` apparaissent. Détail et exemples : [docs/get_table_card.md](docs/get_table_card.md). |
 | `find_values` | Cherche un texte (nom, numéro de facture, lot) dans les colonnes texte d'une source, sans tenir compte de la casse. Renvoie la table, la colonne et jusqu'à 5 orthographes exactes. Détail et exemples : [docs/find_values.md](docs/find_values.md). |
 | `validate_sql` | Vérifie une requête sans l'exécuter. Renvoie la requête telle qu'elle sera exécutée, ou la raison du refus (table inconnue avec des noms proches, colonne inconnue...) pour que l'agent corrige. Détail et exemples : [docs/validate_sql.md](docs/validate_sql.md). |
 | `execute_sql` | Exécute un `SELECT`, après les mêmes contrôles que `validate_sql` : timeout de 30 s, 500 lignes au plus, indicateur `truncated`. |
 
-`validate_sql` et `execute_sql` acceptent un paramètre facultatif, `question` : la question de l'utilisateur, notée dans le journal avec le SQL.
+`validate_sql`, `execute_sql` et `find_values` acceptent un paramètre facultatif, `question` : la question de l'utilisateur, notée dans le journal avec le SQL. Une erreur prévue (requête refusée, erreur de la base, table ou source inconnue) revient à l'agent avec son message, pour qu'il se corrige : le serveur la lève en `ToolError`, la seule exception dont mcp 2.x transmet le message ([détail](docs/agent.md#les-choix)).
 
 Les protections empilées :
 
@@ -141,14 +141,16 @@ Les tests : `uv run pytest -v --tb=short`.
 
 - [tests/test_validation.py](tests/test_validation.py) (35 tests) vérifie la validation, sans base.
 - [tests/test_readonly.py](tests/test_readonly.py) (24 tests) contourne la validation et vérifie que chaque base refuse les écritures, que la paie individuelle et le motif des absences sont illisibles, et que leurs totaux restent lisibles par des vues. Il a besoin des trois bases ; les tests d'une base arrêtée sont sautés. Détail : [docs/lecture_seule.md](docs/lecture_seule.md).
-- [tests/test_journal.py](tests/test_journal.py) (5 tests) vérifie que chaque requête est notée et qu'une panne du journal ne bloque pas l'agent. Les autres tests n'écrivent pas dans le journal ([tests/conftest.py](tests/conftest.py)). Détail : [docs/journal.md](docs/journal.md#les-tests).
-- [tests/test_table_card.py](tests/test_table_card.py) (14 tests) vérifie la fiche d'une table : clés, nombre de lignes, colonnes de codes. Il a besoin des trois bases. Détail : [docs/get_table_card.md](docs/get_table_card.md#les-tests).
+- [tests/test_journal.py](tests/test_journal.py) (8 tests) vérifie que chaque requête est notée et qu'une panne du journal ne bloque pas l'agent. Les autres tests n'écrivent pas dans le journal ([tests/conftest.py](tests/conftest.py)). Détail : [docs/journal.md](docs/journal.md#les-tests).
+- [tests/test_table_card.py](tests/test_table_card.py) (17 tests) vérifie la fiche d'une table : clés, nombre de lignes, colonnes de codes, termes de l'ontologie. Il a besoin des trois bases. Détail : [docs/get_table_card.md](docs/get_table_card.md#les-tests).
+- [tests/test_tool_errors.py](tests/test_tool_errors.py) (2 tests) vérifie que les erreurs des outils arrivent à l'agent avec leur message.
+- [tests/test_api.py](tests/test_api.py) (3 tests) vérifie l'API de l'agent, sans LLM ni serveur MCP. Détail : [docs/agent.md](docs/agent.md#les-tests).
 
 L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
 
 ## Ontologie
 
-L'ontologie des trois sources est construite avec [NVIDIA auto-ontology](https://github.com/NVIDIA/auto-ontology) v1.3.0, cloné à côté du projet. Cinq correctifs lui sont appliqués, dont un connecteur SQL Server, moteur absent de sa liste. Elle a été certifiée avec les questions d'exemple : Q1 à Q11 justes. Q12 est exclue, parce qu'elle porte sur la paie d'une personne ; sa version anonyme, Q12b, demande le total des commissions et elle est juste.
+L'ontologie des trois sources est construite avec [NVIDIA auto-ontology](https://github.com/NVIDIA/auto-ontology) v1.3.0, cloné à côté du projet. Six correctifs lui sont appliqués, dont un connecteur SQL Server, moteur absent de sa liste. Elle a été certifiée avec les questions d'exemple : Q1 à Q11 justes. Q12 est exclue, parce qu'elle porte sur la paie d'une personne ; sa version anonyme, Q12b, demande le total des commissions et elle est juste. L'agent lit les termes de l'ontologie dans la fiche de chaque table, et son glossaire dans son prompt ([détail](docs/agent.md#les-choix)).
 
 | Document | Contenu |
 |---|---|
@@ -157,9 +159,20 @@ L'ontologie des trois sources est construite avec [NVIDIA auto-ontology](https:/
 | [ontology/export/](ontology/export/README.md) | L'ontologie certifiée : export YAML (Apache Ossie et auto-ontology), glossaire, et sa note. |
 | [ontology/README.md](ontology/README.md) | Les fichiers de configuration d'auto-ontology, et comment le lancer. |
 
+## L'agent et son API
+
+L'agent est construit avec LangGraph (`create_agent`) : il lit la fiche des tables, écrit le SQL, l'exécute par le serveur MCP, se corrige après une erreur et montre ses requêtes. Il répond par une API compatible OpenAI, sur le port 9000. Il faut les trois sources et le LLM (`docker compose --profile models up -d --wait t2sql-llm`).
+
+```bash
+uv run python -m calorvia_t2sql.agent "Quel est le chiffre d'affaires net facturé (HT) de mars 2026 ?"   # une question
+uv run calorvia-t2sql-api                                                                              # l'API
+```
+
+Avec le SDK `openai` : `OpenAI(base_url="http://127.0.0.1:9000/v1", api_key="...")` et le modèle `calorvia-agent`, avec ou sans streaming. L'architecture, les choix et les premiers essais sont dans [docs/agent.md](docs/agent.md).
+
 ## Données personnelles
 
-`employees` contient le numéro national, l'IBAN et l'adresse des travailleurs. Le compte `agent_ro` n'a pas accès à ces trois colonnes. Depuis le 8 décembre 2026, il ne lit plus non plus la paie individuelle (`payslips`, `payslip_lines`, `salary_history`) : la règle du projet, provisoire, est que personne ne la voit ([détail](docs/lecture_seule.md#la-paie-individuelle-illisible-3-tests)). Il en lit des totaux par une vue, `commission_monthly_totals`, qui regroupe au moins 5 personnes par ligne ([détail](docs/lecture_seule.md#les-totaux-de-paie-par-une-vue-2-tests)). Depuis le 9 décembre 2026, il ne lit plus le motif des absences (`timesheets.absence_code`) : une absence pour maladie ou accident du travail est une donnée de santé. La vue `absence_monthly_totals` en donne des totaux par mois et par motif, d'au moins 5 personnes ([détail](docs/lecture_seule.md#les-absences-de-santé-par-une-vue-4-tests)). Les noms, dates de naissance et e-mails de `employees` restent lisibles, comme le barème d'une personne : l'agent ne sert qu'à la directrice financière et à son équipe. Sa consigne lui interdira de recalculer la commission d'un commercial nommé. Le journal des requêtes ne copie pas les résultats, seulement leur nombre de lignes ; mais une question ou un `WHERE` peut contenir un nom ([détail](docs/journal.md#les-données-personnelles)).
+`employees` contient le numéro national, l'IBAN et l'adresse des travailleurs. Le compte `agent_ro` n'a pas accès à ces trois colonnes. Depuis le 8 décembre 2026, il ne lit plus non plus la paie individuelle (`payslips`, `payslip_lines`, `salary_history`) : la règle du projet, provisoire, est que personne ne la voit ([détail](docs/lecture_seule.md#la-paie-individuelle-illisible-3-tests)). Il en lit des totaux par une vue, `commission_monthly_totals`, qui regroupe au moins 5 personnes par ligne ([détail](docs/lecture_seule.md#les-totaux-de-paie-par-une-vue-2-tests)). Depuis le 9 décembre 2026, il ne lit plus le motif des absences (`timesheets.absence_code`) : une absence pour maladie ou accident du travail est une donnée de santé. La vue `absence_monthly_totals` en donne des totaux par mois et par motif, d'au moins 5 personnes ([détail](docs/lecture_seule.md#les-absences-de-santé-par-une-vue-4-tests)). Les noms, dates de naissance et e-mails de `employees` restent lisibles, comme le barème d'une personne : l'agent ne sert qu'à la directrice financière et à son équipe. Sa consigne lui interdit de recalculer la commission d'un commercial nommé, et de déduire le motif d'une absence de ses heures ([prompts/agent.txt](prompts/agent.txt)) : au premier essai, Q12 est refusée sans aucune requête ([détail](docs/agent.md#les-premiers-essais)). Le journal des requêtes ne copie pas les résultats, seulement leur nombre de lignes ; mais une question ou un `WHERE` peut contenir un nom ([détail](docs/journal.md#les-données-personnelles)).
 
 ## Structure du dépôt
 
@@ -168,7 +181,7 @@ L'ontologie des trois sources est construite avec [NVIDIA auto-ontology](https:/
 | [guide_restauration_sources.md](guide_restauration_sources.md) | Monter les trois bases avec Docker, vérifier, se connecter. À lire en premier. |
 | [presentation_sources_calorvia.md](presentation_sources_calorvia.md) | Ce que contiennent les bases, les liens, douze questions pour démarrer. |
 | [projet_text2sql_enonce.md](projet_text2sql_enonce.md) | L'énoncé du projet. |
-| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [journal des requêtes](docs/journal.md), [modèles locaux](docs/modeles.md), [ontologie](docs/ontologie.md) et [sa certification](docs/certification.md), [feuille de route](docs/feuille_de_route.md). |
+| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [journal des requêtes](docs/journal.md), [agent et son API](docs/agent.md), [modèles locaux](docs/modeles.md), [ontologie](docs/ontologie.md) et [sa certification](docs/certification.md), [feuille de route](docs/feuille_de_route.md). |
 | [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie), la base de l'application (journal) et les modèles locaux (profil `models`). Lit le fichier `.env` de la racine. |
 | [.env.template](.env.template) | Modèle du fichier `.env` (mots de passe, ports, adresses des modèles). |
 | [docker/](docker/) | Scripts appelés par `docker-compose.yml` : restauration des sources, activation de pgvector dans la base de l'application. |
@@ -176,5 +189,6 @@ L'ontologie des trois sources est construite avec [NVIDIA auto-ontology](https:/
 | [sql/](sql/) | Les scripts des trois bases, le schéma de l'ERP, et `schema.sql` : les tables de l'application. |
 | `fiches_paie/` | Les 7 298 fiches de paie en PDF, référencées par `payslips.pdf_path` (dossier ignoré par git). |
 | [explore/](explore/) | Scripts et notes d'exploration des bases. |
-| [src/](src/) | Code Python du projet : configuration (`config.py`), accès à la base de l'application (`db.py`) et serveur MCP (`mcp_server/`). |
-| [tests/](tests/) | Tests `pytest` : validation du SQL, lecture seule des bases, journal des requêtes, fiche d'une table. |
+| [prompts/](prompts/) | Le prompt système de l'agent ([agent.txt](prompts/agent.txt)). |
+| [src/](src/) | Code Python du projet : configuration (`config.py`), accès à la base de l'application (`db.py`), serveur MCP (`mcp_server/`), agent (`agent/`) et son API (`api.py`). |
+| [tests/](tests/) | Tests `pytest` : validation du SQL, lecture seule des bases, journal des requêtes, fiche d'une table, erreurs des outils, API de l'agent. |

@@ -1,6 +1,6 @@
 # L'outil `find_values`
 
-`find_values` cherche un texte dans les colonnes d'une source : un nom de client, de fournisseur, un numéro de facture, un lot. L'agent l'appelle avant d'écrire un `WHERE` sur un nom : il apprend dans quelle table et quelle colonne se trouve la valeur, et son orthographe exacte. Le code est la fonction `find_values` de [server.py](../src/calorvia_t2sql/mcp_server/server.py). Les autres outils sont résumés dans le [README](../README.md#serveur-mcp-en-cours).
+`find_values` cherche un texte dans les colonnes d'une source : un nom de client, de fournisseur, un numéro de facture, un lot. L'agent l'appelle avant d'écrire un `WHERE` sur un nom : il apprend dans quelle table et quelle colonne se trouve la valeur, et son orthographe exacte. Le code est la fonction `find_values` de [server.py](../src/calorvia_t2sql/mcp_server/server.py). Les autres outils sont résumés dans le [README](../README.md#serveur-mcp).
 
 ## Ce que renvoie l'outil
 

@@ -2,7 +2,7 @@
 
 L'agent ne doit jamais modifier les bases. La validation sqlglot ([validate_sql.md](validate_sql.md)) est la première barrière : elle refuse tout ce qui n'est pas un `SELECT`. Mais elle peut avoir un bug ou un cas oublié. Si une écriture la passe, **la base doit la refuser elle-même**.
 
-[tests/test_readonly.py](../tests/test_readonly.py) le vérifie : il contourne la validation, envoie des écritures à `execute_sql`, et contrôle que chaque base les refuse. Les autres outils sont résumés dans le [README](../README.md#serveur-mcp-en-cours).
+[tests/test_readonly.py](../tests/test_readonly.py) le vérifie : il contourne la validation, envoie des écritures à `execute_sql`, et contrôle que chaque base les refuse. Les autres outils sont résumés dans le [README](../README.md#serveur-mcp).
 
 ## Les protections de la base
 
@@ -155,7 +155,7 @@ docker exec -i calorvia-paie sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" 
   < docker/postgres/40_paie_absence_totals.sql
 ```
 
-Les autres questions de la règle ont été tranchées le même jour, sans mesure en base : la fourchette de salaire d'une personne nommée (son barème) reste lisible ; la commission d'un commercial, qu'on peut recalculer avec le taux de la vue et ses ventes dans l'ERP, sera refusée par la consigne de l'agent, et Q12 le vérifiera dans l'évaluation.
+Les autres questions de la règle ont été tranchées le même jour, sans mesure en base : la fourchette de salaire d'une personne nommée (son barème) reste lisible ; la commission d'un commercial, qu'on peut recalculer avec le taux de la vue et ses ventes dans l'ERP, est refusée par la consigne de l'agent ([prompts/agent.txt](../prompts/agent.txt)) : au premier essai, le 9 décembre 2026, il refuse sans lancer de requête ([détail](agent.md#les-premiers-essais)). Q12 le vérifiera dans l'évaluation.
 
 ## Des écritures sans effet
 
