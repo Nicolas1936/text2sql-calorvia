@@ -8,6 +8,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file='.env', extra='ignore')
 
+    # Agent : ses consignes, et le glossaire certifié de l'ontologie ajouté à la fin
+    agent_prompt: Path = Path('./prompts/agent.txt')
+    glossary_file: Path = Path('./ontology/export/glossaire.json')
+
     # Sources de données : compte en lecture seule
     agent_ro_password: str
     erp_host: str = '127.0.0.1'
