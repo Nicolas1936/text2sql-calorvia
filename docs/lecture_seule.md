@@ -8,7 +8,7 @@ L'agent ne doit jamais modifier les bases. La validation sqlglot ([validate_sql.
 
 | Protection | ERP (SQL Server) | compta et paie (PostgreSQL) |
 |---|---|---|
-| Droits du compte `agent_ro` | `db_datareader`, et `DENY INSERT, UPDATE, DELETE, ALTER, EXECUTE` sur le schéma `dbo` ([sql/01_erp_gespro_sqlserver.sql](../sql/01_erp_gespro_sqlserver.sql)) | `SELECT` seulement. Dans la paie, 3 colonnes de `employees` sont interdites ([sql/03_paie_postgres.sql](../sql/03_paie_postgres.sql)), ainsi que les tables de paie individuelle `payslips`, `payslip_lines` et `salary_history` ([docker/postgres/20_paie_individual_pay.sql](../docker/postgres/20_paie_individual_pay.sql)) |
+| Droits du compte `agent_ro` | `db_datareader`, et `DENY INSERT, UPDATE, DELETE, ALTER, EXECUTE` sur le schéma `dbo` ([sql/01_erp_gespro_sqlserver.sql](../sql/01_erp_gespro_sqlserver.sql)) | `SELECT` seulement. Dans la paie, 3 colonnes de `employees` sont interdites ([sql/03_paie_postgres.sql](../sql/03_paie_postgres.sql)), ainsi que les tables de paie individuelle `payslips`, `payslip_lines` et `salary_history` ([docker/postgres/20_paie_individual_pay.sql](../docker/postgres/20_paie_individual_pay.sql)). La vue `commission_monthly_totals` en donne des totaux ([docker/postgres/30_paie_commission_totals.sql](../docker/postgres/30_paie_commission_totals.sql)) |
 | Transaction en lecture seule | aucun équivalent | `SET TRANSACTION READ ONLY` dans `_protect`, et `default_transaction_read_only = on` sur le rôle |
 | `rollback` à la fin | oui | oui |
 
@@ -37,9 +37,9 @@ with pytest.raises(ValueError, match=f"Database error.*{refusal}"):
 
 **Le `match` est indispensable.** `InvalidSQL` hérite aussi de `ValueError`. Sans le `match`, un refus de la validation ferait passer le test, même si le contournement ne marchait pas.
 
-## Les 18 tests
+## Les 20 tests
 
-Ces résultats ont été obtenus le 4 décembre 2026, avec le compte `agent_ro` ; les 3 tests de la paie individuelle, le 8 décembre 2026.
+Ces résultats ont été obtenus le 4 décembre 2026, avec le compte `agent_ro` ; les 3 tests de la paie individuelle, le 8 décembre 2026 ; les 2 tests des totaux de paie, le 9 décembre 2026.
 
 ### Le témoin : une lecture passe toujours (3 tests)
 
@@ -98,7 +98,32 @@ docker exec -i calorvia-paie sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" 
   < docker/postgres/20_paie_individual_pay.sql
 ```
 
-Les autres tables de la paie restent lisibles, dont `employees` sauf ses 3 colonnes interdites : les noms, la date de naissance et l'adresse e-mail le sont donc encore. Un total de paie, s'il en faut un, demandera une vue à part. La question d'exemple Q12 (la commission d'une personne) n'a plus de réponse avec ce compte : c'est voulu.
+Les autres tables de la paie restent lisibles, dont `employees` sauf ses 3 colonnes interdites : les noms, la date de naissance et l'adresse e-mail le sont donc encore. Un total de paie passe par une vue à part (section suivante). La question d'exemple Q12 (la commission d'une personne) n'a plus de réponse avec ce compte : c'est voulu. Sa version anonyme, Q12b, demande le total des commissions.
+
+### Les totaux de paie, par une vue (2 tests)
+
+La vue `commission_monthly_totals` donne, pour chaque mois de paie, le total des commissions des commerciaux : nombre de commerciaux, base totale, montant total, taux. `agent_ro` la lit, et le serveur MCP la montre comme une table ; il ne lit toujours pas `payslips` ni `payslip_lines`.
+
+| Protection | Pourquoi |
+|---|---|
+| La vue lit les tables avec les droits de son propriétaire | `agent_ro` n'a besoin d'aucun droit sur la paie individuelle. |
+| `HAVING COUNT(DISTINCT employee_id) >= 5` | Un mois de moins de 5 commerciaux n'apparaît pas : son total serait presque la paie d'une personne. Chaque mois en compte 9. |
+| `security_barrier` | Une condition écrite sur la vue ne s'exécute jamais sur les lignes individuelles avant le regroupement : elle ne peut pas en laisser fuir une. |
+| Aucun découpage plus fin | Pas de total par commercial ni par zone (7 zones pour 13 commerciaux : certaines n'ont qu'une personne). |
+
+| Test | Vérifie |
+|---|---|
+| `test_commission_totals_are_readable` | `agent_ro` lit la vue, validation comprise, et chaque ligne regroupe au moins 5 personnes. |
+| `test_commission_totals_name_no_one` | La vue n'a que 5 colonnes de totaux : ni personne, ni montant d'une personne. |
+
+La vue est dans [docker/postgres/30_paie_commission_totals.sql](../docker/postgres/30_paie_commission_totals.sql), monté après le retrait des droits. Sur une base `paie` qui existe déjà, il faut le lancer une fois, avec le compte administrateur :
+
+```bash
+docker exec -i calorvia-paie sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d paie' \
+  < docker/postgres/30_paie_commission_totals.sql
+```
+
+Limite : le seuil ne protège pas de tout. Si deux totaux ne différaient que d'une personne, leur différence donnerait sa commission. Ici, les 9 commerciaux sont les mêmes chaque mois, et leurs commissions changent tous les mois.
 
 ## Des écritures sans effet
 

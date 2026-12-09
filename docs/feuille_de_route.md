@@ -43,6 +43,7 @@ Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (av
 - [X] Partir de `explore/notes.md` : les réponses attendues et les pièges des 12 questions
 - [X] Générer l'ontologie avec l'outil d'auto-ontologie NVIDIA (traiter le cas SQL Server) : auto-ontology v1.3.0, cinq correctifs dont le connecteur SQL Server ([détail](ontologie.md))
 - [X] Relire et corriger à la main : Q1 à Q11 certifiées (Q12 exclue), 11 définitions de glossaire, 31 descriptions de colonnes, 9 termes de l'ERP renommés ([détail](certification.md))
+- [X] Q12 en version anonyme (Q12b) : le total des commissions par une vue d'au moins 5 personnes, lue par `agent_ro` et par le serveur MCP, certifiée ([détail](certification.md#q12b--le-total-des-commissions-de-mars-2026))
 - [X] Exporter l'ontologie certifiée et la relire : YAML Apache Ossie et auto-ontology, glossaire ([`ontology/export/`](../ontology/export/README.md))
 - [ ] `get_table_card` : ajouter les termes de l'ontologie liés à la table
 - [ ] Pull request `feat/ontologie` vers `main`, puis tag `v0.3-ontologie`

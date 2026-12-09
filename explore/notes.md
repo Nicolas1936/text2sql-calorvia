@@ -385,6 +385,34 @@ février 2026 (aucune facture n'a un commercial différent).
 **À mettre dans l'ontologie** : commission = taux (0,1 %) × ventes nettes facturées du mois
 précédent par les clients du commercial. Le matricule ERP + préfixe `M` donne l'employé en paie.
 
+## Q12b. Total des commissions de la paie de mars 2026 (ERP et paie, version anonyme de Q12)
+
+**Attendu : 10 965,74 €, versés à 9 commerciaux, soit 0,1 % de 10 965 753,99 €** : leurs factures
+de février 2026, avoirs non déduits. Ajoutée le 9 décembre 2026 : Q12 porte sur la paie d'une
+personne, que personne ne voit.
+
+```sql
+-- Paie : la vue des totaux, lisible par agent_ro (au moins 5 commerciaux par ligne)
+SELECT salespeople, commission_base, commission_amount, rate_pct
+FROM commission_monthly_totals
+WHERE period_month = '2026-03-01'
+
+-- ERP : les factures de février des clients des commerciaux qui ont un matricule de paie
+SELECT SUM(f.FAC_MT_HT)
+FROM VTE_FACT f
+JOIN CLI_CLIENT c ON c.CLI_ID = f.CLI_ID
+JOIN VDR_VENDEUR v ON v.VDR_ID = c.VDR_ID
+WHERE f.FAC_TYPE = 'F' AND v.VDR_MATRICULE IS NOT NULL
+  AND f.FAC_DT >= '2026-02-01' AND f.FAC_DT < '2026-03-01'
+```
+
+**Pièges** :
+- Les avoirs ne sont pas déduits de la base de commission. Avec les avoirs déduits, février
+  donne 10 921 842,81 € : 43 911,18 € de moins que la base de la paie. Q12 ne le montrait pas,
+  le commercial choisi n'ayant pas d'avoir en février.
+- La règle tient pour 11 des 12 mois de paie (comparés en totaux) ; la première paie, juin 2025,
+  ne tombe pas juste (8 950 830,35 € contre 9 046 176,85 € de factures en mai 2025).
+
 ## Pièges découverts avec `find_values` (4 décembre 2026)
 
 Ces cas ne viennent pas des 12 questions : ils sont apparus en testant l'outil `find_values`

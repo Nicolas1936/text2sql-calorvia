@@ -54,9 +54,13 @@ except ModuleNotFoundError:
     print(f"Exécution dans le conteneur {CONTAINER}...", file=sys.stderr)
     sys.exit(run_in_container())
 
-# Colonnes à étiqueter PII : avec quantity, on recalcule le montant d'une ligne de paie.
+# payslips, payslip_lines et salary_history ne sont plus au catalogue depuis le 9 décembre 2026 :
+# agent_ro, le compte qui le lit, n'y a plus accès (docker/postgres/20_paie_individual_pay.sql).
+# Leurs colonnes ont quitté les trois listes ci-dessous ; la paie en total passe par la vue
+# commission_monthly_totals (docker/postgres/30_paie_commission_totals.sql).
+
+# Colonnes à étiqueter PII.
 ADD = {
-    "paie": ["payslip_lines.rate", "payslip_lines.quantity"],
     # Transporteurs traités comme les clients et les fournisseurs : un indépendant est une personne.
     "GESPRO": ["LOG_TRANSP.TRP_NOM", "LOG_TRANSP.TRP_TVA"],
 }
@@ -80,16 +84,16 @@ REMOVE = {
     "paie": [
         # Organisation de l'entreprise
         "departments.name", "cost_centers.cost_center_code", "cost_centers.name",
-        "work_sites.name", "work_sites.street", "work_sites.postal_code", "payslips.cost_center_code",
+        "work_sites.name", "work_sites.street", "work_sites.postal_code",
         # Barèmes et règles collectives
         "job_positions.salary_class", "salary_scales.salary_class", "salary_scales.min_monthly",
         "pay_elements.onss_subject", "pay_elements.taxable", "absence_types.paid_by_employer",
         # Calendrier et catégories (work_location : SITE ou TELE)
         "payroll_runs.payment_date", "timesheets.work_date", "timesheets.work_location",
         # Identifiants techniques de ligne (les clés sont déclarées dans la base)
-        "contracts.contract_id", "payslips.payslip_id", "payslips.run_id", "payslips.contract_id",
-        "payslip_lines.line_id", "payslip_lines.payslip_id", "salary_history.salary_id",
-        "timesheets.timesheet_id",
+        "contracts.contract_id", "timesheets.timesheet_id",
+        # Totaux de la vue : un nombre de commerciaux (au moins 5), pas une personne
+        "commission_monthly_totals.salespeople",
     ],
     "GESPRO": [
         # Identifiants techniques (VDR_ID : des numéros de 1 à 13, sans nom)
@@ -125,12 +129,7 @@ KEEP = {
         "mouvement_bancaire.contrepartie_iban", "compte_bancaire.iban", "ecriture.utilisateur",
     ],
     "paie": [
-        "contracts.employee_id", "payslips.employee_id", "salary_history.employee_id",
-        "timesheets.employee_id", "departments.head_employee_id",
-        "payslips.gross_amount", "payslips.onss_employee", "payslips.taxable_amount",
-        "payslips.withholding_tax", "payslips.net_amount", "payslips.employer_onss",
-        "payslips.pdf_path", "payslip_lines.amount",
-        "salary_history.monthly_gross", "salary_history.hourly_rate", "salary_history.valid_from",
+        "contracts.employee_id", "timesheets.employee_id", "departments.head_employee_id",
         "timesheets.planned_hours", "timesheets.worked_hours", "timesheets.overtime_hours",
         "timesheets.absence_hours",
     ],

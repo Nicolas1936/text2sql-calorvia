@@ -41,7 +41,9 @@ def _schema(source: str) -> dict:
     """Schéma d'une source, {schéma: {table: {colonne: type}}}, lu une seule fois.
 
     information_schema ne montre que les colonnes lisibles par agent_ro : une colonne
-    interdite (iban...) est donc refusée comme inconnue par la validation.
+    interdite (iban...) est donc refusée comme inconnue par la validation. Les vues
+    comptent comme des tables : agent_ro lit par elles des totaux de paie, jamais la
+    paie d'une personne (docker/postgres/30_paie_commission_totals.sql).
     """
     with engines[source].connect() as conn:
         rows = conn.execute(text(
@@ -49,7 +51,7 @@ def _schema(source: str) -> dict:
             "FROM information_schema.columns c "
             "JOIN information_schema.tables t "
             "  ON t.table_schema = c.table_schema AND t.table_name = c.table_name "
-            "WHERE t.table_type = 'BASE TABLE' "
+            "WHERE t.table_type IN ('BASE TABLE', 'VIEW') "
             "  AND c.table_schema NOT IN ('pg_catalog', 'information_schema', 'sys')"
         )).fetchall()
     schema = {}
@@ -75,12 +77,12 @@ def _row_counts(source: str) -> dict[tuple[str, str], int]:
 
 @mcp.tool()
 def list_tables(source: str) -> list[dict]:
-    """Liste les tables d'une source ('erp', 'compta' ou 'paie'), avec leur nombre de lignes."""
+    """Liste les tables et les vues d'une source ('erp', 'compta' ou 'paie'), avec leur nombre de lignes."""
     _check_source(source)
     sql = """
         SELECT table_schema, table_name
         FROM information_schema.tables
-        WHERE table_type = 'BASE TABLE'
+        WHERE table_type IN ('BASE TABLE', 'VIEW')
           AND table_schema NOT IN ('pg_catalog', 'information_schema', 'sys')
         ORDER BY table_schema, table_name
     """

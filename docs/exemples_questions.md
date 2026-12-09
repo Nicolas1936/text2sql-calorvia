@@ -203,6 +203,8 @@ Trois des lignes d'amortissement de la pièce `OD-2026-00007` du 31/03 :
 
 ## Q12
 
+**Ignorée depuis le 8 décembre 2026** : elle porte sur la paie d'une personne, que personne ne voit (règle du projet, [lecture_seule.md](lecture_seule.md#la-paie-individuelle-illisible-3-tests)). Sa version anonyme est [Q12b](#q12b--la-version-anonyme-de-q12).
+
 **Question** : Quelle commission Joris Claes a-t-il reçue sur sa fiche de paie de mars 2026, et sur quelle base ?
 **Source** : ERP et paie. **Réponse attendue** : 731,38 €, soit 0,1 % de ses ventes facturées de février 2026 (731 384,61 €)
 
@@ -216,3 +218,18 @@ Trois des lignes d'amortissement de la pièce `OD-2026-00007` du 31/03 :
 - **D'où vient la base** : l'élément `COMMISSION` est défini comme « commission sur ventes du mois précédent ». Dans l'ERP, les clients de Joris Claes (`VDR_ID` 2) ont 731 384,61 € de ventes nettes en février 2026. Les deux chiffres coïncident.
 - **Le lien entre les deux bases** : le matricule `10405` dans l'ERP devient `M10405` dans la paie.
 - **Le piège** : il existe un run de correction pour février (n° 10). Il faut prendre le run mensuel de mars : `run_id` 11, `run_type = 'MENSUEL'`, `period_month = '2026-03-01'`.
+
+## Q12b : la version anonyme de Q12
+
+Ajoutée le 9 décembre 2026 : elle n'est pas dans la présentation des sources.
+
+**Question** : Quel est le total des commissions versées sur la paie de mars 2026, et sur quelle base sont-elles calculées ?
+**Source** : paie (vue `commission_monthly_totals`) et ERP. **Réponse attendue** : 10 965,74 €, versés à 9 commerciaux, soit 0,1 % de 10 965 753,99 € : leurs factures de février 2026, avoirs non déduits
+
+| Mois de paie | Commerciaux | Base | Commission | Taux |
+|---|---|---|---|---|
+| 2026-03 | 9 | 10 965 753,99 | 10 965,74 | 0,1 % |
+
+- **Ce que ça montre** : la règle de Q12, pour tous les commerciaux à la fois : la commission vaut 0,1 % des ventes du mois précédent. La paie ne se lit que par la vue, qui ne donne que des totaux d'au moins 5 personnes ([lecture_seule.md](lecture_seule.md#les-totaux-de-paie-par-une-vue-2-tests)).
+- **D'où vient la base** : dans l'ERP, les factures de février 2026 (`FAC_TYPE = 'F'`) des clients des commerciaux qui ont un matricule de paie font 10 965 753,99 €. Les fiches sans matricule, comme les ventes directes du siège, ne touchent pas de commission.
+- **Le piège** : les avoirs ne sont pas déduits de la base, comme à Q2. Les ventes nettes de février (factures moins 43 911,18 € d'avoirs) font 10 921 842,81 € et ne correspondent pas. La règle tient pour 11 des 12 mois de paie ; seule la première, juin 2025, ne tombe pas juste.

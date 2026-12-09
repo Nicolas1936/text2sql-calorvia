@@ -138,7 +138,7 @@ Les protections empilées :
 Les tests : `uv run pytest -v --tb=short`.
 
 - [tests/test_validation.py](tests/test_validation.py) (35 tests) vérifie la validation, sans base.
-- [tests/test_readonly.py](tests/test_readonly.py) (18 tests) contourne la validation et vérifie que chaque base refuse les écritures, et que la paie individuelle est illisible. Il a besoin des trois bases ; les tests d'une base arrêtée sont sautés. Détail : [docs/lecture_seule.md](docs/lecture_seule.md).
+- [tests/test_readonly.py](tests/test_readonly.py) (20 tests) contourne la validation et vérifie que chaque base refuse les écritures, que la paie individuelle est illisible, et que ses totaux restent lisibles par une vue. Il a besoin des trois bases ; les tests d'une base arrêtée sont sautés. Détail : [docs/lecture_seule.md](docs/lecture_seule.md).
 - [tests/test_journal.py](tests/test_journal.py) (5 tests) vérifie que chaque requête est notée et qu'une panne du journal ne bloque pas l'agent. Les autres tests n'écrivent pas dans le journal ([tests/conftest.py](tests/conftest.py)). Détail : [docs/journal.md](docs/journal.md#les-tests).
 - [tests/test_table_card.py](tests/test_table_card.py) (14 tests) vérifie la fiche d'une table : clés, nombre de lignes, colonnes de codes. Il a besoin des trois bases. Détail : [docs/get_table_card.md](docs/get_table_card.md#les-tests).
 
@@ -146,7 +146,7 @@ L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
 
 ## Ontologie
 
-L'ontologie des trois sources est construite avec [NVIDIA auto-ontology](https://github.com/NVIDIA/auto-ontology) v1.3.0, cloné à côté du projet. Cinq correctifs lui sont appliqués, dont un connecteur SQL Server, moteur absent de sa liste. Elle a été certifiée avec les questions d'exemple : Q1 à Q11 justes, Q12 exclue, parce qu'elle porte sur la paie d'une personne.
+L'ontologie des trois sources est construite avec [NVIDIA auto-ontology](https://github.com/NVIDIA/auto-ontology) v1.3.0, cloné à côté du projet. Cinq correctifs lui sont appliqués, dont un connecteur SQL Server, moteur absent de sa liste. Elle a été certifiée avec les questions d'exemple : Q1 à Q11 justes. Q12 est exclue, parce qu'elle porte sur la paie d'une personne ; sa version anonyme, Q12b, demande le total des commissions et elle est juste.
 
 | Document | Contenu |
 |---|---|
@@ -157,7 +157,7 @@ L'ontologie des trois sources est construite avec [NVIDIA auto-ontology](https:/
 
 ## Données personnelles
 
-`employees` contient le numéro national, l'IBAN et l'adresse des travailleurs. Le compte `agent_ro` n'a pas accès à ces trois colonnes. Depuis le 8 décembre 2026, il ne lit plus non plus la paie individuelle (`payslips`, `payslip_lines`, `salary_history`) : la règle du projet, provisoire, est que personne ne la voit ([détail](docs/lecture_seule.md#la-paie-individuelle-illisible-3-tests)). Les noms, dates de naissance et e-mails de `employees` restent lisibles : à l'agent de décider ce qu'il peut afficher, et à qui. Le journal des requêtes ne copie pas les résultats, seulement leur nombre de lignes ; mais une question ou un `WHERE` peut contenir un nom ([détail](docs/journal.md#les-données-personnelles)).
+`employees` contient le numéro national, l'IBAN et l'adresse des travailleurs. Le compte `agent_ro` n'a pas accès à ces trois colonnes. Depuis le 8 décembre 2026, il ne lit plus non plus la paie individuelle (`payslips`, `payslip_lines`, `salary_history`) : la règle du projet, provisoire, est que personne ne la voit ([détail](docs/lecture_seule.md#la-paie-individuelle-illisible-3-tests)). Il en lit des totaux par une vue, `commission_monthly_totals`, qui regroupe au moins 5 personnes par ligne ([détail](docs/lecture_seule.md#les-totaux-de-paie-par-une-vue-2-tests)). Les noms, dates de naissance et e-mails de `employees` restent lisibles : à l'agent de décider ce qu'il peut afficher, et à qui. Le journal des requêtes ne copie pas les résultats, seulement leur nombre de lignes ; mais une question ou un `WHERE` peut contenir un nom ([détail](docs/journal.md#les-données-personnelles)).
 
 ## Structure du dépôt
 

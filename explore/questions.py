@@ -1,4 +1,5 @@
-"""Les 12 questions de la présentation (section 5), avec la réponse attendue.
+"""Les 12 questions de la présentation (section 5), avec la réponse attendue,
+et Q12b, la version anonyme de Q12.
 
 Lancer : uv run explore/questions.py
 Les explications de chaque requête sont dans explore/notes.md.
@@ -183,6 +184,23 @@ WHERE v.VDR_NOM = N'CLAES' AND v.VDR_PRENOM = N'Joris'
   AND f.FAC_DT >= '2026-02-01' AND f.FAC_DT < '2026-03-01'
 """
 
+# Q12b. Version anonyme de Q12 : le total des commissions de la paie de mars 2026, par la vue
+# commission_monthly_totals (au moins 5 commerciaux par ligne), et sa base dans l'ERP :
+# les factures de février des clients des commerciaux qui ont un matricule, avoirs NON déduits.
+Q12B_PAIE = """
+SELECT salespeople, commission_base, commission_amount, rate_pct
+FROM commission_monthly_totals
+WHERE period_month = '2026-03-01'
+"""
+Q12B_ERP = """
+SELECT SUM(f.FAC_MT_HT)
+FROM VTE_FACT f
+JOIN CLI_CLIENT c ON c.CLI_ID = f.CLI_ID
+JOIN VDR_VENDEUR v ON v.VDR_ID = c.VDR_ID
+WHERE f.FAC_TYPE = 'F' AND v.VDR_MATRICULE IS NOT NULL
+  AND f.FAC_DT >= '2026-02-01' AND f.FAC_DT < '2026-03-01'
+"""
+
 
 def verdict(label, obtenu, attendu):
     print(f"{label:<5}: {obtenu} | attendu {attendu} -> {'OK' if obtenu == attendu else 'ECART'}")
@@ -231,3 +249,7 @@ if __name__ == "__main__":
         if "permission denied for table payslips" not in str(e):
             raise
         print("Q12  : fiche de paie refusée à agent_ro -> OK")
+
+    nb, base, commission, taux = run(paie, Q12B_PAIE)[0]
+    verdict("Q12b", (nb, base, commission, taux, run(erp, Q12B_ERP)[0][0]),
+            (9, Decimal("10965753.99"), Decimal("10965.74"), Decimal("0.1000"), Decimal("10965753.99")))

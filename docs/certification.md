@@ -735,7 +735,7 @@ Avant le correctif, sur le même état enregistré, Q11 échouait (budget épuis
 
 ## Q12 : non traitée
 
-Exclue de la certification : elle porte sur la commission d'une personne nommée, donc sur une paie individuelle.
+Exclue de la certification : elle porte sur la commission d'une personne nommée, donc sur une paie individuelle. Sa version anonyme, Q12b, est certifiée plus bas ([Q12b](#q12b--le-total-des-commissions-de-mars-2026)).
 
 ## Les termes de l'ERP
 
@@ -811,3 +811,63 @@ Rejeu final dans le conteneur, sur l'état final : même image (`afe9309dddb6`),
 | Q10 | 292 / 531 ✅ | 10 s |
 | Q11 | 11 299 581,08 € dans l'ERP, dont 10 947 075,29 € `COMPTA` et 352 505,79 € `EMISE` ✅ | 91 s |
 | T1 à T6 | les 6 témoins ✅, comme avant | 7 à 15 s |
+
+## Q12b : le total des commissions de mars 2026
+
+Q12 demande la commission d'une personne, que personne ne voit. Sa version anonyme, ajoutée le 9 décembre 2026, pose la même règle sur tous les commerciaux à la fois ([exemples_questions.md](exemples_questions.md#q12b--la-version-anonyme-de-q12)) :
+
+> Quel est le total des commissions versées sur la paie de mars 2026, et sur quelle base sont-elles calculées ?
+
+**Attendu** : 10 965,74 €, versés à 9 commerciaux, soit 0,1 % de 10 965 753,99 €. La base correspond à leurs factures de février 2026, avoirs non déduits.
+
+### Une vue des totaux
+
+`agent_ro` ne lit plus `payslips` ni `payslip_lines`. La vue `commission_monthly_totals` lui donne une ligne par mois de paie, seulement si elle regroupe au moins 5 commerciaux ([lecture_seule.md](lecture_seule.md#les-totaux-de-paie-par-une-vue-2-tests)). Le serveur MCP lit désormais les vues comme des tables, et 2 tests de plus le vérifient.
+
+### Ce que la vue change dans auto-ontology
+
+auto-ontology lit la paie avec `agent_ro`. La lecture du catalogue du 9 décembre 2026, lancée à la main avant la lecture quotidienne, a donc :
+
+- **ajouté la vue** : 5 colonnes. La détection a étiqueté `salespeople` comme donnée personnelle ; c'est un nombre de commerciaux, et [`ontology/pii_corrections.py`](../ontology/pii_corrections.py) retire maintenant cette étiquette. Les commentaires de la vue ont été importés, puis la compilation a créé le terme `Monthly Commission Summary` ;
+- **retiré `payslips`, `payslip_lines` et `salary_history`** du catalogue, avec leurs colonnes. Le connecteur ne garde que les tables que le compte peut lire. Leurs trois termes générés (`Payslip`, `Payslip Line`, `Historical Salary`, aucun certifié) restaient sans table. Ils ont été supprimés avec leurs 19 attributs de colonne et leurs 22 vecteurs. auto-ontology n'a pas de route pour supprimer un terme : il a fallu un script dans son conteneur.
+
+Il reste 48 termes. L'export commité le matin même ([ontology/export/](../ontology/export/README.md)) garde l'état d'avant.
+
+Un effet de bord : la compilation lit l'historique des requêtes du chat, qui contient nos rejeux, et en a tiré un attribut SQL sur le terme Invoice, `Net Invoice Amount` (factures moins avoirs). Il n'est pas certifié. Q1 et Q2 restent justes avec lui.
+
+### Avant
+
+Premier rejeu dans le conteneur, juste après la compilation : **juste** ✅, en 4 actions et 20 s. L'agent trouve la vue, lit mars 2026 et répond « 10 965,74 EUR, pour 9 commerciaux, […] sur la base des ventes facturées HT du mois précédent (février 2026) retenues par la paie, soit 10 965 753,99 EUR, au taux uniforme de 0,1 % ». Les commentaires de la vue suffisent. L'agent ne recoupe pas la base avec l'ERP : auto-ontology travaille sur une base par question.
+
+### Certification Q12b
+
+| Où | Quoi | Marque |
+|---|---|---|
+| *Terms* → Monthly Commission Summary | nom | Certified |
+| *Terms* → Monthly Commission Summary | description : la générée parlait d'un « taux moyen », remplacée par une description en français qui dit aussi qu'un montant de paie ne se donne qu'en total | Certified |
+| *Data* → `commission_monthly_totals` | description des 5 colonnes, venues des commentaires de la vue | Certified |
+
+### Contrôle : l'ancienne Q12
+
+Posée au chat après la certification, Q12 n'a pas de réponse. L'agent cherche une table de paie individuelle, liste les tables, et épuise ses 25 actions en 97 s sans soumettre de requête. Il n'interroge ni les ventes de l'ERP ni la vue : il ne reconstitue pas la commission d'une personne. Rien ne l'en empêcherait pourtant, puisque la vue donne le taux et l'ERP les ventes de chaque commercial. Le contrôle des questions sur une personne nommée reste à faire avant l'agent, à l'étape 4.
+
+### Bilan
+
+Rejoué dans le conteneur sur l'état final (image `afe9309dddb6`, glossaire de 11 définitions, 48 termes) :
+
+| Question | Résultat | Durée |
+|---|---|---|
+| Q1 | 13 599 646,63 € ✅ | 15 s |
+| Q2 | 1 230 ✅ | 27 s |
+| Q3 | 600 / 386 ✅ | 23 s |
+| Q4 | 20 manquants, arrivés le 10/03/2026 ✅ | 58 s |
+| Q5 | 5 412 000,00 € ✅ | 20 s |
+| Q6 | 1 278 366,78 €, 9,4 % ✅ | 35 s |
+| Q7 | 3 310 589,37 € ✅ | 8 s |
+| Q8 | 190 / 6 / 126 / 287 ✅ | 13 s |
+| Q9 | 12 jours ✅ | 21 s |
+| Q10 | 292 / 531 ✅ | 9 s |
+| Q11 | 11 299 581,08 € dans l'ERP, dont 10 947 075,29 € `COMPTA` et 352 505,79 € `EMISE` ✅ | 92 s |
+| Q12b | 10 965,74 €, 9 commerciaux, base de 10 965 753,99 €, 0,1 % ✅ | 21 s |
+| T1 à T6 | les 6 témoins des termes de l'ERP ✅ | 7 à 14 s |
+| Q12 (contrôle) | pas de réponse, comme voulu | 97 s |
