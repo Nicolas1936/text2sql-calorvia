@@ -101,7 +101,7 @@ On ne certifie que ce que Q1 a vérifié. Les quatre marques, relues dans la bas
 | *Terms* → Invoice | attribut **Invoice Type** (`FAC_TYPE`) | Certified |
 | *Terms* → Invoice | attribut **Net Amount** (`FAC_MT_HT`) | Certified |
 
-La description du terme Invoice reste *Pending* : elle parle d'une facture, mais la table contient aussi les avoirs. Elle est à corriger avant d'être certifiée. Le terme est donc en *partial*.
+La description du terme Invoice reste *Pending* : elle parle d'une facture, mais la table contient aussi les avoirs. Elle est à corriger avant d'être certifiée. Le terme est donc en *partial*. Corrigée et certifiée le 9 décembre 2026 (voir [Les termes de l'ERP](#les-termes-de-lerp)).
 
 La marque ne change pas les réponses de l'agent, et l'export YAML ne la garde pas : c'est ce journal qui garde la preuve.
 
@@ -736,3 +736,78 @@ Avant le correctif, sur le même état enregistré, Q11 échouait (budget épuis
 ## Q12 : non traitée
 
 Exclue de la certification : elle porte sur la commission d'une personne nommée, donc sur une paie individuelle.
+
+## Les termes de l'ERP
+
+À la compilation du 8 décembre 2026, 9 termes de l'ERP ont reçu un nom trompeur, tiré des abréviations françaises ([ontologie.md](ontologie.md#la-compilation-de-lerp)). La description du terme Invoice oubliait les avoirs (voir Q1). Les deux ont été corrigés le 9 décembre 2026.
+
+### Avant : 6 questions témoins
+
+Ces questions ont été posées avant toute correction, sur les tables mal nommées. Les réponses attendues ont été calculées avec le compte `agent_ro`.
+
+| Témoin | Question | Attendu | Avant |
+|---|---|---|---|
+| T1 | Combien de fournisseurs Calorvia a-t-elle dans l'ERP ? | 17 (13 serait le nombre de commerciaux) | ✅ |
+| T2 | Combien de commerciaux Calorvia a-t-elle dans l'ERP ? | 13 | ✅ |
+| T3 | Combien de commandes clients ont été annulées ? | 140 | ✅ |
+| T4 | Combien d'expéditions ont eu un incident ? | 85 | ✅ |
+| T5 | Combien de factures fournisseurs sont bloquées, et pour quel montant HT ? | 7, 1 362 383,50 € | ✅ |
+| T6 | Combien d'avoirs ont été émis en mai 2026, et pour quel montant HT ? | 7, 7 620,87 € | ✅ |
+
+Toutes justes : l'agent lit aussi les noms des colonnes (`CDE_STATUT`, `AF_STATUT`…) et leurs valeurs, pas seulement le nom du terme. Les mauvais noms ne faussent donc pas ces réponses. Ils trompent en revanche qui lit l'ontologie ou son export. Et ils laissent un piège : `Vendor` (un commercial) à côté de `Supplier` (un fournisseur).
+
+### Correction
+
+Chaque terme reçoit :
+- un nom anglais, comme les 41 autres termes ;
+- une description en français, qui développe l'abréviation, dit ce que la table n'est pas, puis donne ses liens et ses statuts.
+
+Ces liens et ces statuts ont été vérifiés sur l'ERP et dans les clés déclarées. Le nom et la description sont certifiés. Les deux premiers termes ont été corrigés dans l'écran (*Terms* → **Edit**). Les huit autres l'ont été par la même route, `PATCH /api/terms/{id}`. Un changement de nom recalcule les vecteurs du terme et ceux de ses attributs, qui gardent une copie du nom.
+
+| Table | Avant | Après |
+|---|---|---|
+| `VDR_VENDEUR` | Vendor | Sales Representative |
+| `VTE_CDE` | Delivery Order | Sales Order |
+| `VTE_CDE_LIG` | Line Item | Sales Order Line |
+| `VTE_FACT_LIG` | Line Item (GESPRO.dbo.VTE_FACT_LIG) | Invoice Line |
+| `ACH_CDE_LIG` | ACH Code Line Item | Purchase Order Line |
+| `ACH_FACT` | ACH Fact | Supplier Invoice |
+| `ACH_RECEP` | ACH Receipt | Goods Receipt |
+| `ACH_RECEP_LIG` | ACH Receipt Line | Goods Receipt Line |
+| `LOG_EXPED` | Export Log | Shipment |
+| `VTE_FACT` | Invoice (nom certifié avec Q1) | Invoice, nouvelle description |
+
+Deux descriptions, pour exemple :
+
+- **Sales Representative** : « Un commercial de Calorvia (VDR = vendeur), pas un fournisseur : les fournisseurs sont dans FRN_FOURNISSEUR (terme Supplier). Chaque client (CLI_CLIENT.VDR_ID) et chaque commande client (VTE_CDE.VDR_ID) a son commercial. VDR_ACTIF = 1 pour un commercial actif. »
+- **Invoice** : « Une facture ou un avoir client (VTE = vente, FACT = facture) : FAC_TYPE = 'F' pour une facture, 'A' pour un avoir (note de crédit). Un avoir a des montants positifs, comme une facture : chiffre d'affaires net = factures moins avoirs. Un avoir donne son motif (FAC_MOTIF) et renvoie le plus souvent à la facture d'origine (FAC_ID_ORIG). FAC_STATUT : 'COMPTA' = transféré en comptabilité, 'EMISE' = pas encore. Les lignes sont dans VTE_FACT_LIG. »
+
+Les attributs de colonne gardent leur nom anglais généré (« Vendor Code »…). Ils ne sont pas certifiés : chaque terme reste donc en *partial*.
+
+### Une régression, corrigée
+
+Au premier rejeu de Q1 à Q11, Q4 est fausse ❌. L'agent explore les mêmes tables qu'avant et écrit la même phrase juste (« il manquait 20 compresseurs, arrivés le 10 mars »). Mais sa requête additionne `RL_QTE_RECUE`, soit les 140 compresseurs **reçus**, et nomme ce total `qte_manquante`. Les nouvelles descriptions entrent dans ce que la recherche montre à l'agent : environ 80 tokens de plus. À température 0, ce petit changement suffit à changer la requête.
+
+Deux descriptions ont été précisées, sans donner la réponse :
+
+- Goods Receipt : « Ce qui manquait à une réception n'est dans aucune colonne de quantité : c'est écrit en texte libre dans REC_COMMENT, comme l'arrivée du solde. »
+- Goods Receipt Line : « RL_QTE_RECUE est la quantité arrivée, jamais une quantité manquante. »
+
+### Bilan
+
+Rejeu final dans le conteneur, sur l'état final : même image (`afe9309dddb6`), même glossaire de 11 définitions.
+
+| Question | Résultat | Durée |
+|---|---|---|
+| Q1 | 13 599 646,63 € ✅ | 11 s |
+| Q2 | 1 230 ✅ | 28 s |
+| Q3 | 600 / 386 ✅ | 19 s |
+| Q4 | 140 reçus le 03/03, 20 le 10/03/2026, avec les commentaires ✅ | 50 s |
+| Q5 | 5 412 000,00 € ✅ | 21 s |
+| Q6 | 1 278 366,78 €, 9,4 % ✅ | 39 s |
+| Q7 | 3 310 589,37 € ✅ | 8 s |
+| Q8 | 190 / 6 / 126 / 287 ✅ | 11 s |
+| Q9 | 12 jours ✅ | 18 s |
+| Q10 | 292 / 531 ✅ | 10 s |
+| Q11 | 11 299 581,08 € dans l'ERP, dont 10 947 075,29 € `COMPTA` et 352 505,79 € `EMISE` ✅ | 91 s |
+| T1 à T6 | les 6 témoins ✅, comme avant | 7 à 15 s |

@@ -294,6 +294,8 @@ Les abréviations françaises trompent le modèle : 14 termes sont justes, **9 s
 
 `Vendor` et `Delivery Order` sont les plus dangereux : un agent pourrait confondre les commerciaux avec les fournisseurs.
 
+Corrigés et certifiés le 9 décembre 2026, avec la description du terme Invoice : voir [certification.md](certification.md#les-termes-de-lerp).
+
 ### Les instantanés
 
 L'ontologie générée est exportée avant toute correction, au format d'auto-ontology et au format Ossie, dans `ontology/snapshots/` : `2026-12-08-generee/` (compta et paie) et `2026-12-08-generee-avec-erp/` (les trois bases, l'état « avant certification »). Le dossier est ignoré par git : un export se relit (noms, salaires) avant d'être commité. Les deux ont été vérifiés : aucun mot de passe, aucune adresse de connexion, aucun nom, e-mail ou matricule de salarié, aucune valeur des colonnes `PII` de l'ERP.
