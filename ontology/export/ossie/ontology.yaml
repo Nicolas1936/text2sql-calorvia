@@ -1,0 +1,3313 @@
+version: 0.2.0.dev0
+name: auto_ontology_model_ontology
+description: Business concepts of the auto_ontology_model semantic model
+ontology:
+- concept: AbsenceType
+  type: EntityType
+  description: Defines the specific categories of employee absence, including their
+    codes, descriptions, and associated benefits such as employer payment and meal
+    vouchers.
+  identify_by:
+  - absence_code
+  relationships:
+  - name: absence_label
+    description: The human-readable French description of the absence type corresponding
+      to the absence code, providing a clear label for each category.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AbsenceType} has absence label {String}'
+  - name: meal_voucher
+    description: A boolean flag indicating whether meal vouchers are issued or maintained
+      for the employee during this specific type of absence.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AbsenceType} has meal voucher {Boolean}'
+  - name: absence_code
+    description: A short alphanumeric code categorizing the specific type of employee
+      absence, such as annual leave or sickness, used to identify absence records
+      in timesheets.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{AbsenceType} is identified by absence code {String}'
+  - name: paid_by_employer
+    description: A boolean flag indicating whether the employer is responsible for
+      paying the employee's salary during this specific type of absence.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AbsenceType} has paid by employer {Boolean}'
+- concept: AccountingEntry
+  type: EntityType
+  description: Header information for accounting journal entries, including identification,
+    dates, status, and source references.
+  identify_by:
+  - entry_identifier
+  relationships:
+  - name: entry_date
+    description: Records the timestamp of data entry or import in YYYY-MM-DD HH:MM:SS
+      format, tracking when the record was created.
+    roles:
+    - concept: DateTime
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingEntry} has entry date {DateTime}'
+  - name: user
+    description: Identifies the user or automated import process responsible for creating
+      or modifying the accounting journal entry.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingEntry} has user {String}'
+  - name: voucher_number
+    description: Displays the unique document number in journal-year-number format,
+      such as AN-2025-00001, identifying the specific accounting voucher.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingEntry} has voucher number {String}'
+  - name: accounting_date
+    description: Records the accounting date of the journal entry in YYYY-MM-DD format,
+      indicating when the transaction is recognized in the books.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingEntry} has accounting date {Date}'
+  - name: due_date
+    description: Indicates the payment due date for invoice-related entries in YYYY-MM-DD
+      format, specifying when the associated financial obligation matures.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingEntry} has due date {Date}'
+  - name: description
+    description: Provides a descriptive label for the accounting journal entry, summarizing
+      the nature of the transaction for user reference.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingEntry} has description {String}'
+  - name: status
+    description: Indicates the validation status of the journal entry, distinguishing
+      between final approved entries and provisional drafts.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingEntry} has status {String}'
+  - name: external_reference
+    description: Stores the external document reference, such as an ERP invoice number
+      or payroll calculation ID, linking the entry to its source.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingEntry} has external reference {String}'
+  - name: entry_identifier
+    description: Uniquely identifies the accounting journal entry header, serving
+      as the primary key for related depreciation, line items, and bank movements.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{AccountingEntry} is identified by entry identifier {Integer}'
+  - name: monthly_period
+    roles:
+    - concept: MonthlyPeriod
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingEntry} has {MonthlyPeriod}'
+  - name: accounting_journal
+    roles:
+    - concept: AccountingJournal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingEntry} has {AccountingJournal}'
+  - name: business_partner
+    roles:
+    - concept: BusinessPartner
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingEntry} has {BusinessPartner}'
+- concept: AccountingExercise
+  type: EntityType
+  description: Represents a specific accounting period or fiscal year, including its
+    start and end dates, status, and closure information.
+  identify_by:
+  - exercise_code
+  relationships:
+  - name: start_date
+    description: Specifies the first day of the accounting period in YYYY-MM-DD format.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingExercise} has start date {Date}'
+  - name: label
+    description: Provides the human-readable label for the accounting exercise, typically
+      formatted as 'Exercice' followed by the year.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingExercise} has label {String}'
+  - name: status
+    description: Indicates the current operational status of the exercise, either
+      open or closed.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingExercise} has status {String}'
+  - name: closure_date
+    description: Records the definitive closure date of the accounting period in YYYY-MM-DD
+      format.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingExercise} has closure date {Date}'
+  - name: end_date
+    description: Specifies the last day of the accounting period in YYYY-MM-DD format.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingExercise} has end date {Date}'
+  - name: exercise_code
+    description: Identifies the fiscal year using a six-digit YYMMDD format, serving
+      as the reference for associated budgets and periods.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{AccountingExercise} is identified by exercise code {String}'
+- concept: AccountingJournal
+  type: EntityType
+  description: Represents a specific accounting journal used to record financial transactions,
+    including its code, label, and type.
+  identify_by:
+  - journal_code
+  relationships:
+  - name: journal_label
+    description: Descriptive label for the accounting journal, such as 'Achats et
+      frais généraux', providing a human-readable name for the ledger.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingJournal} has journal label {String}'
+  - name: journal_type
+    description: Categorical classification of the journal, indicating its specific
+      function such as sales, purchases, financial, payroll, or opening entries.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AccountingJournal} has journal type {String}'
+  - name: journal_code
+    description: Unique identifier for the accounting journal, referenced by individual
+      journal entries to link transactions to their specific ledger.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{AccountingJournal} is identified by journal code {String}'
+- concept: AnalyticalCenter
+  type: EntityType
+  description: Represents an analytical center, such as a cost or profit center, including
+    its identification, label, location, and status.
+  identify_by:
+  - center_code
+  relationships:
+  - name: is_active
+    description: Indicates whether the analytical center is currently active or inactive.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AnalyticalCenter} has is active {Boolean}'
+  - name: label
+    description: Provides the human-readable name of the analytical center, such as
+      Finance or Human Resources.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AnalyticalCenter} has label {String}'
+  - name: site
+    description: Indicates the physical location of the analytical center, using codes
+      like NAM, SEN, GND, HRS, or LIL.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{AnalyticalCenter} has site {String}'
+  - name: center_code
+    description: Identifies the analytical center, such as a cost or profit center,
+      referenced by budgets, assets, and journal entries.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{AnalyticalCenter} is identified by center code {String}'
+- concept: BankAccount
+  type: EntityType
+  description: Represents a bank account record including its identifier, label, IBAN,
+    and currency.
+  identify_by:
+  - bank_code
+  relationships:
+  - name: iban
+    description: Stores the International Bank Account Number used to uniquely identify
+      the account for financial transactions.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankAccount} has iban {String}'
+  - name: account_label
+    description: Provides a descriptive label for the bank account, such as the bank
+      name and account type.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankAccount} has account label {String}'
+  - name: currency
+    description: Specifies the currency code, such as EUR, in which the account's
+      financial amounts are denominated.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankAccount} has currency {String}'
+  - name: bank_code
+    description: Identifies the financial journal code for the bank account, which
+      is used to link associated bank movements.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{BankAccount} is identified by bank code {String}'
+  - name: chart_of_accounts
+    roles:
+    - concept: ChartOfAccounts
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankAccount} has {ChartOfAccounts}'
+- concept: BankTransaction
+  type: EntityType
+  description: Represents a single financial movement from bank statements (CODA)
+    including reconciliation status.
+  relationships:
+  - name: amount
+    description: Represents the signed financial amount, where positive values indicate
+      money inflows and negative values indicate outflows.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankTransaction} has amount {Decimal}'
+  - name: reconciliation_status
+    description: Indicates whether the bank transaction has been reconciled with internal
+      accounting records.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankTransaction} has reconciliation status {String}'
+  - name: transaction_id
+    description: Uniquely identifies a specific bank transaction record within the
+      financial movement dataset.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankTransaction} has transaction id {Integer}'
+  - name: operation_type
+    description: Categorizes the specific nature of the bank transaction, such as
+      SEPA transfers or account fees.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankTransaction} has operation type {String}'
+  - name: counterparty_iban
+    description: Provides the International Bank Account Number of the counterparty
+      for the transaction.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankTransaction} has counterparty iban {String}'
+  - name: communication
+    description: Contains the free or structured reference text provided by the counterparty
+      for the transaction.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankTransaction} has communication {String}'
+  - name: operation_date
+    description: Records the calendar date when the bank transaction was executed,
+      formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankTransaction} has operation date {Date}'
+  - name: value_date
+    description: Indicates the effective date when the transaction amount becomes
+      available, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankTransaction} has value date {Date}'
+  - name: counterparty_name
+    description: Specifies the name of the external party involved in the financial
+      transaction.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankTransaction} has counterparty name {String}'
+  - name: accounting_entry
+    roles:
+    - concept: AccountingEntry
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankTransaction} has {AccountingEntry}'
+  - name: bank_account
+    roles:
+    - concept: BankAccount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BankTransaction} has {BankAccount}'
+- concept: BudgetLine
+  type: EntityType
+  description: Represents a specific budget entry for a given month and version, detailing
+    the allocated amount.
+  relationships:
+  - name: month
+    description: Specifies the calendar month, ranging from 1 to 12, for which the
+      budget amount applies.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BudgetLine} has month {Integer}'
+  - name: budget_identifier
+    description: Uniquely identifies a specific budget line entry within the 2026
+      budget dataset.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BudgetLine} has budget identifier {Integer}'
+  - name: budgeted_amount
+    description: Records the allocated budget amount, which is positive for both charges
+      and products.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BudgetLine} has budgeted amount {Decimal}'
+  - name: budget_version
+    description: Indicates the budget iteration, where FINAL is the only approved
+      version among V1 and V2.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BudgetLine} has budget version {String}'
+  - name: analytical_center
+    roles:
+    - concept: AnalyticalCenter
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BudgetLine} has {AnalyticalCenter}'
+  - name: accounting_exercise
+    roles:
+    - concept: AccountingExercise
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BudgetLine} has {AccountingExercise}'
+  - name: chart_of_accounts
+    roles:
+    - concept: ChartOfAccounts
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BudgetLine} has {ChartOfAccounts}'
+- concept: BusinessPartner
+  type: EntityType
+  description: Represents clients and suppliers (tiers) including their identification,
+    contact, financial, and status details.
+  identify_by:
+  - partner_id
+  relationships:
+  - name: partner_code
+    description: Alphanumeric code identifying the partner, prefixed with C for clients
+      or F for suppliers.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BusinessPartner} has partner code {String}'
+  - name: payment_terms
+    description: Payment terms agreed with the partner, such as 30 days or immediate
+      payment.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BusinessPartner} has payment terms {String}'
+  - name: iban
+    description: International Bank Account Number used to identify the partner's
+      bank account for financial transactions.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BusinessPartner} has iban {String}'
+  - name: name
+    description: The legal name of the client or supplier entity.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BusinessPartner} has name {String}'
+  - name: active
+    description: Boolean flag indicating whether the business partner is currently
+      active.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BusinessPartner} has active {Boolean}'
+  - name: country
+    description: Country of the business partner, represented by an ISO country code.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BusinessPartner} has country {String}'
+  - name: partner_id
+    description: Uniquely identifies the business partner, linking them to accounting
+      entries, fixed assets, and journal line items.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{BusinessPartner} is identified by partner id {Integer}'
+  - name: partner_type
+    description: Specifies whether the business partner is a client or a supplier.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BusinessPartner} has partner type {String}'
+  - name: vat_number
+    description: Value Added Tax number formatted as 'BE 0123.456.789' for tax identification.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BusinessPartner} has vat number {String}'
+  - name: creation_date
+    description: Date the business partner was created in the accounting software,
+      formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BusinessPartner} has creation date {Date}'
+  - name: chart_of_accounts
+    roles:
+    - concept: ChartOfAccounts
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{BusinessPartner} has {ChartOfAccounts}'
+- concept: ChartOfAccounts
+  type: EntityType
+  description: Defines the structure and attributes of the Belgian PCMN accounting
+    chart, including account numbers, labels, and classification rules.
+  identify_by:
+  - account_number
+  relationships:
+  - name: is_letterable
+    description: Indicates whether transactions on this account can be matched with
+      third-party invoices or payments for reconciliation purposes.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ChartOfAccounts} has is letterable {Boolean}'
+  - name: analytic_center_required
+    description: Determines if a specific analytical center must be assigned to every
+      transaction recorded against this account for detailed cost tracking.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ChartOfAccounts} has analytic center required {Boolean}'
+  - name: pcmn_class
+    description: Indicates the primary classification category of the account within
+      the Belgian PCMN structure, ranging from 1 to 7.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ChartOfAccounts} has pcmn class {Integer}'
+  - name: account_label
+    description: Provides the descriptive label for the accounting account, such as
+      Capital souscrit or Réserve légale, to clarify its business purpose.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ChartOfAccounts} has account label {String}'
+  - name: is_active
+    description: Indicates whether the account is currently active and available for
+      use in recording new financial transactions.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ChartOfAccounts} has is active {Boolean}'
+  - name: account_type
+    description: Specifies whether the account represents a balance sheet item, an
+      expense, or revenue, determining its financial reporting placement.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ChartOfAccounts} has account type {String}'
+  - name: account_number
+    description: Identifies the specific six-digit Belgian PCMN account number used
+      to classify financial transactions across budgets, bank accounts, and journal
+      entries.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{ChartOfAccounts} is identified by account number {String}'
+- concept: Client
+  type: EntityType
+  description: Represents a business client entity, including their identification,
+    contact details, financial terms, and account status.
+  identify_by:
+  - client_id
+  relationships:
+  - name: discount_percentage
+    description: Percentage discount rate applied to the client's purchases.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has discount percentage {Decimal}'
+  - name: client_name
+    description: Full legal name of the business client entity.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has client name {String}'
+  - name: client_id
+    description: Uniquely identifies the client, linking them to their associated
+      tariffs, codes, and invoices.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Client} is identified by client id {Integer}'
+  - name: city
+    description: City where the client is located.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has city {String}'
+  - name: region
+    description: Specific administrative region of the client, such as Wallonia or
+      Flanders.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has region {String}'
+  - name: street_address
+    description: Street address of the client's physical location.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has street address {String}'
+  - name: client_type
+    description: Business segment classification, such as institutional, distributor,
+      or promoter.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has client type {String}'
+  - name: creation_date
+    description: Date the client account was created, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has creation date {Date}'
+  - name: credit_limit
+    description: Maximum credit limit authorized for the client.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has credit limit {Decimal}'
+  - name: postal_code
+    description: Postal code associated with the client's address.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has postal code {String}'
+  - name: payment_terms
+    description: Agreed payment terms, such as 30 days free month or 30 days.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has payment terms {String}'
+  - name: country
+    description: Client's country, indicated by a two-letter ISO code.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has country {String}'
+  - name: vat_number
+    description: Client's Value Added Tax identification number.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has vat number {String}'
+  - name: client_code
+    description: Unique alphanumeric client code following the standardized format
+      CL00001.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has client code {String}'
+  - name: sales_representative
+    roles:
+    - concept: SalesRepresentative
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Client} has {SalesRepresentative}'
+- concept: CostCenter
+  type: EntityType
+  description: Centres de coût de la paie et correspondance avec la comptabilité
+  identify_by:
+  - cost_center_code
+  relationships:
+  - name: name
+    description: Provides the descriptive label for the department or functional area
+      associated with the cost center, such as Finance et comptabilité.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{CostCenter} has name {String}'
+  - name: general_ledger_cost_center
+    description: Maps the cost center to the general ledger system using alphanumeric
+      codes like NAM-DIR.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{CostCenter} has general ledger cost center {String}'
+  - name: cost_center_code
+    description: Uniquely identifies the organizational cost center, referenced by
+      departments and payslips, using numeric values like 110.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{CostCenter} is identified by cost center code {String}'
+  - name: work_site
+    roles:
+    - concept: WorkSite
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{CostCenter} has {WorkSite}'
+- concept: DailyTimesheet
+  type: EntityType
+  description: A record detailing the daily work performance, hours, and status of
+    an employee.
+  relationships:
+  - name: shift
+    description: Specifies the time-of-day shift, such as JOUR, MATIN, APREM, or NUIT,
+      assigned to the employee.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DailyTimesheet} has shift {String}'
+  - name: timesheet_id
+    description: Uniquely identifies each individual daily timesheet record within
+      the system.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DailyTimesheet} has timesheet id {Integer}'
+  - name: work_location
+    description: Indicates the physical or remote location, such as SITE or TELE,
+      where the work was performed.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DailyTimesheet} has work location {String}'
+  - name: validated
+    description: Indicates whether the timesheet entry has been approved or confirmed
+      by management using a boolean flag.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DailyTimesheet} has validated {Boolean}'
+  - name: work_date
+    description: Specifies the calendar date, formatted as YYYY-MM-DD, on which the
+      employee's work or absence occurred.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DailyTimesheet} has work date {Date}'
+  - name: absence_hours
+    description: Measures the number of hours the employee was absent from work during
+      their scheduled shift.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DailyTimesheet} has absence hours {Decimal}'
+  - name: employee_id
+    description: Identifies the specific employee whose daily work performance and
+      hours are recorded in this timesheet entry.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DailyTimesheet} has employee id {String}'
+  - name: worked_hours
+    description: Records the actual number of hours the employee spent working on
+      the specified calendar date.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DailyTimesheet} has worked hours {Decimal}'
+  - name: planned_hours
+    description: Indicates the number of hours originally scheduled or expected to
+      be worked by the employee for that specific date.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DailyTimesheet} has planned hours {Decimal}'
+  - name: overtime_hours
+    description: Quantifies the number of hours worked that exceed the standard scheduled
+      hours for the day.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DailyTimesheet} has overtime hours {Decimal}'
+  - name: absence_type
+    roles:
+    - concept: AbsenceType
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DailyTimesheet} has {AbsenceType}'
+- concept: Department
+  type: EntityType
+  description: Organizational department
+  identify_by:
+  - department_code
+  relationships:
+  - name: name
+    description: The full official French name of the department, serving as the human-readable
+      label corresponding to the department code.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Department} has name {String}'
+  - name: head_employee_id
+    description: The unique identifier for the employee who serves as the head of
+      the specific department or team.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Department} has head employee id {String}'
+  - name: department_code
+    description: A short alphanumeric code uniquely identifying each organizational
+      department, such as FIN for Finance, and referenced by contracts.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Department} is identified by department code {String}'
+  - name: work_site
+    roles:
+    - concept: WorkSite
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Department} has {WorkSite}'
+  - name: cost_center
+    roles:
+    - concept: CostCenter
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Department} has {CostCenter}'
+- concept: EmploymentContract
+  type: EntityType
+  description: Represents a specific period of an employment contract or amendment,
+    detailing its type, duration, and working conditions.
+  identify_by:
+  - contract_id
+  relationships:
+  - name: planned_end_date
+    description: Shows the originally scheduled termination date, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{EmploymentContract} has planned end date {Date}'
+  - name: employee_id
+    description: Identifies the specific employee associated with this employment
+      contract record.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{EmploymentContract} has employee id {String}'
+  - name: start_date
+    description: Indicates the calendar date the contract begins, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{EmploymentContract} has start date {Date}'
+  - name: telework_allowed
+    description: Indicates whether the employee is permitted to work remotely.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{EmploymentContract} has telework allowed {Boolean}'
+  - name: end_date
+    description: Records the actual termination date of the contract, formatted as
+      YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{EmploymentContract} has end date {Date}'
+  - name: work_regime
+    description: Represents the proportion of full-time work status as a decimal fraction.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{EmploymentContract} has work regime {Decimal}'
+  - name: shift_pattern
+    description: Designates the work schedule type, such as day, night, or rotating
+      shifts.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{EmploymentContract} has shift pattern {String}'
+  - name: contract_type
+    description: Classifies the contract as permanent (CDI) or fixed-term (CDD).
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{EmploymentContract} has contract type {String}'
+  - name: weekly_hours
+    description: Specifies the number of scheduled working hours per week.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{EmploymentContract} has weekly hours {Decimal}'
+  - name: contract_id
+    description: Uniquely identifies the specific employment contract period, serving
+      as the reference for associated payslips.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{EmploymentContract} is identified by contract id {Integer}'
+  - name: job_position
+    roles:
+    - concept: JobPosition
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{EmploymentContract} has {JobPosition}'
+  - name: department
+    roles:
+    - concept: Department
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{EmploymentContract} has {Department}'
+- concept: FixedAsset
+  type: EntityType
+  description: Registre des immobilisations
+  identify_by:
+  - asset_identifier
+  relationships:
+  - name: asset_code
+    description: A unique alphanumeric identifier for the asset, formatted as IMM
+      followed by four digits.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{FixedAsset} has asset code {String}'
+  - name: depreciation_duration_years
+    description: The number of years over which the asset is depreciated.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{FixedAsset} has depreciation duration years {Integer}'
+  - name: asset_identifier
+    description: Uniquely identifies the fixed asset record and serves as the reference
+      for associated depreciation calculations.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{FixedAsset} is identified by asset identifier {Integer}'
+  - name: acquisition_value
+    description: The original cost of the asset, or the committed amount for assets
+      currently under construction.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{FixedAsset} has acquisition value {Decimal}'
+  - name: asset_status
+    description: The current lifecycle status of the asset, indicating whether it
+      is in service, under construction, or fully amortized.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{FixedAsset} has asset status {String}'
+  - name: asset_label
+    description: The descriptive name or label assigned to the specific fixed asset.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{FixedAsset} has asset label {String}'
+  - name: service_start_date
+    description: The date the asset became operational, formatted as YYYY-MM-DD, or
+      null if the asset is still in progress.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{FixedAsset} has service start date {Date}'
+  - name: depreciation_method
+    description: The specific accounting method used to calculate the asset's depreciation.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{FixedAsset} has depreciation method {String}'
+  - name: chart_of_accounts
+    roles:
+    - concept: ChartOfAccounts
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{FixedAsset} has {ChartOfAccounts}'
+  - name: analytical_center
+    roles:
+    - concept: AnalyticalCenter
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{FixedAsset} has {AnalyticalCenter}'
+  - name: business_partner
+    roles:
+    - concept: BusinessPartner
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{FixedAsset} has {BusinessPartner}'
+- concept: GoodsReceipt
+  type: EntityType
+  description: 'Une réception de marchandises d''un fournisseur (ACH = achat, RECEP
+    = réception) pour une commande d''achat (AC_ID), sur un site (SIT_ID), avec le
+    numéro du bon de livraison du fournisseur (REC_BL_FRN). Une commande d''achat
+    peut être reçue en plusieurs fois. Ce qui manquait à une réception n''est dans
+    aucune colonne de quantité : c''est écrit en texte libre dans REC_COMMENT, comme
+    l''arrivée du solde. Les envois aux clients sont dans LOG_EXPED.'
+  identify_by:
+  - receipt_id
+  relationships:
+  - name: receipt_comment
+    description: Contains descriptive operational notes regarding the receipt, such
+      as details on refused quantities, free replacements, or missing pallets.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceipt} has receipt comment {String}'
+  - name: receipt_id
+    description: Uniquely identifies the ACH receipt record, serving as the primary
+      key for related fact and linkage tables.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{GoodsReceipt} is identified by receipt id {Integer}'
+  - name: receipt_date
+    description: Records the specific calendar date associated with the ACH receipt,
+      stored in YYYY-MM-DD format.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceipt} has receipt date {Date}'
+  - name: receipt_number
+    description: Provides the unique alphanumeric reference number for the receipt,
+      formatted as RE followed by a year and sequential digits.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceipt} has receipt number {String}'
+  - name: bill_of_lading_reference
+    description: Identifies the associated bill of lading by its reference number,
+      linking the receipt to the specific shipment.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceipt} has bill of lading reference {String}'
+  - name: purchase_order
+    roles:
+    - concept: PurchaseOrder
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceipt} has {PurchaseOrder}'
+  - name: site
+    roles:
+    - concept: Site
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceipt} has {Site}'
+- concept: GoodsReceiptLine
+  type: EntityType
+  description: 'Une ligne de réception (ACH_RECEP, terme Goods Receipt) : article
+    (ART_ID), ligne de commande d''achat (ACL_ID), numéro de lot (RL_LOT), quantité
+    reçue (RL_QTE_RECUE), quantité refusée à la réception (RL_QTE_REFUSEE) et motif
+    du refus (RL_MOTIF_REFUS). RL_QTE_RECUE est la quantité arrivée, jamais une quantité
+    manquante. Un retour au fournisseur décidé plus tard n''est pas ici : il est dans
+    STK_MVT (MVT_TYPE = ''RET'').'
+  identify_by:
+  - receipt_line_id
+  relationships:
+  - name: rejection_reason
+    description: Provides the textual reason explaining why specific items were rejected
+      upon receipt.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceiptLine} has rejection reason {String}'
+  - name: lot_code
+    description: Stores the alphanumeric batch or lot code associated with the received
+      inventory items.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceiptLine} has lot code {String}'
+  - name: receipt_line_id
+    description: Uniquely identifies each individual line item within an ACH receipt
+      record.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{GoodsReceiptLine} is identified by receipt line id {Integer}'
+  - name: received_quantity
+    description: Records the decimal quantity of items successfully accepted during
+      the inbound receipt process.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceiptLine} has received quantity {Decimal}'
+  - name: rejected_quantity
+    description: Records the decimal quantity of items rejected during the inbound
+      inspection process.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceiptLine} has rejected quantity {Decimal}'
+  - name: goods_receipt
+    roles:
+    - concept: GoodsReceipt
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceiptLine} has {GoodsReceipt}'
+  - name: product
+    roles:
+    - concept: Product
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceiptLine} has {Product}'
+  - name: purchase_order_line
+    roles:
+    - concept: PurchaseOrderLine
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{GoodsReceiptLine} has {PurchaseOrderLine}'
+- concept: HistoricalSalary
+  type: EntityType
+  description: Records the historical salary details for employees and workers, including
+    effective dates, gross amounts, hourly rates, and the reason for changes.
+  relationships:
+  - name: employee_id
+    description: Identifies the specific employee or worker associated with this historical
+      salary record.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{HistoricalSalary} has employee id {String}'
+  - name: historical_effective_date
+    description: Indicates the effective start date when this specific salary amount
+      or rate becomes active.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{HistoricalSalary} has historical effective date {Date}'
+  - name: historical_monthly_gross
+    description: Represents the total gross salary amount paid per month for salaried
+      employees.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{HistoricalSalary} has historical monthly gross {Decimal}'
+  - name: historical_salary_identifier
+    description: Uniquely identifies each historical salary record within the employee
+      compensation history.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{HistoricalSalary} has historical salary identifier {Integer}'
+  - name: historical_hourly_rate
+    description: Represents the compensation rate per hour of work for hourly workers.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{HistoricalSalary} has historical hourly rate {Decimal}'
+  - name: historical_change_reason
+    description: Specifies the business justification for the salary change, such
+      as hiring, indexation, or raise.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{HistoricalSalary} has historical change reason {String}'
+- concept: Invoice
+  type: EntityType
+  description: 'Une facture ou un avoir client (VTE = vente, FACT = facture) : FAC_TYPE
+    = ''F'' pour une facture, ''A'' pour un avoir (note de crédit). Un avoir a des
+    montants positifs, comme une facture : chiffre d''affaires net = factures moins
+    avoirs. Un avoir donne son motif (FAC_MOTIF) et renvoie le plus souvent à la facture
+    d''origine (FAC_ID_ORIG). FAC_STATUT : ''COMPTA'' = transféré en comptabilité,
+    ''EMISE'' = pas encore. Les lignes sont dans VTE_FACT_LIG.'
+  identify_by:
+  - invoice_id
+  relationships:
+  - name: invoice_number
+    description: Contains the human-readable invoice number, formatted as a string
+      like FA25-00001, assigned to the financial document.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has invoice number {String}'
+  - name: vat_amount
+    description: Represents the total Value Added Tax (VAT) calculated on the invoice.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has vat amount {Decimal}'
+  - name: invoice_date
+    description: Represents the primary issue or transaction date of the invoice,
+      formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has invoice date {Date}'
+  - name: due_date
+    description: Specifies the payment due date for the invoice, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has due date {Date}'
+  - name: invoice_type
+    description: 'Type du document : F = facture, A = avoir (note de crédit). Un avoir
+      est enregistré avec un montant POSITIF dans FAC_MT_HT : pour le chiffre d''affaires
+      net, soustraire les avoirs (FAC_TYPE = ''A'') des factures (FAC_TYPE = ''F'').'
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has invoice type {String}'
+  - name: invoice_reason
+    description: Describes the business context or reason for the invoice, such as
+      returns, price errors, or commercial gestures.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has invoice reason {String}'
+  - name: gross_amount
+    description: Represents the total invoice value including tax.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has gross amount {Decimal}'
+  - name: invoice_status
+    description: Indicates the current processing status of the invoice, such as issued
+      or accounted.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has invoice status {String}'
+  - name: invoice_id
+    description: Uniquely identifies the invoice record and serves as the reference
+      for associated expeditions, original invoices, and line items.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Invoice} is identified by invoice id {Integer}'
+  - name: vat_rate
+    description: Represents the applicable Value Added Tax (VAT) rate percentage for
+      the invoice.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has vat rate {Decimal}'
+  - name: net_amount
+    description: Montant hors taxes (HT) du document, toujours positif, y compris
+      pour un avoir. Chiffre d'affaires net HT = somme des factures (FAC_TYPE = 'F')
+      moins somme des avoirs (FAC_TYPE = 'A').
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has net amount {Decimal}'
+  - name: sales_order
+    roles:
+    - concept: SalesOrder
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has {SalesOrder}'
+  - name: invoice
+    roles:
+    - concept: Invoice
+      name: invoice
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has {Invoice:invoice}'
+  - name: client
+    roles:
+    - concept: Client
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has {Client}'
+- concept: InvoiceLine
+  type: EntityType
+  description: 'Une ligne de facture ou d''avoir client (VTE_FACT, terme Invoice)
+    : article (ART_ID), quantité (FL_QTE), prix unitaire (FL_PU), remise en pourcentage
+    (FL_REMISE_PCT) et montant HT (FL_MT_HT). Sur un avoir (VTE_FACT.FAC_TYPE = ''A''),
+    la quantité et le montant sont positifs, comme sur une facture : filtrer sur FAC_TYPE
+    pour les distinguer. LIG_ID renvoie à la ligne de commande (VTE_CDE_LIG).'
+  identify_by:
+  - line_item_id
+  relationships:
+  - name: quantity
+    description: Specifies the number of units ordered or sold for this particular
+      line item.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InvoiceLine} has quantity {Decimal}'
+  - name: total_amount
+    description: Shows the final total monetary amount for the line item after discount
+      application.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InvoiceLine} has total amount {Decimal}'
+  - name: line_number
+    description: Indicates the sequential position of the item within the specific
+      order or invoice.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InvoiceLine} has line number {Integer}'
+  - name: unit_price
+    description: Represents the base unit price of the item before any discounts are
+      applied.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InvoiceLine} has unit price {Decimal}'
+  - name: line_item_id
+    description: Uniquely identifies each specific line item record within the order
+      or invoice.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{InvoiceLine} is identified by line item id {Integer}'
+  - name: discount_percentage
+    description: Defines the percentage discount rate applied to the specific line
+      item.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InvoiceLine} has discount percentage {Decimal}'
+  - name: product
+    roles:
+    - concept: Product
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InvoiceLine} has {Product}'
+  - name: invoice
+    roles:
+    - concept: Invoice
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InvoiceLine} has {Invoice}'
+  - name: sales_order_line
+    roles:
+    - concept: SalesOrderLine
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InvoiceLine} has {SalesOrderLine}'
+- concept: JobPosition
+  type: EntityType
+  description: Represents a specific role or function within the organization, including
+    its classification, compensation level, and associated organizational unit.
+  identify_by:
+  - position_code
+  relationships:
+  - name: employment_category
+    description: Indicates the broad employment classification group, such as Employee,
+      Worker, Cadre, or Management, for the position.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JobPosition} has employment category {String}'
+  - name: job_title
+    description: Specifies the formal job title or role name, such as Director or
+      Engineer, assigned to the position.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JobPosition} has job title {String}'
+  - name: position_code
+    description: Uniquely identifies the job position using a short alphanumeric code,
+      serving as the reference for employee contracts.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{JobPosition} is identified by position code {String}'
+  - name: joint_committee
+    description: Identifies the specific joint committee or organizational unit associated
+      with the position using a numeric identifier.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JobPosition} has joint committee {String}'
+  - name: salary_class
+    description: Defines the pay grade or salary band code, such as C2 or E3, determining
+      the position's compensation level.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JobPosition} has salary class {String}'
+- concept: JournalEntryLine
+  type: EntityType
+  description: Represents a single line item within a journal entry, detailing the
+    debit or credit amount, description, and reconciliation status.
+  relationships:
+  - name: reconciliation_date
+    description: Specifies the date the line was reconciled, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JournalEntryLine} has reconciliation date {Date}'
+  - name: debit_amount
+    description: Records the positive monetary amount charged to the debit side of
+      the journal entry line.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JournalEntryLine} has debit amount {Decimal}'
+  - name: line_description
+    description: Provides the textual description explaining the nature of the specific
+      journal entry line.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JournalEntryLine} has line description {String}'
+  - name: credit_amount
+    description: Records the positive monetary amount credited to the credit side
+      of the journal entry line.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JournalEntryLine} has credit amount {Decimal}'
+  - name: line_number
+    description: Indicates the sequential position of the line item within its parent
+      journal entry.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JournalEntryLine} has line number {Integer}'
+  - name: line_identifier
+    description: Uniquely identifies a specific journal entry line item within the
+      accounting records.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JournalEntryLine} has line identifier {Integer}'
+  - name: reconciliation_code
+    description: Identifies the reconciliation code linking this line to a settled
+      invoice or payment.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JournalEntryLine} has reconciliation code {String}'
+  - name: accounting_entry
+    roles:
+    - concept: AccountingEntry
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JournalEntryLine} has {AccountingEntry}'
+  - name: analytical_center
+    roles:
+    - concept: AnalyticalCenter
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JournalEntryLine} has {AnalyticalCenter}'
+  - name: chart_of_accounts
+    roles:
+    - concept: ChartOfAccounts
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JournalEntryLine} has {ChartOfAccounts}'
+  - name: business_partner
+    roles:
+    - concept: BusinessPartner
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JournalEntryLine} has {BusinessPartner}'
+  - name: vat_rate
+    roles:
+    - concept: VatRate
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{JournalEntryLine} has {VatRate}'
+- concept: MonthlyAmortization
+  type: EntityType
+  description: Records the monthly amortization allocation for a specific fixed asset.
+  relationships:
+  - name: amortization_id
+    description: Uniquely identifies the specific monthly amortization allocation
+      record for a fixed asset.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyAmortization} has amortization id {Integer}'
+  - name: monthly_allocation_amount
+    description: Represents the monetary value of the amortization expense allocated
+      for the current month.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyAmortization} has monthly allocation amount {Decimal}'
+  - name: monthly_period
+    roles:
+    - concept: MonthlyPeriod
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyAmortization} has {MonthlyPeriod}'
+  - name: fixed_asset
+    roles:
+    - concept: FixedAsset
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyAmortization} has {FixedAsset}'
+  - name: accounting_entry
+    roles:
+    - concept: AccountingEntry
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyAmortization} has {AccountingEntry}'
+- concept: MonthlyPeriod
+  type: EntityType
+  description: Represents a monthly accounting or operational period, defined by its
+    start and end dates and current status.
+  identify_by:
+  - period_code
+  relationships:
+  - name: start_date
+    description: Specifies the first day of the monthly accounting period, formatted
+      as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyPeriod} has start date {Date}'
+  - name: period_code
+    description: Identifies the monthly period using a YYYY-MM format, serving as
+      the reference for amortization and journal entry records.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{MonthlyPeriod} is identified by period code {String}'
+  - name: status
+    description: Indicates whether the period is open for entries or closed, preventing
+      further journal entries when closed.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyPeriod} has status {String}'
+  - name: end_date
+    description: Specifies the last day of the monthly accounting period, formatted
+      as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyPeriod} has end date {Date}'
+  - name: accounting_exercise
+    roles:
+    - concept: AccountingExercise
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyPeriod} has {AccountingExercise}'
+- concept: Nomenclature
+  type: EntityType
+  description: A record defining a specific nomenclature item, including its quantity
+    and associated debit date.
+  identify_by:
+  - nomenclature_id
+  relationships:
+  - name: quantity
+    description: Represents the decimal quantity associated with the specific nomenclature
+      item.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Nomenclature} has quantity {Decimal}'
+  - name: debit_date
+    description: Indicates the debit date for the nomenclature record, formatted as
+      YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Nomenclature} has debit date {Date}'
+  - name: nomenclature_id
+    description: Uniquely identifies each specific nomenclature item record within
+      the system.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Nomenclature} is identified by nomenclature id {Integer}'
+  - name: art_id_pf
+    roles:
+    - concept: Product
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Nomenclature} has {Product}'
+  - name: art_id_comp
+    roles:
+    - concept: Product
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Nomenclature} has {Product}'
+- concept: PayrollElement
+  type: EntityType
+  description: Defines the specific components of payroll, including their classification,
+    tax implications, and associated accounting codes.
+  identify_by:
+  - element_code
+  relationships:
+  - name: gl_account
+    description: The General Ledger account code used to post the financial transaction
+      associated with this payroll element.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayrollElement} has gl account {String}'
+  - name: element_type
+    description: A classification indicating whether the payroll item is a gross gain,
+      net gain, deduction, or informational data.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayrollElement} has element type {String}'
+  - name: element_code
+    description: A unique alphanumeric identifier for specific payroll components,
+      referenced by payslip lines to link individual employee compensation details.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{PayrollElement} is identified by element code {String}'
+  - name: taxable
+    description: A boolean flag indicating whether the payroll element is subject
+      to income tax.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayrollElement} has taxable {Boolean}'
+  - name: label
+    description: A human-readable French description detailing the specific nature
+      and calculation basis of the payroll element.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayrollElement} has label {String}'
+  - name: onss_subject
+    description: A boolean flag indicating whether the payroll element is subject
+      to National Social Security Office contributions.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayrollElement} has onss subject {Boolean}'
+- concept: PayrollRun
+  type: EntityType
+  description: Represents a specific execution of the payroll calculation process,
+    including standard monthly runs and corrections, along with its scheduling, status,
+    and payment details.
+  identify_by:
+  - run_id
+  relationships:
+  - name: period_month
+    description: Indicates the specific calendar month to which the payroll calculation
+      applies, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayrollRun} has period month {Date}'
+  - name: status
+    description: Indicates the current state of the payroll run, such as whether it
+      has been closed.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayrollRun} has status {String}'
+  - name: payment_date
+    description: Specifies the scheduled date when calculated payroll amounts are
+      paid to employees, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayrollRun} has payment date {Date}'
+  - name: run_type
+    description: Categorizes the payroll execution as either a standard monthly run
+      or a correction.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayrollRun} has run type {String}'
+  - name: description
+    description: Provides a human-readable label for the payroll run, such as the
+      monthly payroll for a specific month.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayrollRun} has description {String}'
+  - name: run_date
+    description: Records the date when the payroll processing job was executed, formatted
+      as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayrollRun} has run date {Date}'
+  - name: run_id
+    description: Uniquely identifies a specific payroll execution, serving as the
+      reference for associated employee payslips.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{PayrollRun} is identified by run id {Integer}'
+- concept: Payslip
+  type: EntityType
+  description: Represents an individual employee's pay statement, detailing gross
+    earnings, social security contributions, taxes, and net pay, along with the location
+    of the associated PDF document.
+  identify_by:
+  - payslip_id
+  relationships:
+  - name: payslip_id
+    description: Uniquely identifies the specific payslip record and serves as the
+      reference point for its associated line items.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Payslip} is identified by payslip id {Integer}'
+  - name: net_amount
+    description: Represents the final take-home pay received by the employee after
+      all deductions are applied.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Payslip} has net amount {Decimal}'
+  - name: employee_social_security_contribution
+    description: Indicates the portion of social security contributions deducted directly
+      from the employee's gross pay.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Payslip} has employee social security contribution {Decimal}'
+  - name: withholding_tax
+    description: Shows the income tax amount withheld from the paycheck by the employer
+      on behalf of the employee.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Payslip} has withholding tax {Decimal}'
+  - name: gross_amount
+    description: Represents the employee's total earnings before any social security
+      contributions or taxes are deducted.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Payslip} has gross amount {Decimal}'
+  - name: employer_social_security_contribution
+    description: Indicates the additional social security contributions paid by the
+      employer on behalf of the employee.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Payslip} has employer social security contribution {Decimal}'
+  - name: taxable_amount
+    description: Specifies the income amount subject to income tax after applying
+      specific statutory deductions.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Payslip} has taxable amount {Decimal}'
+  - name: employee_id
+    description: Identifies the specific employee to whom this pay statement belongs
+      within the organization.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Payslip} has employee id {String}'
+  - name: pdf_path
+    description: Stores the file system path or URL where the digital PDF version
+      of the payslip is located.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Payslip} has pdf path {String}'
+  - name: cost_center
+    roles:
+    - concept: CostCenter
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Payslip} has {CostCenter}'
+  - name: payroll_run
+    roles:
+    - concept: PayrollRun
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Payslip} has {PayrollRun}'
+  - name: employment_contract
+    roles:
+    - concept: EmploymentContract
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Payslip} has {EmploymentContract}'
+- concept: PayslipLine
+  type: EntityType
+  description: Individual line items within a payslip, detailing specific payroll
+    components such as earnings or deductions with their quantities, rates, and total
+    amounts.
+  relationships:
+  - name: amount
+    description: Represents the total monetary value of the line item, calculated
+      as the product of quantity and rate.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayslipLine} has amount {Decimal}'
+  - name: quantity
+    description: Represents the number of units of a specific payroll component included
+      in the line item.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayslipLine} has quantity {Decimal}'
+  - name: rate
+    description: Indicates the unit price or cost per item for the specific payroll
+      component.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayslipLine} has rate {Decimal}'
+  - name: line_identifier
+    description: Uniquely identifies each individual payroll component line item within
+      a specific payslip.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayslipLine} has line identifier {Integer}'
+  - name: payroll_element
+    roles:
+    - concept: PayrollElement
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayslipLine} has {PayrollElement}'
+  - name: payslip
+    roles:
+    - concept: Payslip
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PayslipLine} has {Payslip}'
+- concept: Product
+  type: EntityType
+  description: Represents a specific product or item in the catalog, including its
+    identification, classification, pricing, inventory status, and lifecycle attributes.
+  identify_by:
+  - product_id
+  relationships:
+  - name: unit_of_measure
+    description: The unit of measure in which the product is sold or stocked, such
+      as piece or kilogram.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has unit of measure {String}'
+  - name: product_id
+    description: Uniquely identifies the product record, serving as the primary key
+      for linking to pricing, nomenclature, and receipt details.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Product} is identified by product id {Integer}'
+  - name: creation_date
+    description: The date on which the product record was created, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has creation date {Date}'
+  - name: art_poids_kg
+    description: The weight of the product expressed in kilograms.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has art poids kg {Decimal}'
+  - name: product_line
+    description: A code identifying the product line or series to which the item belongs.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has product line {String}'
+  - name: standard_price
+    description: The standard price assigned to the product.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has standard price {Decimal}'
+  - name: product_code
+    description: A short alphanumeric code that uniquely identifies a specific product
+      model within the catalog.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has product code {String}'
+  - name: packaging_quantity
+    description: The quantity of the product contained in a single packaging unit
+      or condition.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has packaging quantity {Decimal}'
+  - name: product_name
+    description: The descriptive name of the product, such as a specific heat pump
+      model.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has product name {String}'
+  - name: product_type
+    description: A classification code indicating the category or nature of the product,
+      such as component or service.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has product type {String}'
+  - name: site
+    roles:
+    - concept: Site
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has {Site}'
+  - name: supplier
+    roles:
+    - concept: Supplier
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has {Supplier}'
+  - name: product_family
+    roles:
+    - concept: ProductFamily
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has {ProductFamily}'
+- concept: ProductFamily
+  type: EntityType
+  description: A classification group for products, defining its identity, type, range,
+    and associated financial accounts.
+  identify_by:
+  - family_code
+  relationships:
+  - name: family_name
+    description: Provides the descriptive French name of the product family, such
+      as Compresseurs or Échangeurs, for clear business identification.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductFamily} has family name {String}'
+  - name: family_code
+    description: Uniquely identifies the product family using a short alphanumeric
+      code, such as ACC for Accessoires, and is referenced by individual articles.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{ProductFamily} is identified by family code {String}'
+  - name: family_type
+    description: Categorizes the product family by type using specific codes like
+      COMP, PF, or SRV to define its nature.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductFamily} has family type {String}'
+  - name: sales_account_code
+    description: Stores the sales account code associated with the product family,
+      such as 700300, for financial tracking of revenue.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductFamily} has sales account code {String}'
+  - name: product_range
+    description: Indicates the product range or tier of the family, distinguishing
+      between standard (STD) and premium (PREM) levels.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductFamily} has product range {String}'
+  - name: purchasing_account_code
+    description: Stores the purchasing account code associated with the product family,
+      such as 600000, for tracking procurement costs.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductFamily} has purchasing account code {String}'
+- concept: ProductionOrder
+  type: EntityType
+  description: A record representing a specific production order or file, tracking
+    its planning period, planned versus actual quantities, rework amounts, and current
+    status.
+  identify_by:
+  - order_id
+  relationships:
+  - name: planned_quantity
+    description: Indicates the planned or predicted quantity of items for the production
+      order.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductionOrder} has planned quantity {Integer}'
+  - name: line_version
+    description: Specifies the line or version identifier for the production order,
+      such as L1 or V2.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductionOrder} has line version {String}'
+  - name: rework_quantity
+    description: Indicates the quantity of rework or rejected items associated with
+      the production order.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductionOrder} has rework quantity {Integer}'
+  - name: order_id
+    description: Serves as the unique internal identifier for each production order
+      record.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{ProductionOrder} is identified by order id {Integer}'
+  - name: order_number
+    description: Uniquely identifies the production order using a formatted alphanumeric
+      code like OF25-0001.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductionOrder} has order number {String}'
+  - name: status
+    description: Indicates the current status of the production order, such as planned
+      or completed.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductionOrder} has status {String}'
+  - name: actual_quantity
+    description: Indicates the actual realized quantity of items produced for the
+      order.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductionOrder} has actual quantity {Integer}'
+  - name: end_date
+    description: Records the end date of the production order's planning period in
+      YYYY-MM-DD format.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductionOrder} has end date {Date}'
+  - name: start_date
+    description: Records the start date of the production order's planning period
+      in YYYY-MM-DD format.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductionOrder} has start date {Date}'
+  - name: site
+    roles:
+    - concept: Site
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductionOrder} has {Site}'
+  - name: product
+    roles:
+    - concept: Product
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductionOrder} has {Product}'
+- concept: PurchaseOrder
+  type: EntityType
+  description: Represents a purchase order record, including its unique identifier,
+    transaction date, status, and financial details.
+  identify_by:
+  - purchase_order_id
+  relationships:
+  - name: purchase_order_date
+    description: Records the primary transaction or creation date of the purchase
+      order, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrder} has purchase order date {Date}'
+  - name: purchase_order_id
+    description: Uniquely identifies the purchase order record, serving as the primary
+      key referenced by line items, facts, and receipts.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{PurchaseOrder} is identified by purchase order id {Integer}'
+  - name: previous_delivery_date
+    description: Indicates the previous delivery date linked to the purchase order,
+      formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrder} has previous delivery date {Date}'
+  - name: purchase_order_status
+    description: Describes the current status of the purchase order, such as settled
+      or sent.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrder} has purchase order status {String}'
+  - name: purchase_order_number
+    description: Contains the unique purchase order number, formatted with a 'PO-'
+      prefix, year, and sequential identifier.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrder} has purchase order number {String}'
+  - name: total_amount_excluding_tax
+    description: Represents the total amount of the purchase order excluding tax.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrder} has total amount excluding tax {Decimal}'
+  - name: supplier
+    roles:
+    - concept: Supplier
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrder} has {Supplier}'
+  - name: site
+    roles:
+    - concept: Site
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrder} has {Site}'
+- concept: PurchaseOrderLine
+  type: EntityType
+  description: 'Une ligne de commande d''achat à un fournisseur (ACH = achat, CDE
+    = commande, LIG = ligne ; ACH_CDE, terme Purchase Order) : article (ART_ID), quantité
+    commandée (ACL_QTE), quantité reçue (ACL_QTE_RECUE) et prix unitaire (ACL_PU).'
+  identify_by:
+  - line_item_id
+  relationships:
+  - name: line_number
+    description: Indicates the sequential line item index within the ACH code record.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrderLine} has line number {Integer}'
+  - name: total_quantity
+    description: Specifies the total quantity of items involved in the ACH code line
+      item transaction.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrderLine} has total quantity {Decimal}'
+  - name: recovered_quantity
+    description: Records the quantity of items recovered or received for the ACH code
+      line item.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrderLine} has recovered quantity {Decimal}'
+  - name: unit_price
+    description: Defines the unit price for the items included in the ACH code line
+      item.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrderLine} has unit price {Decimal}'
+  - name: line_item_id
+    description: Uniquely identifies the ACH code line item record and is referenced
+      by ACH receipt line items.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{PurchaseOrderLine} is identified by line item id {Integer}'
+  - name: product
+    roles:
+    - concept: Product
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrderLine} has {Product}'
+  - name: purchase_order
+    roles:
+    - concept: PurchaseOrder
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PurchaseOrderLine} has {PurchaseOrder}'
+- concept: ReferenceCode
+  type: EntityType
+  description: A generic lookup table entry defining a specific code value, its human-readable
+    label, and display order within a given category.
+  identify_by:
+  - code_type
+  - code_value
+  relationships:
+  - name: code_label
+    description: Provides the human-readable label describing the specific reference
+      code value for user display.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ReferenceCode} has code label {String}'
+  - name: display_order
+    description: Defines the integer sequence number determining the display or sorting
+      order of reference entries.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ReferenceCode} has display order {Integer}'
+  - name: code_type
+    description: Specifies the reference category, such as movement type or status
+      code, that groups the associated code values.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ReferenceCode} has code type {String}'
+  - name: code_value
+    description: Stores the specific alphanumeric identifier for a reference entry
+      within its defined category.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ReferenceCode} has code value {String}'
+- concept: SalaryScale
+  type: EntityType
+  description: Defines the minimum and maximum monthly salary ranges for a specific
+    salary class during a valid period.
+  relationships:
+  - name: minimum_monthly_salary
+    description: Records the minimum monthly salary amount, in numeric format, applicable
+      to a specific salary class during its valid period.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalaryScale} has minimum monthly salary {Decimal}'
+  - name: maximum_monthly_salary
+    description: Records the maximum monthly salary amount, in numeric format, applicable
+      to a specific salary class during its valid period.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalaryScale} has maximum monthly salary {Decimal}'
+  - name: salary_class
+    description: Identifies the employee salary grade, such as E1 or C2, for which
+      the minimum and maximum monthly salary ranges are defined.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalaryScale} has salary class {String}'
+  - name: valid_from
+    description: Specifies the start date, in YYYY-MM-DD format, from which the defined
+      salary range for a specific class becomes effective.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalaryScale} has valid from {Date}'
+- concept: SalesOrder
+  type: EntityType
+  description: 'Une commande client (VTE = vente, CDE = commande), pas une livraison
+    : les expéditions vers les clients sont dans LOG_EXPED. Statuts CDE_STATUT : SAISIE,
+    CONFIRMEE, EN_PREP, PARTIELLE, LIVREE, FACTUREE, ANNULEE. Une commande est expédiée
+    puis facturée le même jour ; elle peut être livrée en plusieurs fois.'
+  identify_by:
+  - delivery_order_id
+  relationships:
+  - name: client_reference
+    description: Stores the client reference identifier linked to the delivery order.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} has client reference {String}'
+  - name: status
+    description: Tracks the current processing status of the delivery order, such
+      as entered, confirmed, delivered, or cancelled.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} has status {String}'
+  - name: total_amount_excluding_tax
+    description: Represents the total financial amount of the delivery order excluding
+      tax.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} has total amount excluding tax {Decimal}'
+  - name: previous_delivery_date
+    description: Indicates the previous or planned delivery date for the order, formatted
+      as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} has previous delivery date {Date}'
+  - name: delivery_order_number
+    description: Stores the unique alphanumeric reference number for the delivery
+      order, formatted like CV24-05601.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} has delivery order number {String}'
+  - name: delivery_order_id
+    description: Uniquely identifies the delivery order, serving as the primary key
+      referenced by expedition logs, line items, and invoices.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{SalesOrder} is identified by delivery order id {Integer}'
+  - name: delivery_order_date
+    description: Records the specific date associated with the delivery order, formatted
+      as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} has delivery order date {Date}'
+  - name: sales_representative
+    roles:
+    - concept: SalesRepresentative
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} has {SalesRepresentative}'
+  - name: site
+    roles:
+    - concept: Site
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} has {Site}'
+  - name: client
+    roles:
+    - concept: Client
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} has {Client}'
+- concept: SalesOrderLine
+  type: EntityType
+  description: 'Une ligne de commande client (VTE_CDE, terme Sales Order) : article
+    (ART_ID), quantité commandée (LIG_QTE), quantité livrée (LIG_QTE_LIV), prix unitaire
+    (LIG_PU) et remise en pourcentage (LIG_REMISE_PCT).'
+  identify_by:
+  - line_item_id
+  relationships:
+  - name: delivered_quantity
+    description: Indicates the quantity of the product that has been delivered for
+      the line item.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has delivered quantity {Decimal}'
+  - name: ordered_quantity
+    description: Specifies the total quantity of the product ordered or invoiced for
+      the line item.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has ordered quantity {Decimal}'
+  - name: line_item_id
+    description: Uniquely identifies each specific product entry within an order or
+      invoice.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{SalesOrderLine} is identified by line item id {Integer}'
+  - name: line_number
+    description: Indicates the sequential position of the product entry within its
+      specific order or invoice.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has line number {Integer}'
+  - name: unit_price
+    description: Represents the unit price of the product before any discounts are
+      applied.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has unit price {Decimal}'
+  - name: discount_percentage
+    description: Specifies the percentage discount applied to the line item.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has discount percentage {Decimal}'
+  - name: product
+    roles:
+    - concept: Product
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has {Product}'
+  - name: sales_order
+    roles:
+    - concept: SalesOrder
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has {SalesOrder}'
+- concept: SalesRepresentative
+  type: EntityType
+  description: 'Un commercial de Calorvia (VDR = vendeur), pas un fournisseur : les
+    fournisseurs sont dans FRN_FOURNISSEUR (terme Supplier). Chaque client (CLI_CLIENT.VDR_ID)
+    et chaque commande client (VTE_CDE.VDR_ID) a son commercial. VDR_ACTIF = 1 pour
+    un commercial actif.'
+  identify_by:
+  - vendor_id
+  relationships:
+  - name: vendor_first_name
+    description: Records the first name of the vendor entity.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesRepresentative} has vendor first name {String}'
+  - name: vendor_id
+    description: Uniquely identifies the vendor, serving as the reference for associated
+      clients and codes.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{SalesRepresentative} is identified by vendor id {Integer}'
+  - name: vendor_code
+    description: Stores the unique alphanumeric code assigned to each vendor for identification
+      purposes.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesRepresentative} has vendor code {String}'
+  - name: vendor_email
+    description: Contains the vendor's email address for contact purposes.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesRepresentative} has vendor email {String}'
+  - name: vendor_matriculation_number
+    description: Stores the unique matriculation number assigned to the vendor or
+      employee.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesRepresentative} has vendor matriculation number {String}'
+  - name: vendor_zone
+    description: Categorizes the vendor by their assigned geographic zone, such as
+      WAL, VLA, FRA, KEY, or BRU.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesRepresentative} has vendor zone {String}'
+  - name: vendor_surname
+    description: Records the surname of the vendor entity.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesRepresentative} has vendor surname {String}'
+  - name: vendor_entry_date
+    description: Records the date the vendor was onboarded, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesRepresentative} has vendor entry date {Date}'
+- concept: Shipment
+  type: EntityType
+  description: 'Une expédition vers un client (LOG = logistique, EXPED = expédition),
+    c''est-à-dire un bon de livraison : ni un journal, ni une exportation. Elle livre
+    une commande client (CDE_ID), facturée le même jour (FAC_ID), part d''un site
+    (SIT_ID) avec un transporteur (TRP_ID, table LOG_TRANSP). Statuts EXP_STATUT :
+    LIVREE, EXPEDIE, INCIDENT (détail dans EXP_INCIDENT).'
+  identify_by:
+  - export_id
+  relationships:
+  - name: export_id
+    description: Uniquely identifies each export shipment record within the logistics
+      tracking system.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Shipment} is identified by export id {Integer}'
+  - name: weight_in_kilograms
+    description: Total weight of the export shipment measured in kilograms.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Shipment} has weight in kilograms {Decimal}'
+  - name: number_of_packages
+    description: Total number of packages or parcels included in the export shipment.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Shipment} has number of packages {Integer}'
+  - name: delivery_date
+    description: Specific date the export shipment was delivered, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Shipment} has delivery date {Date}'
+  - name: export_number
+    description: Alphanumeric reference number assigned to the shipment, formatted
+      like BL25-000001.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Shipment} has export number {String}'
+  - name: status
+    description: Current processing status of the export, such as delivered, incident,
+      or shipped.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Shipment} has status {String}'
+  - name: incident_description
+    description: Textual description of specific issues or delays encountered during
+      the export process.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Shipment} has incident description {String}'
+  - name: export_date
+    description: Scheduled or actual date of the export operation, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Shipment} has export date {Date}'
+  - name: sales_order
+    roles:
+    - concept: SalesOrder
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Shipment} has {SalesOrder}'
+  - name: site
+    roles:
+    - concept: Site
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Shipment} has {Site}'
+  - name: invoice
+    roles:
+    - concept: Invoice
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Shipment} has {Invoice}'
+  - name: transport_provider
+    roles:
+    - concept: TransportProvider
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Shipment} has {TransportProvider}'
+- concept: Site
+  type: EntityType
+  description: Represents a physical location or facility, such as a factory, office,
+    or warehouse, including its identification, classification, address, and operational
+    status.
+  identify_by:
+  - site_id
+  relationships:
+  - name: site_name
+    description: Specifies the full descriptive name of the facility, indicating its
+      specific function like headquarters, factory, or warehouse.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Site} has site name {String}'
+  - name: site_address
+    description: Contains the complete street address of the site, including street
+      name, number, postal code, and city details.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Site} has site address {String}'
+  - name: site_country
+    description: Indicates the national location of the site using a two-letter country
+      code, such as BE or FR.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Site} has site country {String}'
+  - name: site_city
+    description: Identifies the specific city where the physical site is located,
+      such as Namur, Seneffe, or Gent.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Site} has site city {String}'
+  - name: site_type
+    description: Classifies the site by its operational function, such as factory,
+      headquarters, office, or warehouse, using categorical labels.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Site} has site type {String}'
+  - name: site_code
+    description: Provides a short, unique alphanumeric abbreviation for the site,
+      such as NAM or SEN, used for quick identification.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Site} has site code {String}'
+  - name: site_id
+    description: Uniquely identifies the physical site, serving as the primary key
+      for related records in achievement, article, logistics, and production tables.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Site} is identified by site id {Integer}'
+  - name: site_opening_date
+    description: Records the date the site opened or became operational, formatted
+      as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Site} has site opening date {Date}'
+- concept: StockMovement
+  type: EntityType
+  description: Records the details of inventory movements, including the type, quantity,
+    date, and associated references.
+  identify_by:
+  - movement_id
+  relationships:
+  - name: lot_number
+    description: Identifies the specific batch or lot number of the items involved
+      in the movement.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockMovement} has lot number {String}'
+  - name: movement_type
+    description: Categorizes the movement by business nature, such as export, consumption,
+      initialization, transfer, or receipt.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockMovement} has movement type {String}'
+  - name: movement_id
+    description: Uniquely identifies each inventory movement record within the system.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{StockMovement} is identified by movement id {Integer}'
+  - name: movement_date
+    description: Records the specific date and time of the movement in YYYY-MM-DD
+      HH:MM:SS format.
+    roles:
+    - concept: DateTime
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockMovement} has movement date {DateTime}'
+  - name: movement_reference
+    description: Contains the reference code or document number, such as an order
+      or invoice identifier, associated with the movement.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockMovement} has movement reference {String}'
+  - name: movement_quantity
+    description: Represents the quantity of items moved, where negative values indicate
+      a decrease in stock.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockMovement} has movement quantity {Decimal}'
+  - name: user
+    description: Records the identity of the user who executed or authorized the inventory
+      movement.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockMovement} has user {String}'
+  - name: site
+    roles:
+    - concept: Site
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockMovement} has {Site}'
+  - name: product
+    roles:
+    - concept: Product
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockMovement} has {Product}'
+- concept: StockStatus
+  type: EntityType
+  description: Tracks the current inventory levels, minimum thresholds, and last movement
+    timestamps for stock items.
+  identify_by:
+  - product
+  - site
+  relationships:
+  - name: minimum_stock_threshold
+    description: Indicates the minimum stock threshold level required for the item,
+      stored as a decimal number.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockStatus} has minimum stock threshold {Decimal}'
+  - name: last_stock_movement_date
+    description: Records the date and time of the last stock movement, formatted as
+      YYYY-MM-DD HH:MM:SS.
+    roles:
+    - concept: DateTime
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockStatus} has last stock movement date {DateTime}'
+  - name: current_stock_quantity
+    description: Represents the current quantity of stock available for the item,
+      stored as a decimal number.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockStatus} has current stock quantity {Decimal}'
+  - name: site
+    roles:
+    - concept: Site
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockStatus} has {Site}'
+  - name: product
+    roles:
+    - concept: Product
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{StockStatus} has {Product}'
+- concept: Supplier
+  type: EntityType
+  description: Represents a supplier entity, including its identification, contact
+    details, tax information, and payment terms.
+  identify_by:
+  - supplier_id
+  relationships:
+  - name: payment_delay_days
+    description: Represents the payment delay in days for the supplier.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Supplier} has payment delay days {Integer}'
+  - name: supplier_code
+    description: Stores the unique alphanumeric code assigned to the supplier, formatted
+      as F followed by four digits.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Supplier} has supplier code {String}'
+  - name: creation_date
+    description: Records the date the supplier record was created, formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Supplier} has creation date {Date}'
+  - name: city
+    description: Identifies the city where the supplier is located.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Supplier} has city {String}'
+  - name: supplier_id
+    description: Uniquely identifies the supplier, linking them to purchase orders,
+      invoices, and primary article assignments.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Supplier} is identified by supplier id {Integer}'
+  - name: supplier_name
+    description: Contains the official name of the supplier entity.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Supplier} has supplier name {String}'
+  - name: payment_terms
+    description: Defines the supplier's payment terms, such as 30FM or 30J.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Supplier} has payment terms {String}'
+  - name: postal_code
+    description: Stores the postal code for the supplier's location, supporting various
+      international formats.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Supplier} has postal code {String}'
+  - name: country
+    description: Indicates the supplier's country using ISO country codes, such as
+      BE or DE.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Supplier} has country {String}'
+  - name: street_address
+    description: Specifies the street address of the supplier's location.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Supplier} has street address {String}'
+  - name: vat_number
+    description: Records the supplier's Value Added Tax identification number for
+      tax compliance.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Supplier} has vat number {String}'
+- concept: SupplierInvoice
+  type: EntityType
+  description: 'Une facture d''un fournisseur d''articles (ACH = achat, FACT = facture),
+    pas une facture client (VTE_FACT). Elle porte sur une commande d''achat (AC_ID)
+    et le plus souvent sur une réception (REC_ID) ; AF_NUM_FRN est le numéro donné
+    par le fournisseur (FRN_ID). Montants AF_MT_HT, AF_MT_TVA et AF_MT_TTC. Statuts
+    AF_STATUT : VALIDEE, A_VALIDER, BLOQUEE.'
+  identify_by:
+  - ach_fact_id
+  relationships:
+  - name: ach_fact_total_amount
+    description: Represents the total invoice amount including all taxes.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SupplierInvoice} has ach fact total amount {Decimal}'
+  - name: ach_fact_status
+    description: Indicates the current processing status of the invoice, such as validated,
+      blocked, or pending validation.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SupplierInvoice} has ach fact status {String}'
+  - name: ach_fact_comment
+    description: Contains notes or explanations regarding discrepancies, verification
+      actions, or specific details about the invoice.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SupplierInvoice} has ach fact comment {String}'
+  - name: ach_fact_tax_amount
+    description: Represents the total value-added tax amount applied to the invoice.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SupplierInvoice} has ach fact tax amount {Decimal}'
+  - name: ach_fact_net_amount
+    description: Represents the total invoice amount excluding taxes.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SupplierInvoice} has ach fact net amount {Decimal}'
+  - name: ach_fact_due_date
+    description: Indicates the scheduled payment due date for the invoice in YYYY-MM-DD
+      format.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SupplierInvoice} has ach fact due date {Date}'
+  - name: ach_fact_issue_date
+    description: Records the original issue date of the invoice in YYYY-MM-DD format.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SupplierInvoice} has ach fact issue date {Date}'
+  - name: ach_fact_id
+    description: Uniquely identifies each ACH fact record within the financial transaction
+      system.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{SupplierInvoice} is identified by ach fact id {Integer}'
+  - name: ach_fact_reference_number
+    description: Stores the unique alphanumeric reference number assigned to each
+      invoice, formatted with prefixes like PF, TM, or FX.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SupplierInvoice} has ach fact reference number {String}'
+  - name: supplier
+    roles:
+    - concept: Supplier
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SupplierInvoice} has {Supplier}'
+  - name: purchase_order
+    roles:
+    - concept: PurchaseOrder
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SupplierInvoice} has {PurchaseOrder}'
+  - name: goods_receipt
+    roles:
+    - concept: GoodsReceipt
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SupplierInvoice} has {GoodsReceipt}'
+- concept: Tariff
+  type: EntityType
+  description: A record defining a specific tariff rate, including its effective period
+    and associated notes.
+  identify_by:
+  - tariff_id
+  relationships:
+  - name: tariff_price
+    description: Represents the monetary price or rate associated with the specific
+      tariff.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Tariff} has tariff price {Decimal}'
+  - name: effective_start_date
+    description: Indicates the start date when the tariff becomes effective, formatted
+      as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Tariff} has effective start date {Date}'
+  - name: effective_end_date
+    description: Indicates the end date when the tariff expires or is no longer valid,
+      formatted as YYYY-MM-DD.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Tariff} has effective end date {Date}'
+  - name: tariff_comment
+    description: Contains descriptive notes or labels, such as the tariff year or
+      specific amendment details.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Tariff} has tariff comment {String}'
+  - name: tariff_id
+    description: Uniquely identifies each specific tariff record within the system.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Tariff} is identified by tariff id {Integer}'
+  - name: client
+    roles:
+    - concept: Client
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Tariff} has {Client}'
+  - name: product
+    roles:
+    - concept: Product
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Tariff} has {Product}'
+- concept: TransportProvider
+  type: EntityType
+  description: Represents a logistics or shipping company that provides transportation
+    services, including their identification, legal details, and operational status.
+  identify_by:
+  - transport_provider_id
+  relationships:
+  - name: transport_provider_name
+    description: Stores the full legal or commercial name of the transport provider.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{TransportProvider} has transport provider name {String}'
+  - name: vat_number
+    description: Contains the Value Added Tax (VAT) identification number for the
+      transport provider.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{TransportProvider} has vat number {String}'
+  - name: transport_provider_id
+    description: Uniquely identifies the transport provider and serves as the primary
+      key referenced by expeditions to link shipments to specific carriers.
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{TransportProvider} is identified by transport provider id {Integer}'
+  - name: transport_provider_code
+    description: Serves as a unique short alphanumeric business identifier for the
+      transport provider, such as TRARD or FLAND.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{TransportProvider} has transport provider code {String}'
+  - name: service_type
+    description: Categorizes the transport provider by their service model, such as
+      route-based or courier services.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{TransportProvider} has service type {String}'
+  - name: country
+    description: Indicates the country of registration for the transport provider
+      using a two-letter ISO code, such as BE or FR.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{TransportProvider} has country {String}'
+- concept: VatRate
+  type: EntityType
+  description: Defines the Value Added Tax (VAT) codes, their descriptions, and the
+    applicable tax rates.
+  identify_by:
+  - vat_code
+  relationships:
+  - name: description
+    description: Provides the human-readable description of the VAT code, such as
+      sales in Belgium at 21 percent.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{VatRate} has description {String}'
+  - name: rate_percentage
+    description: Specifies the applicable Value Added Tax rate as a numeric percentage
+      value, such as 21 or 0.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{VatRate} has rate percentage {Decimal}'
+  - name: vat_code
+    description: Identifies the specific VAT code applied to transaction lines, using
+      alphanumeric formats like V21 or AIC.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{VatRate} is identified by vat code {String}'
+  - name: chart_of_accounts
+    roles:
+    - concept: ChartOfAccounts
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{VatRate} has {ChartOfAccounts}'
+- concept: WorkSite
+  type: EntityType
+  description: A physical business location or facility, including its address details
+    and operational start date.
+  identify_by:
+  - site_code
+  relationships:
+  - name: street_address
+    description: The street address or industrial park name where the site is physically
+      located.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{WorkSite} has street address {String}'
+  - name: opened_on
+    description: The calendar date, in YYYY-MM-DD format, when the site became operational.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{WorkSite} has opened on {Date}'
+  - name: site_code
+    description: A unique alphanumeric code identifying the work site, referenced
+      by cost centers and departments.
+    roles:
+    - concept: String
+    multiplicity: OneToOne
+    verbalizes:
+    - '{WorkSite} is identified by site code {String}'
+  - name: postal_code
+    description: The five-digit postal code associated with the site's city.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{WorkSite} has postal code {String}'
+  - name: city
+    description: The name of the city in which the business site is situated.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{WorkSite} has city {String}'
+  - name: site_name
+    description: The official descriptive name of the facility, indicating its function
+      and location.
+    roles:
+    - concept: String
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{WorkSite} has site name {String}'

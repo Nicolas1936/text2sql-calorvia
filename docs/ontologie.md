@@ -300,6 +300,8 @@ Corrigés et certifiés le 9 décembre 2026, avec la description du terme Invoic
 
 L'ontologie générée est exportée avant toute correction, au format d'auto-ontology et au format Ossie, dans `ontology/snapshots/` : `2026-12-08-generee/` (compta et paie) et `2026-12-08-generee-avec-erp/` (les trois bases, l'état « avant certification »). Le dossier est ignoré par git : un export se relit (noms, salaires) avant d'être commité. Les deux ont été vérifiés : aucun mot de passe, aucune adresse de connexion, aucun nom, e-mail ou matricule de salarié, aucune valeur des colonnes `PII` de l'ERP.
 
+L'ontologie certifiée a été exportée de la même façon le 9 décembre 2026, avec le glossaire, qui n'est pas dans le modèle. Une fois relue, elle a été copiée dans [`ontology/export/`](../ontology/export/), qui est versionné ; sa note dit ce qu'elle contient et comment elle a été relue.
+
 ```bash
 docker exec -i auto-ontology python - > auto-ontology-model.yaml <<'EOF'
 import sys
@@ -323,6 +325,7 @@ EOF
 | [`ontology/freetds.conf`](../ontology/freetds.conf) | La connexion à l'ERP, chiffrée sans vérifier son certificat auto-signé. |
 | [`ontology/pii_corrections.py`](../ontology/pii_corrections.py) | Les corrections des étiquettes de données personnelles. |
 | [`ontology/import_comments.py`](../ontology/import_comments.py) | L'import des commentaires des bases dans le catalogue. |
+| [`ontology/export/`](../ontology/export/) | L'ontologie certifiée, exportée et relue : formats Ossie et auto-ontology, glossaire, et sa note. |
 | [`ontology/README.md`](../ontology/README.md) | Ces fichiers, où chacun agit et comment l'utiliser. |
 | [`docker-compose.yml`](../docker-compose.yml), service `t2sql-llm` | `--temp 0` et `--reasoning off`, pour les appels d'auto-ontology. |
 
@@ -332,5 +335,5 @@ EOF
 - [X] La table `employees` : laissée hors de l'ontologie (une vue si la certification en montre le besoin).
 - [X] Importer les commentaires des bases, compiler compta et paie.
 - [X] L'ERP : quatre pistes comparées, connecteur SQL Server retenu (PR #512 adaptée), lu, étiquettes corrigées, compilé.
-- [ ] Certifier avec les [questions d'exemple](exemples_questions.md) et `explore/notes.md`, en gardant des exemples avant et après correction (les 9 termes de l'ERP, les mots de Calorvia, les `employee_id` de la paie).
-- [ ] Exporter le YAML, le relire, et écrire la note qui explique les choix.
+- [X] Certifier avec les [questions d'exemple](exemples_questions.md) et `explore/notes.md`, en gardant des exemples avant et après correction (les 9 termes de l'ERP, les mots de Calorvia, les `employee_id` de la paie) : Q1 à Q11, Q12 exclue ([certification.md](certification.md)).
+- [X] Exporter le YAML, le relire, et écrire la note qui explique les choix ([`ontology/export/`](../ontology/export/README.md)).

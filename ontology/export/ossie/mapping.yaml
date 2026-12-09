@@ -1,0 +1,1481 @@
+version: 0.2.0.dev0
+name: auto_ontology_model_mapping
+description: Maps the auto_ontology_model_ontology onto the auto_ontology_model semantic
+  model
+ontology_ref:
+  name: auto_ontology_model_ontology
+  iri: ./ontology.yaml
+semantic_model_ref:
+  name: auto_ontology_model
+  iri: ./semantic_model.yaml
+concept_mappings:
+- concept: AbsenceType
+  object_mappings:
+  - expression: absence_type.absence_code
+  link_mappings:
+  - object_mapping:
+      expression: absence_type.absence_code
+    children:
+    - object_mapping:
+        concept: String
+        expression: absence_type.absence_label
+      relationship: absence_label
+    - object_mapping:
+        concept: Boolean
+        expression: absence_type.meal_voucher
+      relationship: meal_voucher
+    - object_mapping:
+        concept: Boolean
+        expression: absence_type.paid_by_employer
+      relationship: paid_by_employer
+- concept: AccountingEntry
+  object_mappings:
+  - expression: accounting_entry.entry_identifier
+  link_mappings:
+  - object_mapping:
+      expression: accounting_entry.entry_identifier
+    children:
+    - object_mapping:
+        concept: DateTime
+        expression: accounting_entry.entry_date
+      relationship: entry_date
+    - object_mapping:
+        concept: String
+        expression: accounting_entry.user
+      relationship: user
+    - object_mapping:
+        concept: String
+        expression: accounting_entry.voucher_number
+      relationship: voucher_number
+    - object_mapping:
+        concept: Date
+        expression: accounting_entry.accounting_date
+      relationship: accounting_date
+    - object_mapping:
+        concept: Date
+        expression: accounting_entry.due_date
+      relationship: due_date
+    - object_mapping:
+        concept: String
+        expression: accounting_entry.description
+      relationship: description
+    - object_mapping:
+        concept: String
+        expression: accounting_entry.status
+      relationship: status
+    - object_mapping:
+        concept: String
+        expression: accounting_entry.external_reference
+      relationship: external_reference
+    - object_mapping:
+        concept: MonthlyPeriod
+        expression: accounting_entry.code_periode
+      relationship: monthly_period
+    - object_mapping:
+        concept: AccountingJournal
+        expression: accounting_entry.code_journal
+      relationship: accounting_journal
+    - object_mapping:
+        concept: BusinessPartner
+        expression: accounting_entry.id_tiers
+      relationship: business_partner
+- concept: AccountingExercise
+  object_mappings:
+  - expression: accounting_exercise.exercise_code
+  link_mappings:
+  - object_mapping:
+      expression: accounting_exercise.exercise_code
+    children:
+    - object_mapping:
+        concept: Date
+        expression: accounting_exercise.start_date
+      relationship: start_date
+    - object_mapping:
+        concept: String
+        expression: accounting_exercise.label
+      relationship: label
+    - object_mapping:
+        concept: String
+        expression: accounting_exercise.status
+      relationship: status
+    - object_mapping:
+        concept: Date
+        expression: accounting_exercise.closure_date
+      relationship: closure_date
+    - object_mapping:
+        concept: Date
+        expression: accounting_exercise.end_date
+      relationship: end_date
+- concept: AccountingJournal
+  object_mappings:
+  - expression: accounting_journal.journal_code
+  link_mappings:
+  - object_mapping:
+      expression: accounting_journal.journal_code
+    children:
+    - object_mapping:
+        concept: String
+        expression: accounting_journal.journal_label
+      relationship: journal_label
+    - object_mapping:
+        concept: String
+        expression: accounting_journal.journal_type
+      relationship: journal_type
+- concept: AnalyticalCenter
+  object_mappings:
+  - expression: analytical_center.center_code
+  link_mappings:
+  - object_mapping:
+      expression: analytical_center.center_code
+    children:
+    - object_mapping:
+        concept: Boolean
+        expression: analytical_center.is_active
+      relationship: is_active
+    - object_mapping:
+        concept: String
+        expression: analytical_center.label
+      relationship: label
+    - object_mapping:
+        concept: String
+        expression: analytical_center.site
+      relationship: site
+- concept: BankAccount
+  object_mappings:
+  - expression: bank_account.bank_code
+  link_mappings:
+  - object_mapping:
+      expression: bank_account.bank_code
+    children:
+    - object_mapping:
+        concept: String
+        expression: bank_account.iban
+      relationship: iban
+    - object_mapping:
+        concept: String
+        expression: bank_account.account_label
+      relationship: account_label
+    - object_mapping:
+        concept: String
+        expression: bank_account.currency
+      relationship: currency
+    - object_mapping:
+        concept: ChartOfAccounts
+        expression: bank_account.numero_compte
+      relationship: chart_of_accounts
+- concept: BusinessPartner
+  object_mappings:
+  - expression: business_partner.partner_id
+  link_mappings:
+  - object_mapping:
+      expression: business_partner.partner_id
+    children:
+    - object_mapping:
+        concept: String
+        expression: business_partner.partner_code
+      relationship: partner_code
+    - object_mapping:
+        concept: String
+        expression: business_partner.payment_terms
+      relationship: payment_terms
+    - object_mapping:
+        concept: String
+        expression: business_partner.iban
+      relationship: iban
+    - object_mapping:
+        concept: String
+        expression: business_partner.name
+      relationship: name
+    - object_mapping:
+        concept: Boolean
+        expression: business_partner.active
+      relationship: active
+    - object_mapping:
+        concept: String
+        expression: business_partner.country
+      relationship: country
+    - object_mapping:
+        concept: String
+        expression: business_partner.partner_type
+      relationship: partner_type
+    - object_mapping:
+        concept: String
+        expression: business_partner.vat_number
+      relationship: vat_number
+    - object_mapping:
+        concept: Date
+        expression: business_partner.creation_date
+      relationship: creation_date
+    - object_mapping:
+        concept: ChartOfAccounts
+        expression: business_partner.compte_collectif
+      relationship: chart_of_accounts
+- concept: ChartOfAccounts
+  object_mappings:
+  - expression: chart_of_accounts.account_number
+  link_mappings:
+  - object_mapping:
+      expression: chart_of_accounts.account_number
+    children:
+    - object_mapping:
+        concept: Boolean
+        expression: chart_of_accounts.is_letterable
+      relationship: is_letterable
+    - object_mapping:
+        concept: Boolean
+        expression: chart_of_accounts.analytic_center_required
+      relationship: analytic_center_required
+    - object_mapping:
+        concept: Integer
+        expression: chart_of_accounts.pcmn_class
+      relationship: pcmn_class
+    - object_mapping:
+        concept: String
+        expression: chart_of_accounts.account_label
+      relationship: account_label
+    - object_mapping:
+        concept: Boolean
+        expression: chart_of_accounts.is_active
+      relationship: is_active
+    - object_mapping:
+        concept: String
+        expression: chart_of_accounts.account_type
+      relationship: account_type
+- concept: Client
+  object_mappings:
+  - expression: client.client_id
+  link_mappings:
+  - object_mapping:
+      expression: client.client_id
+    children:
+    - object_mapping:
+        concept: Decimal
+        expression: client.discount_percentage
+      relationship: discount_percentage
+    - object_mapping:
+        concept: String
+        expression: client.client_name
+      relationship: client_name
+    - object_mapping:
+        concept: String
+        expression: client.city
+      relationship: city
+    - object_mapping:
+        concept: String
+        expression: client.region
+      relationship: region
+    - object_mapping:
+        concept: String
+        expression: client.street_address
+      relationship: street_address
+    - object_mapping:
+        concept: String
+        expression: client.client_type
+      relationship: client_type
+    - object_mapping:
+        concept: Date
+        expression: client.creation_date
+      relationship: creation_date
+    - object_mapping:
+        concept: Decimal
+        expression: client.credit_limit
+      relationship: credit_limit
+    - object_mapping:
+        concept: String
+        expression: client.postal_code
+      relationship: postal_code
+    - object_mapping:
+        concept: String
+        expression: client.payment_terms
+      relationship: payment_terms
+    - object_mapping:
+        concept: String
+        expression: client.country
+      relationship: country
+    - object_mapping:
+        concept: String
+        expression: client.vat_number
+      relationship: vat_number
+    - object_mapping:
+        concept: String
+        expression: client.client_code
+      relationship: client_code
+    - object_mapping:
+        concept: SalesRepresentative
+        expression: client.vdr_id
+      relationship: sales_representative
+- concept: CostCenter
+  object_mappings:
+  - expression: cost_center.cost_center_code
+  link_mappings:
+  - object_mapping:
+      expression: cost_center.cost_center_code
+    children:
+    - object_mapping:
+        concept: String
+        expression: cost_center.name
+      relationship: name
+    - object_mapping:
+        concept: String
+        expression: cost_center.general_ledger_cost_center
+      relationship: general_ledger_cost_center
+    - object_mapping:
+        concept: WorkSite
+        expression: cost_center.site_code
+      relationship: work_site
+- concept: Department
+  object_mappings:
+  - expression: department.department_code
+  link_mappings:
+  - object_mapping:
+      expression: department.department_code
+    children:
+    - object_mapping:
+        concept: String
+        expression: department.name
+      relationship: name
+    - object_mapping:
+        concept: String
+        expression: department.head_employee_id
+      relationship: head_employee_id
+    - object_mapping:
+        concept: WorkSite
+        expression: department.site_code
+      relationship: work_site
+    - object_mapping:
+        concept: CostCenter
+        expression: department.cost_center_code
+      relationship: cost_center
+- concept: EmploymentContract
+  object_mappings:
+  - expression: employment_contract.contract_id
+  link_mappings:
+  - object_mapping:
+      expression: employment_contract.contract_id
+    children:
+    - object_mapping:
+        concept: Date
+        expression: employment_contract.planned_end_date
+      relationship: planned_end_date
+    - object_mapping:
+        concept: String
+        expression: employment_contract.employee_id
+      relationship: employee_id
+    - object_mapping:
+        concept: Date
+        expression: employment_contract.start_date
+      relationship: start_date
+    - object_mapping:
+        concept: Boolean
+        expression: employment_contract.telework_allowed
+      relationship: telework_allowed
+    - object_mapping:
+        concept: Date
+        expression: employment_contract.end_date
+      relationship: end_date
+    - object_mapping:
+        concept: Decimal
+        expression: employment_contract.work_regime
+      relationship: work_regime
+    - object_mapping:
+        concept: String
+        expression: employment_contract.shift_pattern
+      relationship: shift_pattern
+    - object_mapping:
+        concept: String
+        expression: employment_contract.contract_type
+      relationship: contract_type
+    - object_mapping:
+        concept: Decimal
+        expression: employment_contract.weekly_hours
+      relationship: weekly_hours
+    - object_mapping:
+        concept: JobPosition
+        expression: employment_contract.position_code
+      relationship: job_position
+    - object_mapping:
+        concept: Department
+        expression: employment_contract.department_code
+      relationship: department
+- concept: FixedAsset
+  object_mappings:
+  - expression: fixed_asset.asset_identifier
+  link_mappings:
+  - object_mapping:
+      expression: fixed_asset.asset_identifier
+    children:
+    - object_mapping:
+        concept: String
+        expression: fixed_asset.asset_code
+      relationship: asset_code
+    - object_mapping:
+        concept: Integer
+        expression: fixed_asset.depreciation_duration_years
+      relationship: depreciation_duration_years
+    - object_mapping:
+        concept: Decimal
+        expression: fixed_asset.acquisition_value
+      relationship: acquisition_value
+    - object_mapping:
+        concept: String
+        expression: fixed_asset.asset_status
+      relationship: asset_status
+    - object_mapping:
+        concept: String
+        expression: fixed_asset.asset_label
+      relationship: asset_label
+    - object_mapping:
+        concept: Date
+        expression: fixed_asset.service_start_date
+      relationship: service_start_date
+    - object_mapping:
+        concept: String
+        expression: fixed_asset.depreciation_method
+      relationship: depreciation_method
+    - object_mapping:
+        concept: ChartOfAccounts
+        expression: fixed_asset.numero_compte
+      relationship: chart_of_accounts
+    - object_mapping:
+        concept: AnalyticalCenter
+        expression: fixed_asset.code_centre
+      relationship: analytical_center
+    - object_mapping:
+        concept: BusinessPartner
+        expression: fixed_asset.id_tiers_fournisseur
+      relationship: business_partner
+- concept: GoodsReceipt
+  object_mappings:
+  - expression: goods_receipt.receipt_id
+  link_mappings:
+  - object_mapping:
+      expression: goods_receipt.receipt_id
+    children:
+    - object_mapping:
+        concept: String
+        expression: goods_receipt.receipt_comment
+      relationship: receipt_comment
+    - object_mapping:
+        concept: Date
+        expression: goods_receipt.receipt_date
+      relationship: receipt_date
+    - object_mapping:
+        concept: String
+        expression: goods_receipt.receipt_number
+      relationship: receipt_number
+    - object_mapping:
+        concept: String
+        expression: goods_receipt.bill_of_lading_reference
+      relationship: bill_of_lading_reference
+    - object_mapping:
+        concept: PurchaseOrder
+        expression: goods_receipt.ac_id
+      relationship: purchase_order
+    - object_mapping:
+        concept: Site
+        expression: goods_receipt.sit_id
+      relationship: site
+- concept: GoodsReceiptLine
+  object_mappings:
+  - expression: goods_receipt_line.receipt_line_id
+  link_mappings:
+  - object_mapping:
+      expression: goods_receipt_line.receipt_line_id
+    children:
+    - object_mapping:
+        concept: String
+        expression: goods_receipt_line.rejection_reason
+      relationship: rejection_reason
+    - object_mapping:
+        concept: String
+        expression: goods_receipt_line.lot_code
+      relationship: lot_code
+    - object_mapping:
+        concept: Decimal
+        expression: goods_receipt_line.received_quantity
+      relationship: received_quantity
+    - object_mapping:
+        concept: Decimal
+        expression: goods_receipt_line.rejected_quantity
+      relationship: rejected_quantity
+    - object_mapping:
+        concept: GoodsReceipt
+        expression: goods_receipt_line.rec_id
+      relationship: goods_receipt
+    - object_mapping:
+        concept: Product
+        expression: goods_receipt_line.art_id
+      relationship: product
+    - object_mapping:
+        concept: PurchaseOrderLine
+        expression: goods_receipt_line.acl_id
+      relationship: purchase_order_line
+- concept: Invoice
+  object_mappings:
+  - expression: invoice.invoice_id
+  link_mappings:
+  - object_mapping:
+      expression: invoice.invoice_id
+    children:
+    - object_mapping:
+        concept: String
+        expression: invoice.invoice_number
+      relationship: invoice_number
+    - object_mapping:
+        concept: Decimal
+        expression: invoice.vat_amount
+      relationship: vat_amount
+    - object_mapping:
+        concept: Date
+        expression: invoice.invoice_date
+      relationship: invoice_date
+    - object_mapping:
+        concept: Date
+        expression: invoice.due_date
+      relationship: due_date
+    - object_mapping:
+        concept: String
+        expression: invoice.invoice_type
+      relationship: invoice_type
+    - object_mapping:
+        concept: String
+        expression: invoice.invoice_reason
+      relationship: invoice_reason
+    - object_mapping:
+        concept: Decimal
+        expression: invoice.gross_amount
+      relationship: gross_amount
+    - object_mapping:
+        concept: String
+        expression: invoice.invoice_status
+      relationship: invoice_status
+    - object_mapping:
+        concept: Decimal
+        expression: invoice.vat_rate
+      relationship: vat_rate
+    - object_mapping:
+        concept: Decimal
+        expression: invoice.net_amount
+      relationship: net_amount
+    - object_mapping:
+        concept: SalesOrder
+        expression: invoice.cde_id
+      relationship: sales_order
+    - object_mapping:
+        concept: Invoice
+        expression: invoice.fac_id_orig
+      relationship: invoice
+    - object_mapping:
+        concept: Client
+        expression: invoice.cli_id
+      relationship: client
+- concept: InvoiceLine
+  object_mappings:
+  - expression: invoice_line.line_item_id
+  link_mappings:
+  - object_mapping:
+      expression: invoice_line.line_item_id
+    children:
+    - object_mapping:
+        concept: Decimal
+        expression: invoice_line.quantity
+      relationship: quantity
+    - object_mapping:
+        concept: Decimal
+        expression: invoice_line.total_amount
+      relationship: total_amount
+    - object_mapping:
+        concept: Integer
+        expression: invoice_line.line_number
+      relationship: line_number
+    - object_mapping:
+        concept: Decimal
+        expression: invoice_line.unit_price
+      relationship: unit_price
+    - object_mapping:
+        concept: Decimal
+        expression: invoice_line.discount_percentage
+      relationship: discount_percentage
+    - object_mapping:
+        concept: Product
+        expression: invoice_line.art_id
+      relationship: product
+    - object_mapping:
+        concept: Invoice
+        expression: invoice_line.fac_id
+      relationship: invoice
+    - object_mapping:
+        concept: SalesOrderLine
+        expression: invoice_line.lig_id
+      relationship: sales_order_line
+- concept: JobPosition
+  object_mappings:
+  - expression: job_position.position_code
+  link_mappings:
+  - object_mapping:
+      expression: job_position.position_code
+    children:
+    - object_mapping:
+        concept: String
+        expression: job_position.employment_category
+      relationship: employment_category
+    - object_mapping:
+        concept: String
+        expression: job_position.job_title
+      relationship: job_title
+    - object_mapping:
+        concept: String
+        expression: job_position.joint_committee
+      relationship: joint_committee
+    - object_mapping:
+        concept: String
+        expression: job_position.salary_class
+      relationship: salary_class
+- concept: MonthlyPeriod
+  object_mappings:
+  - expression: monthly_period.period_code
+  link_mappings:
+  - object_mapping:
+      expression: monthly_period.period_code
+    children:
+    - object_mapping:
+        concept: Date
+        expression: monthly_period.start_date
+      relationship: start_date
+    - object_mapping:
+        concept: String
+        expression: monthly_period.status
+      relationship: status
+    - object_mapping:
+        concept: Date
+        expression: monthly_period.end_date
+      relationship: end_date
+    - object_mapping:
+        concept: AccountingExercise
+        expression: monthly_period.code_exercice
+      relationship: accounting_exercise
+- concept: Nomenclature
+  object_mappings:
+  - expression: nomenclature.nomenclature_id
+  link_mappings:
+  - object_mapping:
+      expression: nomenclature.nomenclature_id
+    children:
+    - object_mapping:
+        concept: Decimal
+        expression: nomenclature.quantity
+      relationship: quantity
+    - object_mapping:
+        concept: Date
+        expression: nomenclature.debit_date
+      relationship: debit_date
+    - object_mapping:
+        concept: Product
+        expression: nomenclature.art_id_pf
+      relationship: art_id_pf
+    - object_mapping:
+        concept: Product
+        expression: nomenclature.art_id_comp
+      relationship: art_id_comp
+- concept: PayrollElement
+  object_mappings:
+  - expression: payroll_element.element_code
+  link_mappings:
+  - object_mapping:
+      expression: payroll_element.element_code
+    children:
+    - object_mapping:
+        concept: String
+        expression: payroll_element.gl_account
+      relationship: gl_account
+    - object_mapping:
+        concept: String
+        expression: payroll_element.element_type
+      relationship: element_type
+    - object_mapping:
+        concept: Boolean
+        expression: payroll_element.taxable
+      relationship: taxable
+    - object_mapping:
+        concept: String
+        expression: payroll_element.label
+      relationship: label
+    - object_mapping:
+        concept: Boolean
+        expression: payroll_element.onss_subject
+      relationship: onss_subject
+- concept: PayrollRun
+  object_mappings:
+  - expression: payroll_run.run_id
+  link_mappings:
+  - object_mapping:
+      expression: payroll_run.run_id
+    children:
+    - object_mapping:
+        concept: Date
+        expression: payroll_run.period_month
+      relationship: period_month
+    - object_mapping:
+        concept: String
+        expression: payroll_run.status
+      relationship: status
+    - object_mapping:
+        concept: Date
+        expression: payroll_run.payment_date
+      relationship: payment_date
+    - object_mapping:
+        concept: String
+        expression: payroll_run.run_type
+      relationship: run_type
+    - object_mapping:
+        concept: String
+        expression: payroll_run.description
+      relationship: description
+    - object_mapping:
+        concept: Date
+        expression: payroll_run.run_date
+      relationship: run_date
+- concept: Payslip
+  object_mappings:
+  - expression: payslip.payslip_id
+  link_mappings:
+  - object_mapping:
+      expression: payslip.payslip_id
+    children:
+    - object_mapping:
+        concept: Decimal
+        expression: payslip.net_amount
+      relationship: net_amount
+    - object_mapping:
+        concept: Decimal
+        expression: payslip.employee_social_security_contribution
+      relationship: employee_social_security_contribution
+    - object_mapping:
+        concept: Decimal
+        expression: payslip.withholding_tax
+      relationship: withholding_tax
+    - object_mapping:
+        concept: Decimal
+        expression: payslip.gross_amount
+      relationship: gross_amount
+    - object_mapping:
+        concept: Decimal
+        expression: payslip.employer_social_security_contribution
+      relationship: employer_social_security_contribution
+    - object_mapping:
+        concept: Decimal
+        expression: payslip.taxable_amount
+      relationship: taxable_amount
+    - object_mapping:
+        concept: String
+        expression: payslip.employee_id
+      relationship: employee_id
+    - object_mapping:
+        concept: String
+        expression: payslip.pdf_path
+      relationship: pdf_path
+    - object_mapping:
+        concept: CostCenter
+        expression: payslip.cost_center_code
+      relationship: cost_center
+    - object_mapping:
+        concept: PayrollRun
+        expression: payslip.run_id
+      relationship: payroll_run
+    - object_mapping:
+        concept: EmploymentContract
+        expression: payslip.contract_id
+      relationship: employment_contract
+- concept: Product
+  object_mappings:
+  - expression: product.product_id
+  link_mappings:
+  - object_mapping:
+      expression: product.product_id
+    children:
+    - object_mapping:
+        concept: String
+        expression: product.unit_of_measure
+      relationship: unit_of_measure
+    - object_mapping:
+        concept: Date
+        expression: product.creation_date
+      relationship: creation_date
+    - object_mapping:
+        concept: Decimal
+        expression: product.art_poids_kg
+      relationship: art_poids_kg
+    - object_mapping:
+        concept: String
+        expression: product.product_line
+      relationship: product_line
+    - object_mapping:
+        concept: Decimal
+        expression: product.standard_price
+      relationship: standard_price
+    - object_mapping:
+        concept: String
+        expression: product.product_code
+      relationship: product_code
+    - object_mapping:
+        concept: Decimal
+        expression: product.packaging_quantity
+      relationship: packaging_quantity
+    - object_mapping:
+        concept: String
+        expression: product.product_name
+      relationship: product_name
+    - object_mapping:
+        concept: String
+        expression: product.product_type
+      relationship: product_type
+    - object_mapping:
+        concept: Site
+        expression: product.sit_id_prod
+      relationship: site
+    - object_mapping:
+        concept: Supplier
+        expression: product.frn_id_princ
+      relationship: supplier
+    - object_mapping:
+        concept: ProductFamily
+        expression: product.fam_code
+      relationship: product_family
+- concept: ProductFamily
+  object_mappings:
+  - expression: product_family.family_code
+  link_mappings:
+  - object_mapping:
+      expression: product_family.family_code
+    children:
+    - object_mapping:
+        concept: String
+        expression: product_family.family_name
+      relationship: family_name
+    - object_mapping:
+        concept: String
+        expression: product_family.family_type
+      relationship: family_type
+    - object_mapping:
+        concept: String
+        expression: product_family.sales_account_code
+      relationship: sales_account_code
+    - object_mapping:
+        concept: String
+        expression: product_family.product_range
+      relationship: product_range
+    - object_mapping:
+        concept: String
+        expression: product_family.purchasing_account_code
+      relationship: purchasing_account_code
+- concept: ProductionOrder
+  object_mappings:
+  - expression: production_order.order_id
+  link_mappings:
+  - object_mapping:
+      expression: production_order.order_id
+    children:
+    - object_mapping:
+        concept: Integer
+        expression: production_order.planned_quantity
+      relationship: planned_quantity
+    - object_mapping:
+        concept: String
+        expression: production_order.line_version
+      relationship: line_version
+    - object_mapping:
+        concept: Integer
+        expression: production_order.rework_quantity
+      relationship: rework_quantity
+    - object_mapping:
+        concept: String
+        expression: production_order.order_number
+      relationship: order_number
+    - object_mapping:
+        concept: String
+        expression: production_order.status
+      relationship: status
+    - object_mapping:
+        concept: Integer
+        expression: production_order.actual_quantity
+      relationship: actual_quantity
+    - object_mapping:
+        concept: Date
+        expression: production_order.end_date
+      relationship: end_date
+    - object_mapping:
+        concept: Date
+        expression: production_order.start_date
+      relationship: start_date
+    - object_mapping:
+        concept: Site
+        expression: production_order.sit_id
+      relationship: site
+    - object_mapping:
+        concept: Product
+        expression: production_order.art_id
+      relationship: product
+- concept: PurchaseOrder
+  object_mappings:
+  - expression: purchase_order.purchase_order_id
+  link_mappings:
+  - object_mapping:
+      expression: purchase_order.purchase_order_id
+    children:
+    - object_mapping:
+        concept: Date
+        expression: purchase_order.purchase_order_date
+      relationship: purchase_order_date
+    - object_mapping:
+        concept: Date
+        expression: purchase_order.previous_delivery_date
+      relationship: previous_delivery_date
+    - object_mapping:
+        concept: String
+        expression: purchase_order.purchase_order_status
+      relationship: purchase_order_status
+    - object_mapping:
+        concept: String
+        expression: purchase_order.purchase_order_number
+      relationship: purchase_order_number
+    - object_mapping:
+        concept: Decimal
+        expression: purchase_order.total_amount_excluding_tax
+      relationship: total_amount_excluding_tax
+    - object_mapping:
+        concept: Supplier
+        expression: purchase_order.frn_id
+      relationship: supplier
+    - object_mapping:
+        concept: Site
+        expression: purchase_order.sit_id
+      relationship: site
+- concept: PurchaseOrderLine
+  object_mappings:
+  - expression: purchase_order_line.line_item_id
+  link_mappings:
+  - object_mapping:
+      expression: purchase_order_line.line_item_id
+    children:
+    - object_mapping:
+        concept: Integer
+        expression: purchase_order_line.line_number
+      relationship: line_number
+    - object_mapping:
+        concept: Decimal
+        expression: purchase_order_line.total_quantity
+      relationship: total_quantity
+    - object_mapping:
+        concept: Decimal
+        expression: purchase_order_line.recovered_quantity
+      relationship: recovered_quantity
+    - object_mapping:
+        concept: Decimal
+        expression: purchase_order_line.unit_price
+      relationship: unit_price
+    - object_mapping:
+        concept: Product
+        expression: purchase_order_line.art_id
+      relationship: product
+    - object_mapping:
+        concept: PurchaseOrder
+        expression: purchase_order_line.ac_id
+      relationship: purchase_order
+- concept: ReferenceCode
+  object_mappings:
+  - referent_mappings:
+    - relationship: code_type
+      expression: reference_code.code_type
+    - relationship: code_value
+      expression: reference_code.code_value
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: code_type
+        expression: reference_code.code_type
+      - relationship: code_value
+        expression: reference_code.code_value
+    children:
+    - object_mapping:
+        concept: String
+        expression: reference_code.code_label
+      relationship: code_label
+    - object_mapping:
+        concept: Integer
+        expression: reference_code.display_order
+      relationship: display_order
+- concept: SalesOrder
+  object_mappings:
+  - expression: sales_order.delivery_order_id
+  link_mappings:
+  - object_mapping:
+      expression: sales_order.delivery_order_id
+    children:
+    - object_mapping:
+        concept: String
+        expression: sales_order.client_reference
+      relationship: client_reference
+    - object_mapping:
+        concept: String
+        expression: sales_order.status
+      relationship: status
+    - object_mapping:
+        concept: Decimal
+        expression: sales_order.total_amount_excluding_tax
+      relationship: total_amount_excluding_tax
+    - object_mapping:
+        concept: Date
+        expression: sales_order.previous_delivery_date
+      relationship: previous_delivery_date
+    - object_mapping:
+        concept: String
+        expression: sales_order.delivery_order_number
+      relationship: delivery_order_number
+    - object_mapping:
+        concept: Date
+        expression: sales_order.delivery_order_date
+      relationship: delivery_order_date
+    - object_mapping:
+        concept: SalesRepresentative
+        expression: sales_order.vdr_id
+      relationship: sales_representative
+    - object_mapping:
+        concept: Site
+        expression: sales_order.sit_id_exp
+      relationship: site
+    - object_mapping:
+        concept: Client
+        expression: sales_order.cli_id
+      relationship: client
+- concept: SalesOrderLine
+  object_mappings:
+  - expression: sales_order_line.line_item_id
+  link_mappings:
+  - object_mapping:
+      expression: sales_order_line.line_item_id
+    children:
+    - object_mapping:
+        concept: Decimal
+        expression: sales_order_line.delivered_quantity
+      relationship: delivered_quantity
+    - object_mapping:
+        concept: Decimal
+        expression: sales_order_line.ordered_quantity
+      relationship: ordered_quantity
+    - object_mapping:
+        concept: Integer
+        expression: sales_order_line.line_number
+      relationship: line_number
+    - object_mapping:
+        concept: Decimal
+        expression: sales_order_line.unit_price
+      relationship: unit_price
+    - object_mapping:
+        concept: Decimal
+        expression: sales_order_line.discount_percentage
+      relationship: discount_percentage
+    - object_mapping:
+        concept: Product
+        expression: sales_order_line.art_id
+      relationship: product
+    - object_mapping:
+        concept: SalesOrder
+        expression: sales_order_line.cde_id
+      relationship: sales_order
+- concept: SalesRepresentative
+  object_mappings:
+  - expression: sales_representative.vendor_id
+  link_mappings:
+  - object_mapping:
+      expression: sales_representative.vendor_id
+    children:
+    - object_mapping:
+        concept: String
+        expression: sales_representative.vendor_first_name
+      relationship: vendor_first_name
+    - object_mapping:
+        concept: String
+        expression: sales_representative.vendor_code
+      relationship: vendor_code
+    - object_mapping:
+        concept: String
+        expression: sales_representative.vendor_email
+      relationship: vendor_email
+    - object_mapping:
+        concept: String
+        expression: sales_representative.vendor_matriculation_number
+      relationship: vendor_matriculation_number
+    - object_mapping:
+        concept: String
+        expression: sales_representative.vendor_zone
+      relationship: vendor_zone
+    - object_mapping:
+        concept: String
+        expression: sales_representative.vendor_surname
+      relationship: vendor_surname
+    - object_mapping:
+        concept: Date
+        expression: sales_representative.vendor_entry_date
+      relationship: vendor_entry_date
+- concept: Shipment
+  object_mappings:
+  - expression: shipment.export_id
+  link_mappings:
+  - object_mapping:
+      expression: shipment.export_id
+    children:
+    - object_mapping:
+        concept: Decimal
+        expression: shipment.weight_in_kilograms
+      relationship: weight_in_kilograms
+    - object_mapping:
+        concept: Integer
+        expression: shipment.number_of_packages
+      relationship: number_of_packages
+    - object_mapping:
+        concept: Date
+        expression: shipment.delivery_date
+      relationship: delivery_date
+    - object_mapping:
+        concept: String
+        expression: shipment.export_number
+      relationship: export_number
+    - object_mapping:
+        concept: String
+        expression: shipment.status
+      relationship: status
+    - object_mapping:
+        concept: String
+        expression: shipment.incident_description
+      relationship: incident_description
+    - object_mapping:
+        concept: Date
+        expression: shipment.export_date
+      relationship: export_date
+    - object_mapping:
+        concept: SalesOrder
+        expression: shipment.cde_id
+      relationship: sales_order
+    - object_mapping:
+        concept: Site
+        expression: shipment.sit_id
+      relationship: site
+    - object_mapping:
+        concept: Invoice
+        expression: shipment.fac_id
+      relationship: invoice
+    - object_mapping:
+        concept: TransportProvider
+        expression: shipment.trp_id
+      relationship: transport_provider
+- concept: Site
+  object_mappings:
+  - expression: site.site_id
+  link_mappings:
+  - object_mapping:
+      expression: site.site_id
+    children:
+    - object_mapping:
+        concept: String
+        expression: site.site_name
+      relationship: site_name
+    - object_mapping:
+        concept: String
+        expression: site.site_address
+      relationship: site_address
+    - object_mapping:
+        concept: String
+        expression: site.site_country
+      relationship: site_country
+    - object_mapping:
+        concept: String
+        expression: site.site_city
+      relationship: site_city
+    - object_mapping:
+        concept: String
+        expression: site.site_type
+      relationship: site_type
+    - object_mapping:
+        concept: String
+        expression: site.site_code
+      relationship: site_code
+    - object_mapping:
+        concept: Date
+        expression: site.site_opening_date
+      relationship: site_opening_date
+- concept: StockMovement
+  object_mappings:
+  - expression: stock_movement.movement_id
+  link_mappings:
+  - object_mapping:
+      expression: stock_movement.movement_id
+    children:
+    - object_mapping:
+        concept: String
+        expression: stock_movement.lot_number
+      relationship: lot_number
+    - object_mapping:
+        concept: String
+        expression: stock_movement.movement_type
+      relationship: movement_type
+    - object_mapping:
+        concept: DateTime
+        expression: stock_movement.movement_date
+      relationship: movement_date
+    - object_mapping:
+        concept: String
+        expression: stock_movement.movement_reference
+      relationship: movement_reference
+    - object_mapping:
+        concept: Decimal
+        expression: stock_movement.movement_quantity
+      relationship: movement_quantity
+    - object_mapping:
+        concept: String
+        expression: stock_movement.user
+      relationship: user
+    - object_mapping:
+        concept: Site
+        expression: stock_movement.sit_id
+      relationship: site
+    - object_mapping:
+        concept: Product
+        expression: stock_movement.art_id
+      relationship: product
+- concept: StockStatus
+  object_mappings:
+  - referent_mappings:
+    - relationship: product
+      referent_mappings:
+      - relationship: product_id
+        expression: stock_status.art_id
+    - relationship: site
+      referent_mappings:
+      - relationship: site_id
+        expression: stock_status.sit_id
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: product
+        referent_mappings:
+        - relationship: product_id
+          expression: stock_status.art_id
+      - relationship: site
+        referent_mappings:
+        - relationship: site_id
+          expression: stock_status.sit_id
+    children:
+    - object_mapping:
+        concept: Decimal
+        expression: stock_status.minimum_stock_threshold
+      relationship: minimum_stock_threshold
+    - object_mapping:
+        concept: DateTime
+        expression: stock_status.last_stock_movement_date
+      relationship: last_stock_movement_date
+    - object_mapping:
+        concept: Decimal
+        expression: stock_status.current_stock_quantity
+      relationship: current_stock_quantity
+- concept: Supplier
+  object_mappings:
+  - expression: supplier.supplier_id
+  link_mappings:
+  - object_mapping:
+      expression: supplier.supplier_id
+    children:
+    - object_mapping:
+        concept: Integer
+        expression: supplier.payment_delay_days
+      relationship: payment_delay_days
+    - object_mapping:
+        concept: String
+        expression: supplier.supplier_code
+      relationship: supplier_code
+    - object_mapping:
+        concept: Date
+        expression: supplier.creation_date
+      relationship: creation_date
+    - object_mapping:
+        concept: String
+        expression: supplier.city
+      relationship: city
+    - object_mapping:
+        concept: String
+        expression: supplier.supplier_name
+      relationship: supplier_name
+    - object_mapping:
+        concept: String
+        expression: supplier.payment_terms
+      relationship: payment_terms
+    - object_mapping:
+        concept: String
+        expression: supplier.postal_code
+      relationship: postal_code
+    - object_mapping:
+        concept: String
+        expression: supplier.country
+      relationship: country
+    - object_mapping:
+        concept: String
+        expression: supplier.street_address
+      relationship: street_address
+    - object_mapping:
+        concept: String
+        expression: supplier.vat_number
+      relationship: vat_number
+- concept: SupplierInvoice
+  object_mappings:
+  - expression: supplier_invoice.ach_fact_id
+  link_mappings:
+  - object_mapping:
+      expression: supplier_invoice.ach_fact_id
+    children:
+    - object_mapping:
+        concept: Decimal
+        expression: supplier_invoice.ach_fact_total_amount
+      relationship: ach_fact_total_amount
+    - object_mapping:
+        concept: String
+        expression: supplier_invoice.ach_fact_status
+      relationship: ach_fact_status
+    - object_mapping:
+        concept: String
+        expression: supplier_invoice.ach_fact_comment
+      relationship: ach_fact_comment
+    - object_mapping:
+        concept: Decimal
+        expression: supplier_invoice.ach_fact_tax_amount
+      relationship: ach_fact_tax_amount
+    - object_mapping:
+        concept: Decimal
+        expression: supplier_invoice.ach_fact_net_amount
+      relationship: ach_fact_net_amount
+    - object_mapping:
+        concept: Date
+        expression: supplier_invoice.ach_fact_due_date
+      relationship: ach_fact_due_date
+    - object_mapping:
+        concept: Date
+        expression: supplier_invoice.ach_fact_issue_date
+      relationship: ach_fact_issue_date
+    - object_mapping:
+        concept: String
+        expression: supplier_invoice.ach_fact_reference_number
+      relationship: ach_fact_reference_number
+    - object_mapping:
+        concept: Supplier
+        expression: supplier_invoice.frn_id
+      relationship: supplier
+    - object_mapping:
+        concept: PurchaseOrder
+        expression: supplier_invoice.ac_id
+      relationship: purchase_order
+    - object_mapping:
+        concept: GoodsReceipt
+        expression: supplier_invoice.rec_id
+      relationship: goods_receipt
+- concept: Tariff
+  object_mappings:
+  - expression: tariff.tariff_id
+  link_mappings:
+  - object_mapping:
+      expression: tariff.tariff_id
+    children:
+    - object_mapping:
+        concept: Decimal
+        expression: tariff.tariff_price
+      relationship: tariff_price
+    - object_mapping:
+        concept: Date
+        expression: tariff.effective_start_date
+      relationship: effective_start_date
+    - object_mapping:
+        concept: Date
+        expression: tariff.effective_end_date
+      relationship: effective_end_date
+    - object_mapping:
+        concept: String
+        expression: tariff.tariff_comment
+      relationship: tariff_comment
+    - object_mapping:
+        concept: Client
+        expression: tariff.cli_id
+      relationship: client
+    - object_mapping:
+        concept: Product
+        expression: tariff.art_id
+      relationship: product
+- concept: TransportProvider
+  object_mappings:
+  - expression: transport_provider.transport_provider_id
+  link_mappings:
+  - object_mapping:
+      expression: transport_provider.transport_provider_id
+    children:
+    - object_mapping:
+        concept: String
+        expression: transport_provider.transport_provider_name
+      relationship: transport_provider_name
+    - object_mapping:
+        concept: String
+        expression: transport_provider.vat_number
+      relationship: vat_number
+    - object_mapping:
+        concept: String
+        expression: transport_provider.transport_provider_code
+      relationship: transport_provider_code
+    - object_mapping:
+        concept: String
+        expression: transport_provider.service_type
+      relationship: service_type
+    - object_mapping:
+        concept: String
+        expression: transport_provider.country
+      relationship: country
+- concept: VatRate
+  object_mappings:
+  - expression: vat_rate.vat_code
+  link_mappings:
+  - object_mapping:
+      expression: vat_rate.vat_code
+    children:
+    - object_mapping:
+        concept: String
+        expression: vat_rate.description
+      relationship: description
+    - object_mapping:
+        concept: Decimal
+        expression: vat_rate.rate_percentage
+      relationship: rate_percentage
+    - object_mapping:
+        concept: ChartOfAccounts
+        expression: vat_rate.numero_compte
+      relationship: chart_of_accounts
+- concept: WorkSite
+  object_mappings:
+  - expression: work_site.site_code
+  link_mappings:
+  - object_mapping:
+      expression: work_site.site_code
+    children:
+    - object_mapping:
+        concept: String
+        expression: work_site.street_address
+      relationship: street_address
+    - object_mapping:
+        concept: Date
+        expression: work_site.opened_on
+      relationship: opened_on
+    - object_mapping:
+        concept: String
+        expression: work_site.postal_code
+      relationship: postal_code
+    - object_mapping:
+        concept: String
+        expression: work_site.city
+      relationship: city
+    - object_mapping:
+        concept: String
+        expression: work_site.site_name
+      relationship: site_name

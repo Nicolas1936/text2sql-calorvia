@@ -14,6 +14,7 @@ La configuration d'[auto-ontology](https://github.com/NVIDIA/auto-ontology) pour
 | [`freetds.conf`](freetds.conf) | Connexion chiffrée à l'ERP sans vérifier son certificat auto-signé, que la configuration de la PR #512 refuse | Monté dans les conteneurs `auto-ontology` et `ingestion-service` | Rien à faire : `auto-ontology.compose.yml` le monte |
 | [`pii_corrections.py`](pii_corrections.py) | Corrige les étiquettes de données personnelles posées par la détection, avant la compilation | Dans le conteneur `auto-ontology` : le script s'y relance tout seul | `python ontology/pii_corrections.py` montre ce qu'il ferait, `--apply` l'applique |
 | [`import_comments.py`](import_comments.py) | Recopie les commentaires des bases dans les descriptions vides du catalogue, avant la compilation | Dans le conteneur `auto-ontology` : le script s'y relance tout seul | `python ontology/import_comments.py` montre ce qu'il ferait, `--apply` l'applique |
+| [`export/`](export/README.md) | L'ontologie certifiée, exportée le 9 décembre 2026 et relue : formats Ossie et auto-ontology, glossaire | Rien : c'est un résultat, pas une configuration | Lire sa note ; la refaire avec les commandes qu'elle donne |
 
 ## Lancer auto-ontology
 
