@@ -88,6 +88,7 @@ services:
       - ./sql/03_paie_postgres.sql:/docker-entrypoint-initdb.d/10_paie.sql:ro
       - ./docker/postgres/20_paie_individual_pay.sql:/docker-entrypoint-initdb.d/20_individual_pay.sql:ro
       - ./docker/postgres/30_paie_commission_totals.sql:/docker-entrypoint-initdb.d/30_commission_totals.sql:ro
+      - ./docker/postgres/40_paie_absence_totals.sql:/docker-entrypoint-initdb.d/40_absence_totals.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d paie"]
       interval: 5s

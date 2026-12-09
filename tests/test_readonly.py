@@ -74,3 +74,38 @@ def test_commission_totals_name_no_one(skip_if_down):
     skip_if_down("paie")
     result = server.execute_sql("paie", "SELECT * FROM commission_monthly_totals")
     assert result["columns"] == ["period_month", "salespeople", "commission_base", "commission_amount", "rate_pct"]
+
+
+def test_absence_reason_is_not_readable(no_validation, skip_if_down):
+    """Le motif d'une absence (maladie, accident du travail) est une donnée de santé :
+    agent_ro ne lit pas timesheets.absence_code (docker/postgres/40_paie_absence_totals.sql)."""
+    skip_if_down("paie")
+    with pytest.raises(ValueError, match="Database error.*permission denied for table timesheets"):
+        server.execute_sql("paie", "SELECT absence_code FROM timesheets")
+
+
+def test_timesheets_stay_readable_without_absence_reason(skip_if_down):
+    """Les autres colonnes de timesheets restent lisibles, validation comprise :
+    les jours de télétravail d'avril et de mai 2026 (Q10)."""
+    skip_if_down("paie")
+    result = server.execute_sql(
+        "paie",
+        "SELECT COUNT(*) FROM timesheets WHERE work_location = 'TELE' "
+        "AND work_date BETWEEN '2026-04-01' AND '2026-05-31'",
+    )
+    assert result["rows"] == [[823]]
+
+
+def test_absence_totals_are_readable(skip_if_down):
+    """Les absences passent par une vue de totaux : chaque ligne regroupe au moins 5 personnes."""
+    skip_if_down("paie")
+    result = server.execute_sql("paie", "SELECT period_month, absence_code, people FROM absence_monthly_totals")
+    assert result["row_count"] > 0
+    assert all(people >= 5 for _, _, people in result["rows"])
+
+
+def test_absence_totals_name_no_one(skip_if_down):
+    """La vue ne donne que des totaux par mois et par motif : ni personne, ni site."""
+    skip_if_down("paie")
+    result = server.execute_sql("paie", "SELECT * FROM absence_monthly_totals")
+    assert result["columns"] == ["period_month", "absence_code", "people", "absence_days", "absence_hours"]

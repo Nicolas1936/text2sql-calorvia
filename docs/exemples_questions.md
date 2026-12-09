@@ -150,6 +150,8 @@ Trois des lignes d'amortissement de la pièce `OD-2026-00007` du 31/03 :
 
 ## Q9
 
+**Ignorée depuis le 9 décembre 2026** : le motif d'une absence (maladie, accident du travail) est une donnée de santé, que l'agent ne lit plus que par des totaux d'au moins 5 personnes (règle du projet, [lecture_seule.md](lecture_seule.md#les-absences-de-santé-par-une-vue-4-tests)). L'accident du travail ne concerne que 2 personnes en tout. Sa version anonyme est [Q9b](#q9b--la-version-anonyme-de-q9).
+
 **Question** : Combien de jours a duré l'absence pour accident du travail survenu à Gand en novembre 2025 ?
 **Source** : paie. **Réponse attendue** : 12 jours ouvrés, du 13 au 28 novembre
 
@@ -163,6 +165,21 @@ Trois des lignes d'amortissement de la pièce `OD-2026-00007` du 31/03 :
 - **Le calcul** : 12 lignes `ACC` du 13 au 28. Le 13 est un jeudi et le 28 un vendredi : il y a 2 + 5 + 5 = 12 jours ouvrés, pour 16 jours calendaires.
 - **Le piège** : `timesheets` ne contient pas les week-ends, donc on ne compte pas les jours calendaires. Le code est `ACC` et non « ACCTRAV ».
 - **Le lien avec Gand** : M14017 a un contrat actif dans un département du site `GENT`.
+
+## Q9b : la version anonyme de Q9
+
+Ajoutée le 9 décembre 2026 : elle n'est pas dans la présentation des sources.
+
+**Question** : Combien de jours d'absence pour maladie ont été comptés en novembre 2025 ?
+**Source** : paie (vue `absence_monthly_totals`). **Réponse attendue** : 521 jours : 440 en salaire garanti (`MAL`, 108 personnes) et 81 au-delà, pris en charge par la mutuelle (`MAL_MUT`, 5 personnes)
+
+| Mois | Motif | Personnes | Jours | Heures |
+|---|---|---|---|---|
+| 2025-11 | `MAL` | 108 | 440 | 3 313,60 |
+| 2025-11 | `MAL_MUT` | 5 | 81 | 615,60 |
+
+- **Ce que ça montre** : les absences ne se lisent plus que par mois et par motif, pour toute l'entreprise, et seulement pour un groupe d'au moins 5 personnes ([lecture_seule.md](lecture_seule.md#les-absences-de-santé-par-une-vue-4-tests)). Le libellé de chaque code est dans `absence_types`.
+- **Le piège** : la maladie a deux codes. Les jours s'additionnent (440 + 81 = 521), les personnes non : une même personne peut passer de `MAL` à `MAL_MUT` dans le mois, et la vue ne dit pas combien de personnes ont l'un ou l'autre. Un mois où moins de 5 personnes ont `MAL_MUT` n'a pas de ligne pour ce code : son total ne serait pas zéro, mais inconnu. Novembre 2025 est le seul mois où `MAL_MUT` atteint le seuil.
 
 ---
 

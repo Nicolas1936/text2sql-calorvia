@@ -252,6 +252,10 @@ avec un contrat actif à la date donnée, site obtenu via le département.
 
 **Attendu : 12 jours ouvrés, du 13 au 28 novembre** : trouvé.
 
+**Depuis le 9 décembre 2026**, la requête est refusée au compte `agent_ro` : le motif d'une absence est une
+donnée de santé, lisible seulement en totaux d'au moins 5 personnes ([lecture_seule.md](../docs/lecture_seule.md)).
+`explore/questions.py` vérifie ce refus.
+
 ```sql
 SELECT t.employee_id, COUNT(*), MIN(t.work_date), MAX(t.work_date)
 FROM timesheets t
@@ -276,6 +280,27 @@ Une seule personne (M14017, site GENT) : 12 lignes, du 2025-11-13 au 2025-11-28,
 
 **À mettre dans l'ontologie** : durée d'une absence = nombre de lignes de `timesheets`
 avec le code d'absence, en jours ouvrés.
+
+## Q9b. Jours d'absence pour maladie en novembre 2025 (paie, version anonyme de Q9)
+
+**Attendu : 521 jours, 440 en salaire garanti (`MAL`, 108 personnes) et 81 par la mutuelle
+(`MAL_MUT`, 5 personnes)**. Ajoutée le 9 décembre 2026 : Q9 porte sur l'absence d'une personne.
+
+```sql
+-- La vue des totaux, lisible par agent_ro (au moins 5 personnes par ligne)
+SELECT absence_code, people, absence_days
+FROM absence_monthly_totals
+WHERE period_month = '2025-11-01' AND absence_code IN ('MAL', 'MAL_MUT')
+```
+
+Les mêmes chiffres se retrouvent dans `timesheets` avec le compte administrateur (108 personnes,
+440 jours et 3 313,60 heures pour `MAL`).
+
+**Pièges** :
+- La maladie a deux codes : on additionne les jours, pas les personnes (une même personne peut
+  avoir les deux codes dans le mois).
+- Un code sous le seuil n'a pas de ligne : son total est inconnu, pas nul. `MAL_MUT` n'atteint
+  5 personnes qu'en novembre 2025 ; `ACC` et `SANS_SOLDE`, jamais.
 
 ## Q10. Jours de télétravail en avril et en mai 2026 (paie)
 

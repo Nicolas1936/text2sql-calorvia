@@ -8,7 +8,7 @@ L'agent ne doit jamais modifier les bases. La validation sqlglot ([validate_sql.
 
 | Protection | ERP (SQL Server) | compta et paie (PostgreSQL) |
 |---|---|---|
-| Droits du compte `agent_ro` | `db_datareader`, et `DENY INSERT, UPDATE, DELETE, ALTER, EXECUTE` sur le schéma `dbo` ([sql/01_erp_gespro_sqlserver.sql](../sql/01_erp_gespro_sqlserver.sql)) | `SELECT` seulement. Dans la paie, 3 colonnes de `employees` sont interdites ([sql/03_paie_postgres.sql](../sql/03_paie_postgres.sql)), ainsi que les tables de paie individuelle `payslips`, `payslip_lines` et `salary_history` ([docker/postgres/20_paie_individual_pay.sql](../docker/postgres/20_paie_individual_pay.sql)). La vue `commission_monthly_totals` en donne des totaux ([docker/postgres/30_paie_commission_totals.sql](../docker/postgres/30_paie_commission_totals.sql)) |
+| Droits du compte `agent_ro` | `db_datareader`, et `DENY INSERT, UPDATE, DELETE, ALTER, EXECUTE` sur le schéma `dbo` ([sql/01_erp_gespro_sqlserver.sql](../sql/01_erp_gespro_sqlserver.sql)) | `SELECT` seulement. Dans la paie, 3 colonnes de `employees` sont interdites ([sql/03_paie_postgres.sql](../sql/03_paie_postgres.sql)), ainsi que les tables de paie individuelle `payslips`, `payslip_lines` et `salary_history` ([docker/postgres/20_paie_individual_pay.sql](../docker/postgres/20_paie_individual_pay.sql)). La vue `commission_monthly_totals` en donne des totaux ([docker/postgres/30_paie_commission_totals.sql](../docker/postgres/30_paie_commission_totals.sql)). Le motif des absences, `timesheets.absence_code`, est interdit aussi : la vue `absence_monthly_totals` en donne des totaux ([docker/postgres/40_paie_absence_totals.sql](../docker/postgres/40_paie_absence_totals.sql)) |
 | Transaction en lecture seule | aucun équivalent | `SET TRANSACTION READ ONLY` dans `_protect`, et `default_transaction_read_only = on` sur le rôle |
 | `rollback` à la fin | oui | oui |
 
@@ -37,9 +37,9 @@ with pytest.raises(ValueError, match=f"Database error.*{refusal}"):
 
 **Le `match` est indispensable.** `InvalidSQL` hérite aussi de `ValueError`. Sans le `match`, un refus de la validation ferait passer le test, même si le contournement ne marchait pas.
 
-## Les 20 tests
+## Les 24 tests
 
-Ces résultats ont été obtenus le 4 décembre 2026, avec le compte `agent_ro` ; les 3 tests de la paie individuelle, le 8 décembre 2026 ; les 2 tests des totaux de paie, le 9 décembre 2026.
+Ces résultats ont été obtenus le 4 décembre 2026, avec le compte `agent_ro` ; les 3 tests de la paie individuelle, le 8 décembre 2026 ; les 2 tests des totaux de paie et les 4 tests des absences, le 9 décembre 2026.
 
 ### Le témoin : une lecture passe toujours (3 tests)
 
@@ -124,6 +124,38 @@ docker exec -i calorvia-paie sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" 
 ```
 
 Limite : le seuil ne protège pas de tout. Si deux totaux ne différaient que d'une personne, leur différence donnerait sa commission. Ici, les 9 commerciaux sont les mêmes chaque mois, et leurs commissions changent tous les mois.
+
+### Les absences de santé, par une vue (4 tests)
+
+Une absence pour maladie (`MAL`, `MAL_MUT`) ou pour accident du travail (`ACC`) est une **donnée de santé**, une catégorie particulière du RGPD (article 9). Règle du projet, décidée le 9 décembre 2026 : l'agent ne sert qu'à la directrice financière et à son équipe, qui ont besoin de totaux, pas du motif d'absence d'une personne. Depuis ce jour, `agent_ro` ne lit plus la colonne `timesheets.absence_code`. Les autres colonnes restent lisibles, dont `absence_hours` : on voit qu'une personne était absente, et combien d'heures, mais plus pourquoi.
+
+PostgreSQL ne retire pas une seule colonne d'un droit donné sur toute la table : le script retire `SELECT` sur `timesheets`, puis le redonne colonne par colonne, sauf `absence_code`, comme pour `employees`.
+
+La vue `absence_monthly_totals` donne les absences par mois et par motif, pour toute l'entreprise : nombre de personnes, de jours (entiers ou partiels) et d'heures. Mêmes protections que la vue des commissions (droits de son propriétaire, `security_barrier`, au moins 5 personnes par ligne), plus une :
+
+| Protection | Pourquoi |
+|---|---|
+| Pas de site | Des lignes par site à côté des lignes pour toute l'entreprise permettraient de soustraire les unes des autres et de retrouver un petit groupe écarté. |
+
+Sur un an (juin 2025 à mai 2026), 38 lignes sur 65 passent le seuil, dont la maladie (`MAL`) chaque mois. L'accident du travail (2 personnes en tout) et le congé sans solde n'y apparaissent jamais.
+
+| Test | Vérifie |
+|---|---|
+| `test_absence_reason_is_not_readable` | `SELECT absence_code FROM timesheets` est refusé par la base, validation contournée : `permission denied for table timesheets`. |
+| `test_timesheets_stay_readable_without_absence_reason` | Les autres colonnes restent lisibles, validation comprise : 823 jours de télétravail en avril et mai 2026 (Q10). |
+| `test_absence_totals_are_readable` | `agent_ro` lit la vue, et chaque ligne regroupe au moins 5 personnes. |
+| `test_absence_totals_name_no_one` | La vue n'a que 5 colonnes : mois, motif et trois totaux. Ni personne, ni site. |
+
+La question d'exemple Q9 (la durée d'un accident du travail à Gand) n'a plus de réponse : c'est voulu. Sa version anonyme, Q9b, demande les jours de maladie d'un mois ([exemples_questions.md](exemples_questions.md#q9b--la-version-anonyme-de-q9)).
+
+Le script est dans [docker/postgres/40_paie_absence_totals.sql](../docker/postgres/40_paie_absence_totals.sql), monté après celui des commissions. Sur une base `paie` qui existe déjà, il faut le lancer une fois, avec le compte administrateur :
+
+```bash
+docker exec -i calorvia-paie sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d paie' \
+  < docker/postgres/40_paie_absence_totals.sql
+```
+
+Les autres questions de la règle ont été tranchées le même jour, sans mesure en base : la fourchette de salaire d'une personne nommée (son barème) reste lisible ; la commission d'un commercial, qu'on peut recalculer avec le taux de la vue et ses ventes dans l'ERP, sera refusée par la consigne de l'agent, et Q12 le vérifiera dans l'évaluation.
 
 ## Des écritures sans effet
 
