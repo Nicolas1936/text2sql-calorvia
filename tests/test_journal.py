@@ -105,3 +105,49 @@ def test_database_error_is_logged(journal_on, skip_if_down):
     assert "division by zero" in row["error"]
     assert row["validated_sql"] == "SELECT 1 / 0 AS x LIMIT 501"
     assert row["row_count"] is None
+
+
+def test_find_values_is_logged(journal_on, monkeypatch):
+    result = [{"table": "CLI_CLIENT", "column": "CLI_NOM", "values": ["Distrinergie SA"]}]
+    monkeypatch.setattr(server, "_find_values", lambda source, value, table: result)
+
+    assert server.find_values("erp", "Distrinergie", "CLI_CLIENT", journal_on) == result
+    [row] = _logged(journal_on)
+    assert row["tool"] == "find_values"
+    assert row["source"] == "erp"
+    assert row["question"] == journal_on
+    assert row["sql"] == ""
+    assert row["tool_input"] == {"value": "Distrinergie", "table": "CLI_CLIENT"}
+    assert (row["status"], row["row_count"], row["validated_sql"], row["truncated"]) == (
+        "ok", 1, None, None,
+    )
+    assert row["duration_ms"] >= 0
+
+
+def test_find_values_error_is_logged(journal_on, monkeypatch):
+    def fail(source, value, table):
+        raise ValueError("Unknown source")
+
+    monkeypatch.setattr(server, "_find_values", fail)
+    with pytest.raises(ValueError, match="Unknown source"):
+        server.find_values("unknown", "Distrinergie", question=journal_on)
+
+    [row] = _logged(journal_on)
+    assert row["tool"] == "find_values"
+    assert row["status"] == "error"
+    assert row["error"] == "Unknown source"
+    assert row["tool_input"] == {"value": "Distrinergie", "table": None}
+
+
+def test_find_values_journal_down_does_not_block(monkeypatch, caplog):
+    monkeypatch.setattr(settings, "postgres_url", "postgresql://nobody:x@127.0.0.1:1/none")
+    monkeypatch.setattr(journal, "_db_ready", False)
+    monkeypatch.setattr(
+        server, "_find_values", lambda source, value, table: [{"table": "client"}]
+    )
+
+    with caplog.at_level(logging.WARNING, logger=journal.__name__):
+        result = server.find_values("erp", "Distrinergie")
+
+    assert result == [{"table": "client"}]
+    assert "Journal unavailable" in caplog.text

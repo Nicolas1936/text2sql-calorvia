@@ -31,7 +31,7 @@ def write(entry):
         log.warning("Journal unavailable, query not logged: %s", e)
         
 @contextmanager
-def logged(tool, source, sql, question):
+def logged(tool, source, sql, question, tool_input=None):
     """Journalise un appel d'outil : le bloc `with` remplit `entry`, le journal ajoute
     la durée, le statut et l'erreur, puis écrit la ligne, même si le bloc lève une exception.
 
@@ -39,6 +39,7 @@ def logged(tool, source, sql, question):
     relancée telle quelle : le journal observe, il ne change pas la réponse de l'outil.
     """
     entry = {"tool": tool, "source": source, "question": question, "sql": sql,
+             "tool_input": tool_input,
              "validated_sql": None, "status": "ok", "error": None,
              "row_count": None, "truncated": None}
     start = time.perf_counter()

@@ -133,7 +133,7 @@ Les protections empilées :
 2. Le compte `agent_ro` n'a que des droits de lecture.
 3. PostgreSQL : transaction en lecture seule et `statement_timeout`. SQL Server n'a pas d'équivalent : il repose sur les protections 1 et 2, plus le timeout du driver. Une requête qui contourne la validation peut annuler la lecture seule (`SET TRANSACTION READ WRITE`) : les droits de la protection 2 refusent alors l'écriture ([détail](docs/lecture_seule.md)).
 4. Un `rollback` à la fin de chaque requête, et un plafond de lignes à la lecture.
-5. [journal.py](src/calorvia_t2sql/mcp_server/journal.py) : chaque appel à `validate_sql` et `execute_sql` laisse une ligne dans la base de l'application (question, SQL, source, statut, erreur, nombre de lignes, durée). S'il ne répond pas, la requête passe quand même ([détail](docs/journal.md)).
+5. [journal.py](src/calorvia_t2sql/mcp_server/journal.py) : chaque appel à `validate_sql`, `execute_sql` et `find_values` laisse une ligne dans la base de l'application (question, source, statut, erreur, résultats ou durée). S'il ne répond pas, l'outil continue quand même ([détail](docs/journal.md)).
 
 Les tests : `uv run pytest -v --tb=short`.
 

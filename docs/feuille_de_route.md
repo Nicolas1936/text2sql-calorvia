@@ -50,7 +50,7 @@ Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (av
 ## Étape 4 : l'agent (tag `v0.4-agent`)
 
 - [X] Compléter la règle des données personnelles avant de brancher l'agent (9 décembre 2026, pour la directrice financière et son équipe) : le motif des absences, donnée de santé, seulement en totaux par la vue `absence_monthly_totals` (4 tests de plus dans `test_readonly.py`, [détail](lecture_seule.md#les-absences-de-santé-par-une-vue-4-tests)) ; Q9 refusée, Q9b ajoutée. Le barème d'une personne et les lignes d'exemple de `get_table_card` restent lisibles
-- [ ] Journaliser `find_values`
+- [X] Journaliser `find_values` : question, valeur/table recherchées, statut, erreurs, durée et nombre de colonnes correspondantes ([détail](journal.md))
 - [ ] Donner à l'agent les termes de l'ontologie liés à une table, comme le demande l'énoncé : dans `get_table_card`, ou par le serveur MCP d'auto-ontology, à choisir avec l'agent (case déplacée de l'étape 3)
 - [ ] Agent LangGraph ou n8n : choisir la source, écrire le SQL, appeler les outils MCP, corriger après une erreur, rédiger la réponse ; refuser de recalculer la paie d'une personne (la commission d'un commercial nommé : Q12)
 - [ ] API compatible OpenAI (port 9000), pour l'assembler plus tard avec `calorvia_rag`

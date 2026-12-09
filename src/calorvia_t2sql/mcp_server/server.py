@@ -303,12 +303,29 @@ def get_table_card(source: str, table: str) -> dict:
 
 
 @mcp.tool()
-def find_values(source: str, value: str, table: str | None = None) -> list[dict]:
+def find_values(
+    source: str,
+    value: str,
+    table: str | None = None,
+    question: str | None = None,
+) -> list[dict]:
     """Cherche un texte (nom de client, de fournisseur, code, lot, libellé...) dans les colonnes
     texte d'une source, sans tenir compte de la casse. Renvoie les tables et colonnes où il
     apparaît, avec jusqu'à 5 valeurs exactes. À utiliser avant d'écrire un WHERE sur un nom,
     pour connaître la bonne colonne et l'orthographe exacte. `table` limite la recherche à une table.
+    `question` est la question d'origine, si l'agent la transmet ; la valeur recherchée et la table
+    sont conservées dans `tool_input` du journal.
     """
+    with journal.logged(
+        "find_values", source, "", question,
+        tool_input={"value": value, "table": table},
+    ) as entry:
+        found = _find_values(source, value, table)
+        entry.update(row_count=len(found))
+        return found
+
+
+def _find_values(source: str, value: str, table: str | None = None) -> list[dict]:
     _check_source(source)
     value = value.strip()
     if len(value) < 3:
