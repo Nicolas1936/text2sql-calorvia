@@ -1,6 +1,6 @@
 """L'agent : la boucle de LangChain (create_agent), avec le LLM local, les outils MCP et le prompt."""
 from langchain.agents import create_agent
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, AIMessageChunk
 from langgraph.errors import GraphRecursionError
 
 from calorvia_t2sql.agent.llm import get_llm
@@ -28,3 +28,16 @@ async def ask(agent, messages: list) -> list:
     except GraphRecursionError:
         return [AIMessage(content=TOO_MANY_STEPS)]
     return result['messages'][len(messages):]
+
+
+async def stream_answer(agent, messages: list):
+    """Comme ask, mais donne le texte de la réponse au fur et à mesure que le modèle l'écrit."""
+    try:
+        async for chunk, metadata in agent.astream(
+            {'messages': messages}, {'recursion_limit': RECURSION_LIMIT}, stream_mode='messages'
+        ):
+            # Seulement le texte écrit par le modèle : ni les résultats des outils, ni ses demandes d'outils.
+            if metadata.get('langgraph_node') == 'model' and isinstance(chunk, AIMessageChunk) and chunk.content:
+                yield chunk.content
+    except GraphRecursionError:
+        yield TOO_MANY_STEPS

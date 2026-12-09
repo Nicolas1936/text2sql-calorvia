@@ -6,15 +6,16 @@ avec base_url = http://127.0.0.1:9000/v1 et le modèle calorvia-agent.
 import asyncio
 import time
 import uuid
+import json
 from contextlib import asynccontextmanager
 
 import openai
 import uvicorn
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from calorvia_t2sql.agent.graph import ask, build_agent
+from calorvia_t2sql.agent.graph import ask, build_agent, stream_answer
 from calorvia_t2sql.agent.mcp_tools import mcp_tools
 from calorvia_t2sql.config import settings
 
@@ -30,7 +31,7 @@ class Message(BaseModel):
 class ChatRequest(BaseModel):
     model: str = MODEL
     messages: list[Message] = Field(min_length=1)
-    stream: bool = False                       # ignoré jusqu'à 4g-2 ; les autres champs (temperature...) aussi
+    stream: bool = False                       # réponse au fil de l'eau ; les autres champs (temperature...) sont ignorés
 
 
 def to_agent_messages(messages: list[Message]) -> list[dict]:
@@ -68,6 +69,27 @@ app.add_exception_handler(openai.APIError, llm_error)
 
 # --- 3. Les routes ---
 
+def _chunk(completion_id: str, created: int, delta: dict, finish_reason: str | None = None) -> str:
+    """Un morceau de réponse au format OpenAI, en Server-Sent Events : une ligne « data: … », puis une ligne vide."""
+    chunk = {
+        'id': completion_id, 'object': 'chat.completion.chunk', 'created': created, 'model': MODEL,
+        'choices': [{'index': 0, 'delta': delta, 'finish_reason': finish_reason}],
+    }
+    return f'data: {json.dumps(chunk, ensure_ascii=False)}\n\n'
+
+
+async def event_stream(state, messages: list[dict]):
+    """La réponse en streaming : le rôle, le texte morceau par morceau, la fin, puis [DONE]."""
+    completion_id, created = f'chatcmpl-{uuid.uuid4().hex}', int(time.time())
+    async with state.semaphore:
+        agent = build_agent(state.tools)
+        yield _chunk(completion_id, created, {'role': 'assistant', 'content': ''})
+        async for text in stream_answer(agent, messages):
+            yield _chunk(completion_id, created, {'content': text})
+    yield _chunk(completion_id, created, {}, 'stop')
+    yield 'data: [DONE]\n\n'
+
+
 @app.get('/v1/models')
 def models() -> dict:
     """Le seul modèle proposé : l'agent."""
@@ -75,9 +97,11 @@ def models() -> dict:
 
 
 @app.post('/v1/chat/completions')
-async def chat_completions(body: ChatRequest, request: Request) -> dict:
+async def chat_completions(body: ChatRequest, request: Request):
     """Répond au dernier message, avec tout l'historique envoyé par le client."""
     state = request.app.state
+    if body.stream:
+        return StreamingResponse(event_stream(state, to_agent_messages(body.messages)), media_type='text/event-stream')
     async with state.semaphore:
         # Un agent neuf à chaque requête (3 ms) : il lit le prompt et le glossaire du moment.
         agent = build_agent(state.tools)
