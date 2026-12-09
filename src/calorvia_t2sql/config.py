@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     sql_statement_folder: Path = Path('./sql')
     llm_server_api_key: str | None = None
     llm_url: str = 'http://127.0.0.1:8000/v1'
+    llm_model: str = 'qwen3.8-27b'  # l'alias donné par --alias dans docker-compose.yml
+
     embedding_url: str = 'http://127.0.0.1:8001/v1'
     rerank_url: str = 'http://127.0.0.1:8002/rerank'
 
