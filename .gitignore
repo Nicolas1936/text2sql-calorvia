@@ -13,3 +13,6 @@ fiches_paie/
 # Virtual environments
 .venv
 presentation/
+
+# Instantanés locaux de l'ontologie (à relire avant tout commit)
+ontology/snapshots/

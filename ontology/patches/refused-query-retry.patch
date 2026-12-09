@@ -1,0 +1,107 @@
+Correctif à nous, absent de NVIDIA (main compris, au 8 décembre 2026 ; aucun ticket).
+La boucle de l'agent refuse de refaire un appel identique (« You already made this exact call; its result
+is above. »). Elle mémorise l'appel avant de l'exécuter, même quand run_sql le refuse sans le lancer : une
+table pas encore montrée par la recherche (« Not in view »), ou aucune base encore trouvée. Or un retrieve
+peut ensuite rendre la même requête valide. Sans ce correctif, l'agent qui suit le conseil du refus (chercher
+la table) ne peut plus lancer sa requête, et la répète jusqu'au bout de son budget : c'est ce qui faisait
+échouer Q11 (voir docs/certification.md).
+Avec lui, un appel run_sql qui n'a pas tourné (ctx.sql_runs inchangé) n'est pas mémorisé ; il reste compté
+dans le budget, donc un modèle qui le répète s'arrête quand même. 3 tests l'accompagnent ; le premier échoue
+sans le correctif.
+À ne plus appliquer quand une version d'auto-ontology corrigera ce comportement.
+
+diff --git a/auto_ontology/retrieval/text_to_sql/react/loop.py b/auto_ontology/retrieval/text_to_sql/react/loop.py
+--- a/auto_ontology/retrieval/text_to_sql/react/loop.py
++++ b/auto_ontology/retrieval/text_to_sql/react/loop.py
+@@ -364,7 +364,14 @@
+                     answered_over_budget = True
+                 made.add(key)
+                 calls += 1
++                runs_before = ctx.sql_runs
+                 observation, answer = _dispatch(ctx, name, args, offered)
++                if name == ToolName.RUN_SQL and ctx.sql_runs == runs_before:
++                    # Refused before it ran (a table not in view, no database
++                    # yet): a later retrieve can make the very same query
++                    # valid, so it is not remembered as made. It still counted
++                    # against the budget just above.
++                    made.discard(key)
+             if answer is None:
+                 observation = _with_cost_status(ctx, observation)
+             messages.append(
+diff --git a/auto_ontology/retrieval/text_to_sql/tests/test_react_loop.py b/auto_ontology/retrieval/text_to_sql/tests/test_react_loop.py
+--- a/auto_ontology/retrieval/text_to_sql/tests/test_react_loop.py
++++ b/auto_ontology/retrieval/text_to_sql/tests/test_react_loop.py
+@@ -157,6 +157,73 @@
+     assert len(model.seen) == 4
+ 
+ 
++STATUSES = "SELECT DISTINCT status FROM customers"
++
++
++def _show_on_retrieve(monkeypatch: pytest.MonkeyPatch) -> None:
++    """A retrieve that shows the table it was asked for, as the real one does."""
++
++    def retrieve(ctx: ToolContext, query: str, kinds=None) -> str:
++        ctx.show_table(None, query)
++        return f"TABLE {query}"
++
++    monkeypatch.setattr(loop, "retrieve", retrieve)
++
++
++def test_a_query_refused_before_running_runs_once_its_table_is_shown(
++    ctx: ToolContext, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    ctx.shown_tables.discard(("", "customers"))
++    _show_on_retrieve(monkeypatch)
++    model = ScriptedModel(
++        [
++            _reply(call("run_sql", "1", sql=STATUSES)),
++            _reply(call("retrieve", "2", query="customers")),
++            _reply(call("run_sql", "3", sql=STATUSES)),
++            _reply(call("submit", "4", sql=FINAL_SQL, response="x")),
++        ]
++    )
++
++    result = loop.run_episode(model, ctx, "q")
++
++    assert result.reason == "submitted"
++    observations = [t["content"] for t in result.trajectory if t["role"] == "tool"]
++    assert observations[0].startswith("Not run.")
++    assert "Not in view: customers" in observations[0]
++    assert observations[2].startswith("2 rows")
++
++
++def test_a_query_that_ran_is_still_not_run_again(ctx: ToolContext) -> None:
++    model = ScriptedModel(
++        [
++            _reply(call("run_sql", "1", sql=STATUSES)),
++            _reply(call("run_sql", "2", sql=STATUSES)),
++            _reply(call("submit", "3", sql=FINAL_SQL, response="x")),
++        ]
++    )
++
++    result = loop.run_episode(model, ctx, "q")
++
++    observations = [t["content"] for t in result.trajectory if t["role"] == "tool"]
++    assert observations[0].startswith("2 rows")
++    assert observations[1].startswith("You already made this exact call")
++
++
++def test_a_model_that_repeats_a_refused_query_runs_out_of_calls(
++    ctx: ToolContext, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    monkeypatch.setenv("TEXT_TO_SQL_REACT_MAX_TOOL_CALLS", "3")
++    ctx.shown_tables.discard(("", "customers"))
++    model = ScriptedModel(
++        [_reply(call("run_sql", str(n), sql=STATUSES)) for n in range(50)]
++    )
++
++    result = loop.run_episode(model, ctx, "q")
++
++    assert result.reason == "budget_exhausted"
++    assert result.tool_calls == 3
++
++
+ def test_budget_ends_with_a_submit_only_turn(
+     ctx: ToolContext, monkeypatch: pytest.MonkeyPatch
+ ) -> None:

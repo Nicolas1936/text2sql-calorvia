@@ -4,6 +4,9 @@
 #   Accounting        PostgreSQL 16     localhost:5433   database compta
 #   Payroll           PostgreSQL 16     localhost:5434   database paie
 #   Application DB    PostgreSQL 17     localhost:5435   database calorvia_t2sql (pgvector)
+#   Embeddings        vLLM (bge-m3)     localhost:8001   profile "models"
+#   Reranker          vLLM (bge-rerank) localhost:8002   profile "models"
+#   LLM               llama.cpp (Qwen)  localhost:8000   profile "models"
 #
 # Usage (from the project root):  cp .env.template .env   then   docker compose up -d
 # The databases are restored on the first start only. To start again from scratch: docker compose down -v
@@ -83,6 +86,8 @@ services:
       - paie-data:/var/lib/postgresql/data
       - ./docker/postgres/00_create_role.sh:/docker-entrypoint-initdb.d/00_create_role.sh:ro
       - ./sql/03_paie_postgres.sql:/docker-entrypoint-initdb.d/10_paie.sql:ro
+      - ./docker/postgres/20_paie_individual_pay.sql:/docker-entrypoint-initdb.d/20_individual_pay.sql:ro
+      - ./docker/postgres/30_paie_commission_totals.sql:/docker-entrypoint-initdb.d/30_commission_totals.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d paie"]
       interval: 5s
@@ -109,8 +114,137 @@ services:
       timeout: 5s
       retries: 30
 
+  # --- Local models (profile "models"): docker compose --profile models up -d ---
+  # Weights read from MODELS_DIR (.env), the same folder as calorvia_rag. Never run the models
+  # of both projects at once: one 24 GB GPU, and the same ports 8000 to 8002.
+
+  # Embeddings: BGE-M3 served by vLLM, OpenAI API on port 8001
+  t2sql-embedder:
+    image: vllm/vllm-openai:v0.34.0
+    container_name: t2sql-embedder
+    profiles: ["models"]
+    ports:
+      - "8001:8001"
+    volumes:
+      - ${MODELS_DIR:?MODELS_DIR missing in .env}:/models:ro
+      - vllm-cache:/root/.cache
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    entrypoint: ["vllm", "serve"]
+    # An encoder has no KV cache: memory = weights + activations. Same settings as calorvia_rag,
+    # which shares the GPU with the 27B LLM.
+    command: >
+      /models/rag/embedder/bge-m3
+      --served-model-name bge-m3
+      --gpu-memory-utilization 0.08
+      --max-model-len 2048
+      --enforce-eager
+      --host 0.0.0.0 --port 8001
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 20
+
+  # Reranker: BGE-Reranker-v2-M3 served by vLLM, on port 8002 (POST /v1/rerank)
+  t2sql-reranker:
+    image: vllm/vllm-openai:v0.34.0
+    container_name: t2sql-reranker
+    profiles: ["models"]
+    ports:
+      - "8002:8002"
+    volumes:
+      - ${MODELS_DIR:?MODELS_DIR missing in .env}:/models:ro
+      - vllm-cache:/root/.cache
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # vLLM measures the free GPU memory when it starts: two servers starting at the same time
+    # would distort each other's measure. The reranker waits until the embedder is ready.
+    depends_on:
+      t2sql-embedder:
+        condition: service_healthy
+    entrypoint: ["vllm", "serve"]
+    command: >
+      /models/rag/reranker/bge-reranker-v2-m3
+      --served-model-name bge-reranker-v2-m3
+      --gpu-memory-utilization 0.08
+      --max-model-len 2048
+      --enforce-eager
+      --host 0.0.0.0 --port 8002
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 20
+
+    # LLM: Qwen 3.8 27B (GGUF, 4 bits) served by llama.cpp, OpenAI API on port 8000
+  t2sql-llm:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b12464
+    container_name: t2sql-llm
+    profiles: ["models"]
+    ports:
+      - "8000:8080"
+    volumes:
+      - ${MODELS_DIR:?MODELS_DIR missing in .env}:/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # llama.cpp puts on the GPU as many layers as fit in the memory left by the two vLLM
+    # servers: it starts last.
+    depends_on:
+      t2sql-reranker:
+        condition: service_healthy
+    # Same settings as calorvia_rag, where they were measured:
+    #   --fit-target 512: keep 512 MB of GPU memory free; the layers that don't fit run on the CPU.
+    #   -np 3 -kvu -c 32768: 3 requests at a time, sharing a context of 32k tokens.
+    #   -ctk/-ctv q8_0: the context (KV cache) in 8 bits, half the memory of 16 bits.
+    #
+    # --reasoning off: no thinking. Measured on 7 December 2026 with a structured answer: the same
+    #   JSON in 1.9 s without thinking, against 9 to 14 s with it (236 tokens of thinking). The
+    #   ontology compilation makes hundreds of calls. To be measured again for the agent (step 4).
+    #
+    # --temp 0: default temperature for requests that send none (auto-ontology's openai/ client).
+    #   The GGUF's own default is 1.0: 4 tries of the same question gave 4 different answers,
+    #   against 4 identical ones at 0 (measured on 7 December 2026).
+    command: >
+      -m /models/qwen3.8-27b/llama/Qwen3.8-27B-UD-Q4_K_XL.gguf
+      --alias qwen3.8-27b
+      -fa on
+      --fit-target 512
+      -np 3 -kvu -c 32768
+      -ctk q8_0 -ctv q8_0
+      --reasoning off
+      --temp 0
+      --host 0.0.0.0 --port 8080
+    # 17 GB to load from disk: give it time before counting failures.
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 60
+
 volumes:
   erp-data:
   compta-data:
   paie-data:
   t2sql-data:
+  vllm-cache:

@@ -1,0 +1,46 @@
+[
+    {
+        "name": "accident du travail",
+        "description": "En paie : une absence avec timesheets.absence_code = 'ACC' (pas « ACCTRAV »). timesheets a une ligne par jour ouvré (aucun dimanche ; les rares samedis ne portent que des heures supplémentaires, jamais d'absence) : la durée d'une absence en jours ouvrés est son nombre de lignes ACC. Le site du travailleur vient de son contrat (voir « site d'une personne »)."
+    },
+    {
+        "name": "acheté par un client",
+        "description": "Côté ERP, acheté par un client signifie vendu par Calorvia : CLI_CLIENT (CLI_NOM) → VTE_FACT (CLI_ID, FAC_DT) → VTE_FACT_LIG (FL_QTE, ART_ID). Pour compter les unités achetées par le client, ne compter que les factures (VTE_FACT.FAC_TYPE = F) et exclure les avoirs (FAC_TYPE = A), qui ne sont pas à ajouter ni à déduire. Les tables ACH_ sont nos achats aux fournisseurs."
+    },
+    {
+        "name": "amortissements",
+        "description": "En comptabilité, les amortissements d'une période sont un montant en euros : SUM(amortissement.montant) sur ses périodes (amortissement.code_periode 'AAAA-MM'). Le grand livre donne le même total : SUM(ligne_ecriture.debit - ligne_ecriture.credit) du compte 630000 (dotations aux amortissements)."
+    },
+    {
+        "name": "EBITDA",
+        "description": "En comptabilité : produits (classe 7) moins charges (classe 6), soit SUM(ligne_ecriture.credit - ligne_ecriture.debit) sur les classes 6 et 7, sans les comptes 630000 (amortissements), 637000 et 637100 (provisions), 650000 et 657000 (charges financières), 670000 (impôt sur le résultat) et 693000 (affectation du résultat). La marge d'EBITDA = EBITDA / chiffre d'affaires, le chiffre d'affaires étant SUM(credit - debit) des seuls comptes de ventes 700xxx et 705xxx (743000 et les autres produits n'en font pas partie) : calculer d'abord les deux montants dans une sous-requête, puis diviser l'EBITDA par le chiffre d'affaires."
+    },
+    {
+        "name": "écart de chiffre d'affaires entre l'ERP et la comptabilité",
+        "description": "Une facture ou un avoir de l'ERP (VTE_FACT) passe en comptabilité par un transfert de nuit : FAC_STATUT = 'EMISE' veut dire créé mais pas encore transféré, 'COMPTA' veut dire transféré. Le CA des documents COMPTA de l'ERP est égal au CA comptable (comptes 700xxx et 705xxx) ; l'écart vient des documents EMISE. Une seule requête sur VTE_FACT peut le montrer : CA total, CA des documents COMPTA et CA des documents EMISE."
+    },
+    {
+        "name": "jours de télétravail",
+        "description": "En paie : une ligne de timesheets avec work_location = 'TELE' est un jour presté en télétravail. Compter ces lignes par mois (to_char(work_date, 'YYYY-MM')), avec un résultat par mois quand la question en cite plusieurs. Les lignes non validées (validated = false) comptent aussi. L'indemnité de télétravail (élément de paie IND_TELE) n'est pas un nombre de jours."
+    },
+    {
+        "name": "livraison d'un fournisseur",
+        "description": "Côté ERP, c'est une réception d'achat : FRN_FOURNISSEUR (FRN_NOM) → ACH_CDE (FRN_ID) → ACH_RECEP (AC_ID, REC_DT, REC_COMMENT). Ce qui manquait à une livraison, et l'arrivée du solde, sont écrits en texte libre dans ACH_RECEP.REC_COMMENT : lire ces commentaires suffit. Les envois aux clients sont dans LOG_EXPED."
+    },
+    {
+        "name": "produit fini",
+        "description": "Dans l'ERP GESPRO : article dont ART_ARTICLE.ART_TYPE = 'PF'."
+    },
+    {
+        "name": "résultat net",
+        "description": "En comptabilité : produits moins charges, soit SUM(ligne_ecriture.credit - ligne_ecriture.debit) sur les comptes de classe 6 et 7 (plan_comptable.classe), pour les périodes de l'exercice (ecriture.code_periode 'AAAA-MM'). Exclure le compte 693000 (affectation du résultat) : cette écriture de clôture solde le résultat et le ramènerait à 0."
+    },
+    {
+        "name": "retour au fournisseur",
+        "description": "Côté ERP, c'est un mouvement de stock : STK_MVT avec MVT_TYPE = 'RET', la quantité MVT_QTE étant négative (MVT_TYPE = 'REC' pour une réception). ACH_RECEP_LIG.RL_QTE_REFUSEE ne compte que les refus faits à la réception : un retour décidé plus tard n'est que dans STK_MVT."
+    },
+    {
+        "name": "site d'une personne",
+        "description": "En paie, un contrat n'a pas de site : contracts.department_code → departments.site_code → work_sites.site_code (GENT pour Gand, HERSTAL, NAMUR, SENEFFE). Un contrat est actif à une date si start_date ≤ date et si end_date est vide ou ≥ date. Compter des personnes distinctes (COUNT(DISTINCT employee_id)) : chaque avenant crée une nouvelle ligne de contrat."
+    }
+]

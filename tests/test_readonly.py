@@ -50,3 +50,27 @@ def test_postgres_rights_hold_without_read_only_transaction(no_validation, skip_
     skip_if_down(source)
     with pytest.raises(ValueError, match=f"Database error.*{refusal}"):
         server.execute_sql(source, sql)
+
+
+@pytest.mark.parametrize("table", ["payslips", "payslip_lines", "salary_history"])
+def test_individual_pay_is_not_readable(no_validation, skip_if_down, table):
+    """Personne ne voit de paie individuelle : agent_ro ne lit pas ces tables
+    (docker/postgres/20_paie_individual_pay.sql)."""
+    skip_if_down("paie")
+    with pytest.raises(ValueError, match=f"Database error.*permission denied for table {table}"):
+        server.execute_sql("paie", f"SELECT COUNT(*) FROM {table}")
+
+def test_commission_totals_are_readable(skip_if_down):
+    """Un total de paie passe par une vue : agent_ro la lit, validation comprise, et chaque
+    ligne regroupe au moins 5 personnes (docker/postgres/30_paie_commission_totals.sql)."""
+    skip_if_down("paie")
+    result = server.execute_sql("paie", "SELECT period_month, salespeople FROM commission_monthly_totals")
+    assert result["row_count"] > 0
+    assert all(salespeople >= 5 for _, salespeople in result["rows"])
+
+
+def test_commission_totals_name_no_one(skip_if_down):
+    """La vue ne donne que des totaux : ni personne, ni montant d'une personne."""
+    skip_if_down("paie")
+    result = server.execute_sql("paie", "SELECT * FROM commission_monthly_totals")
+    assert result["columns"] == ["period_month", "salespeople", "commission_base", "commission_amount", "rate_pct"]

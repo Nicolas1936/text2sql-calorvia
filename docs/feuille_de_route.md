@@ -32,20 +32,25 @@ Cocher une case dans le même commit que le code correspondant.
 - [X] Tests du journal : `test_journal.py` (5 tests)
 - [X] Tests de `get_table_card` : `test_table_card.py` (14 tests)
 - [X] Décider la règle des données personnelles : pour l'instant, aucune rémunération individuelle, seulement des totaux (7 décembre 2026, à revoir)
-- [ ] Pull request `feat/mcp` vers `main`, puis tag `v0.2-mcp`
+- [X] L'appliquer dans la base : `agent_ro` ne lit plus `payslips`, `payslip_lines` ni `salary_history` (8 décembre 2026, 3 tests de plus dans `test_readonly.py`, [détail](lecture_seule.md#la-paie-individuelle-illisible-3-tests))
+- [X] Pull request `feat/mcp` vers `main`, puis tag `v0.2-mcp`
 
 ## Étape 3 : l'ontologie (tag `v0.3-ontologie`)
 
 Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (avoirs positifs, écriture d'affectation du résultat, site via `departments.site_code`, définition de l'EBITDA...).
 
-- [ ] Partir de `explore/notes.md`
-- [ ] Générer l'ontologie avec l'outil d'auto-ontologie NVIDIA (traiter le cas SQL Server)
-- [ ] Relire et corriger à la main
-- [ ] `get_table_card` : ajouter les termes de l'ontologie liés à la table
+- [X] Modèles locaux dans docker compose (profil `models`) : Qwen 3.8 27B (llama.cpp), bge-m3 et bge-reranker (vLLM), réflexion coupée ([détail](modeles.md))
+- [X] Partir de `explore/notes.md` : les réponses attendues et les pièges des 12 questions
+- [X] Générer l'ontologie avec l'outil d'auto-ontologie NVIDIA (traiter le cas SQL Server) : auto-ontology v1.3.0, cinq correctifs dont le connecteur SQL Server ([détail](ontologie.md))
+- [X] Relire et corriger à la main : Q1 à Q11 certifiées (Q12 exclue), 11 définitions de glossaire, 31 descriptions de colonnes, 9 termes de l'ERP renommés ([détail](certification.md))
+- [X] Q12 en version anonyme (Q12b) : le total des commissions par une vue d'au moins 5 personnes, lue par `agent_ro` et par le serveur MCP, certifiée ([détail](certification.md#q12b--le-total-des-commissions-de-mars-2026))
+- [X] Exporter l'ontologie certifiée et la relire : YAML Apache Ossie et auto-ontology, glossaire ([`ontology/export/`](../ontology/export/README.md))
+- [X] Pull request `feat/ontologie` vers `main`, puis tag `v0.3-ontologie`
 
 ## Étape 4 : l'agent (tag `v0.4-agent`)
 
 - [ ] Appliquer la règle des données personnelles avant de brancher l'agent : contrôle dans `validation.py` et ses tests, pas de lignes d'exemple pour les tables de la paie qui contiennent des personnes, journaliser `find_values`
+- [ ] Donner à l'agent les termes de l'ontologie liés à une table, comme le demande l'énoncé : dans `get_table_card`, ou par le serveur MCP d'auto-ontology, à choisir avec l'agent (case déplacée de l'étape 3)
 - [ ] Agent LangGraph ou n8n : choisir la source, écrire le SQL, appeler les outils MCP, corriger après une erreur, rédiger la réponse
 - [ ] API compatible OpenAI (port 9000), pour l'assembler plus tard avec `calorvia_rag`
 

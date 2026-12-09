@@ -1,0 +1,21 @@
+Correctif de NVIDIA, repris tel quel : PR #599, fusionnée le 23 novembre 2026, absente de la v1.3.0.
+https://github.com/NVIDIA/auto-ontology/pull/599 (ticket https://github.com/NVIDIA/auto-ontology/issues/554)
+Sans lui, une colonne de clé entièrement vide (compta : budget.code_centre) fait planter la compilation
+de toute sa table (IndexError dans probe_ascending_distinct_values). À ne plus appliquer quand une version
+d'auto-ontology l'inclura. Seule la partie code est reprise, sans le test.
+
+diff --git a/auto_ontology/semantic/visit_enter.py b/auto_ontology/semantic/visit_enter.py
+index 4e61f5eae..e84ff8fb9 100644
+--- a/auto_ontology/semantic/visit_enter.py
++++ b/auto_ontology/semantic/visit_enter.py
+@@ -456,6 +456,10 @@ def probe_ascending_distinct_values(
+     _sampling_breaker.record_success(connector)
+     if df is None:
+         return None
++    # A column with no non-null value returns no rows, which a connector may
++    # give as a frame with no columns at all.
++    if df.empty:
++        return []
+     return [_json_ready_sample(v) for v in df.iloc[:, 0].tolist()]
+ 
+ 
