@@ -3762,6 +3762,65 @@ data_layer:
           - true
           is_nullable: true
           is_unique: false
+      - id: 9eff5299-a6a3-450b-b680-87d0a1c4d7db
+        name: commission_monthly_totals
+        description: "Total mensuel des commissions des commerciaux, sans montant\
+          \ individuel : une ligne par mois de paie, seulement si au moins 5 commerciaux\
+          \ en re\xE7oivent une"
+        pk: []
+        type: view
+        columns:
+        - id: 79d8ad81-0201-4f07-b156-a183387388a9
+          name: period_month
+          description: "Mois de la paie (premier jour du mois). La commission porte\
+            \ sur les ventes du mois pr\xE9c\xE9dent"
+          type: date
+          sample_values: []
+          is_nullable: true
+          is_unique: true
+        - id: 4882d3b0-1ec7-42d2-9196-cd9025769a87
+          name: salespeople
+          description: "Nombre de commerciaux qui re\xE7oivent une commission ce mois-l\xE0\
+            \ (au moins 5)"
+          type: bigint
+          sample_values:
+          - 9
+          is_nullable: true
+          is_unique: false
+        - id: ce0f41e5-3d15-4b70-bc35-b6ccdfe97be0
+          name: commission_base
+          description: "Total des bases de commission : les ventes factur\xE9es HT\
+            \ du mois pr\xE9c\xE9dent retenues par la paie (EUR)"
+          type: numeric
+          sample_values:
+          - 8950830.35
+          - 8029490.45
+          - 7326082.49
+          - 8271214.82
+          - 10427083.14
+          is_nullable: true
+          is_unique: true
+        - id: 5dd5019f-d24a-4e81-8129-f46c5ddfe643
+          name: commission_amount
+          description: "Total des commissions vers\xE9es ce mois-l\xE0 (EUR)"
+          type: numeric
+          sample_values:
+          - 8950.84
+          - 8029.48
+          - 7326.08
+          - 8271.22
+          - 10427.08
+          is_nullable: true
+          is_unique: true
+        - id: 158e1473-8117-4c31-a0cc-23a3da578d76
+          name: rate_pct
+          description: "Taux de commission en pour cent (0.1 = 0,1 %), le m\xEAme\
+            \ pour tous ; vide si les taux diff\xE8rent"
+          type: numeric
+          sample_values:
+          - 0.1
+          is_nullable: true
+          is_unique: false
       - id: ae044688-ed4f-46be-ba60-39d0efbf9f16
         name: contracts
         description: "Contrats et avenants (une ligne par p\xE9riode)"
@@ -4225,253 +4284,6 @@ data_layer:
           - CLOTURE
           is_nullable: true
           is_unique: false
-      - id: 5f730248-0d8b-4db2-8055-2cf85f8cba33
-        name: payslip_lines
-        description: "Lignes des fiches de paie (montants sign\xE9s : retenues n\xE9\
-          gatives)"
-        pk: []
-        type: base table
-        columns:
-        - id: 5aeabd60-181e-4876-9b32-bf0ca29905d2
-          name: line_id
-          description: The line_id column is an integer that serves as a unique identifier
-            for each individual line item within a transaction or order.
-          type: integer
-          sample_values:
-          - 1
-          - 2
-          - 3
-          - 4
-          - 5
-          is_nullable: false
-          is_unique: true
-        - id: 109a9845-7b2d-4f3b-84b3-621c7cd297c0
-          name: payslip_id
-          description: ''
-          type: integer
-          sample_values:
-          - 5
-          - 25
-          - 26
-          - 62
-          - 64
-          is_nullable: false
-          is_unique: false
-        - id: 360c6df6-0dc0-4955-80e3-79aab922ad1f
-          name: element_code
-          description: ''
-          type: character varying
-          sample_values:
-          - ONSS_PERS
-          - PP
-          - CHR_PERS
-          - CHR_PAT
-          - ONSS_PAT
-          is_nullable: true
-          is_unique: false
-        - id: b450fc77-ff51-429e-9257-649f4b1f5b88
-          name: quantity
-          description: The quantity column is a numeric field representing the number
-            of units of a specific item included in the line item.
-          type: numeric
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-        - id: bd688520-3bb9-4803-9c4e-05502f8dda37
-          name: rate
-          description: The rate column is a numeric field indicating the unit price
-            or cost per item for the line item.
-          type: numeric
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-        - id: f630156f-cf18-426e-bd00-550ae989129e
-          name: amount
-          description: The amount column is a numeric field representing the total
-            monetary value of the line item, typically calculated as the product of
-            quantity and rate.
-          type: numeric
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-      - id: 5f2d619a-3f7d-4b13-8e5a-589bbcc97f4b
-        name: payslips
-        description: "Fiches de paie (le PDF est stock\xE9 en dehors de la base)"
-        pk: []
-        type: base table
-        columns:
-        - id: 975688e7-d9e0-4cbf-8184-815f9f47b54d
-          name: payslip_id
-          description: The unique integer identifier for each individual payslip record.
-          type: integer
-          sample_values:
-          - 1
-          - 2
-          - 3
-          - 4
-          - 5
-          is_nullable: false
-          is_unique: true
-        - id: cc8117e3-fe9f-444d-b8cc-a6737a665c02
-          name: run_id
-          description: ''
-          type: integer
-          sample_values:
-          - 1
-          - 2
-          is_nullable: false
-          is_unique: false
-        - id: 98337fbb-dcd6-43e2-a41b-640978db39c2
-          name: employee_id
-          description: A unique alphanumeric identifier assigned to each employee
-            within the organization.
-          type: character varying
-          sample_values: []
-          is_nullable: false
-          is_unique: false
-        - id: 4c393f68-f5c5-4a3d-a190-7e65235bd415
-          name: contract_id
-          description: ''
-          type: integer
-          sample_values:
-          - 1
-          - 2
-          - 3
-          - 4
-          - 5
-          is_nullable: true
-          is_unique: false
-        - id: 162622dd-64c9-4118-9260-44e73cabc052
-          name: cost_center_code
-          description: ''
-          type: character varying
-          sample_values:
-          - '210'
-          - '310'
-          - '150'
-          - '320'
-          - '230'
-          is_nullable: true
-          is_unique: false
-        - id: 5daebdc2-c2c9-4a41-b8b7-114584eb13af
-          name: gross_amount
-          description: The total earnings of the employee before any deductions are
-            applied.
-          type: numeric
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-        - id: 33d85f5f-2487-4f70-8692-5259c6f0a872
-          name: onss_employee
-          description: The portion of social security contributions deducted from
-            the employee's gross pay.
-          type: numeric
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-        - id: 606e3b86-37fe-4c68-8a65-3daf5b524e3c
-          name: taxable_amount
-          description: The amount of income subject to income tax after specific deductions.
-          type: numeric
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-        - id: 23eb25f3-70b8-4d74-adf7-18f76a7af3ce
-          name: withholding_tax
-          description: The income tax amount withheld from the employee's paycheck
-            by the employer.
-          type: numeric
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-        - id: 3201976f-e659-49c4-93d7-b93f6ed70d88
-          name: net_amount
-          description: The final take-home pay received by the employee after all
-            deductions.
-          type: numeric
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-        - id: 0a031f8a-0345-4cd9-b957-aba63d32e389
-          name: employer_onss
-          description: The additional social security contributions paid by the employer
-            on behalf of the employee.
-          type: numeric
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-        - id: cb29e726-63bc-4686-9a2f-d718a8fa9cb1
-          name: pdf_path
-          description: The file system path or URL where the digital PDF version of
-            the payslip is stored.
-          type: character varying
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-      - id: 20fa2dc1-7731-4513-8cb2-44fbb56baab4
-        name: salary_history
-        description: "Historique des salaires (mensuel pour les employ\xE9s, horaire\
-          \ pour les ouvriers)"
-        pk: []
-        type: base table
-        columns:
-        - id: dd616628-1786-429d-a01b-d11e3994ed63
-          name: salary_id
-          description: The salary_id column is an integer that serves as the unique
-            identifier for each salary record.
-          type: integer
-          sample_values:
-          - 1
-          - 2
-          - 3
-          - 4
-          - 5
-          is_nullable: false
-          is_unique: true
-        - id: 5f2cc38f-f5d6-4afe-92ea-67142580ae8d
-          name: employee_id
-          description: A unique alphanumeric identifier assigned to each employee
-            within the organization.
-          type: character varying
-          sample_values: []
-          is_nullable: false
-          is_unique: false
-        - id: 3506acb7-b8aa-4136-9004-dc4c17acde23
-          name: valid_from
-          description: The valid_from column is a date that indicates the start date
-            when the salary record becomes effective.
-          type: date
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-        - id: abb18965-d9ff-496c-9371-ffe18b469254
-          name: monthly_gross
-          description: The monthly_gross column is a numeric value representing the
-            total gross salary amount paid per month.
-          type: numeric
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-        - id: 9151441a-d59f-4853-901d-1532ca9aae33
-          name: hourly_rate
-          description: The hourly_rate column is a numeric value representing the
-            compensation rate per hour of work.
-          type: numeric
-          sample_values: []
-          is_nullable: true
-          is_unique: false
-        - id: 08f3210f-5906-4598-bee3-e7e8390c3026
-          name: reason
-          description: The reason column is a character varying field that specifies
-            the business justification for the salary change, such as hiring or indexation.
-          type: character varying
-          sample_values:
-          - REPRISE
-          - INDEXATION
-          - AUGMENTATION
-          - EMBAUCHE
-          is_nullable: true
-          is_unique: false
       - id: 768b9644-2181-41ed-969a-e1bcb6cbd479
         name: salary_scales
         description: "Bar\xE8mes mensuels minimum et maximum par classe"
@@ -4722,8 +4534,6 @@ data_layer:
     target_column_id: 546c47d2-ea86-4edf-91c6-9c177e7f8c70
   - source_column_id: 2df464a7-8c5e-43c4-bf28-07df6391f9bf
     target_column_id: 691f0925-36fb-43f7-ac3a-e461591e2353
-  - source_column_id: 162622dd-64c9-4118-9260-44e73cabc052
-    target_column_id: a5151d93-ca25-4f90-9bd5-f770f6a8d604
   - source_column_id: 8da6aa7f-a04c-47d7-aaf2-15cbe2022dc9
     target_column_id: 7c574b33-230e-4f7d-a158-b64230d77304
   - source_column_id: 2cc432e6-25da-42c2-a2a0-dad8cc7b6393
@@ -4768,8 +4578,6 @@ data_layer:
     target_column_id: 0e5e767b-6005-4bc6-b389-44b798c00187
   - source_column_id: 498afed0-08ba-4aa3-92a0-8b7767b01aa9
     target_column_id: e02ca799-33dd-49de-82c7-77410b4ad162
-  - source_column_id: 360c6df6-0dc0-4955-80e3-79aab922ad1f
-    target_column_id: e96ebd63-865c-4b05-8828-74014ad09db0
   - source_column_id: ed2ae92c-a089-4646-9480-d9f93c707821
     target_column_id: 7c574b33-230e-4f7d-a158-b64230d77304
   - source_column_id: f40f996a-6419-4bac-b61e-58d4a0b402b7
@@ -4794,8 +4602,6 @@ data_layer:
     target_column_id: 51c53139-a580-46be-8b1e-d6a0ad488540
   - source_column_id: d28bf6e1-f306-4ed1-bb21-f789e7e7043f
     target_column_id: de60b089-febd-4207-978b-1495cefab31a
-  - source_column_id: cc8117e3-fe9f-444d-b8cc-a6737a665c02
-    target_column_id: aacb18c1-9f02-43ca-a61f-8210beae05a7
   - source_column_id: 29a835c5-85c4-41bb-89f6-5385a7335259
     target_column_id: 691f0925-36fb-43f7-ac3a-e461591e2353
   - source_column_id: 41f40087-5362-41dc-be1f-d0c26acdd82b
@@ -4804,8 +4610,6 @@ data_layer:
     target_column_id: 691f0925-36fb-43f7-ac3a-e461591e2353
   - source_column_id: fb002ecd-cb3a-446a-b0b1-fc0aa12dde9e
     target_column_id: 51c53139-a580-46be-8b1e-d6a0ad488540
-  - source_column_id: 109a9845-7b2d-4f3b-84b3-621c7cd297c0
-    target_column_id: 975688e7-d9e0-4cbf-8184-815f9f47b54d
   - source_column_id: 70747abe-4e8a-4cc1-bb73-85e460c14e0c
     target_column_id: ac0ee168-756b-4989-baef-d984459734a2
   - source_column_id: 138ddc02-dc68-4ae4-9fb8-3fd706550708
@@ -4836,10 +4640,10 @@ data_layer:
     target_column_id: 0cfc4e45-7f22-49ea-8a74-a978594327ee
   - source_column_id: 86d14633-b0be-42cb-b335-83ba0e358517
     target_column_id: 006d0cd9-6846-43f3-9d3f-642abca181c9
-  - source_column_id: aeccb234-4784-4034-8c57-50f6e6e95ce1
-    target_column_id: 9e79f975-b084-4c6d-8c75-c8f9fc716064
   - source_column_id: 4c3b2325-5578-402a-8200-b110e3d8c8b2
     target_column_id: a5151d93-ca25-4f90-9bd5-f770f6a8d604
+  - source_column_id: aeccb234-4784-4034-8c57-50f6e6e95ce1
+    target_column_id: 9e79f975-b084-4c6d-8c75-c8f9fc716064
   - source_column_id: 8f53abbd-1dd8-4f63-ab64-8d8fe631cefc
     target_column_id: 51c53139-a580-46be-8b1e-d6a0ad488540
   - source_column_id: 7433a32e-feca-4dc7-93ec-cb71fd6af026
@@ -4854,8 +4658,6 @@ data_layer:
     target_column_id: 2cd5abb5-19b2-4d17-9fe1-6eb68e269212
   - source_column_id: 4308fe68-bfc9-45ce-981c-75293e268b08
     target_column_id: 2bb4d73a-cc86-48dc-9190-0035653e3c8f
-  - source_column_id: 4c393f68-f5c5-4a3d-a190-7e65235bd415
-    target_column_id: deb24947-98b4-4638-9786-266425a5e636
   - source_column_id: 1cc9f92b-9c49-406b-ae96-abba5b89bb60
     target_column_id: e0b21f10-b8ab-4a38-ae10-7fd97a2fe342
   - source_column_id: 1b81bdcd-3c4c-4b47-856c-c45a4168b5ba
@@ -5574,42 +5376,6 @@ semantic_layer:
       description: Records the decimal quantity of items rejected during the inbound
         inspection process.
       column_id: 1cd0637b-95eb-4933-9d47-e4ef7a2b7b72
-  - id: b8061ec8-0452-4f58-a9c0-cc722ffaa8eb
-    name: Historical Salary
-    description: Records the historical salary details for employees and workers,
-      including effective dates, gross amounts, hourly rates, and the reason for changes.
-    represents:
-    - 20fa2dc1-7731-4513-8cb2-44fbb56baab4
-    columns_attributes:
-    - id: 1a9b06a3-b34b-46a8-9682-d3ddb5906031
-      name: employeeId
-      description: Identifies the specific employee or worker associated with this
-        historical salary record.
-      column_id: 5f2cc38f-f5d6-4afe-92ea-67142580ae8d
-    - id: 4b437292-dc20-49cd-8fb0-c1dcec396b4a
-      name: Historical Effective Date
-      description: Indicates the effective start date when this specific salary amount
-        or rate becomes active.
-      column_id: 3506acb7-b8aa-4136-9004-dc4c17acde23
-    - id: 518d1d2e-a7cf-4c03-9d9f-9c7508a735eb
-      name: Historical Monthly Gross
-      description: Represents the total gross salary amount paid per month for salaried
-        employees.
-      column_id: abb18965-d9ff-496c-9371-ffe18b469254
-    - id: 5d91e880-ea01-4f1c-a7d4-8af6cdd2bed9
-      name: Historical Salary Identifier
-      description: Uniquely identifies each historical salary record within the employee
-        compensation history.
-      column_id: dd616628-1786-429d-a01b-d11e3994ed63
-    - id: 8001574e-d7b4-464c-b23d-d3d32711c43f
-      name: Historical Hourly Rate
-      description: Represents the compensation rate per hour of work for hourly workers.
-      column_id: 9151441a-d59f-4853-901d-1532ca9aae33
-    - id: 94bed387-4609-4e82-868f-14a88241fb38
-      name: Historical Change Reason
-      description: Specifies the business justification for the salary change, such
-        as hiring, indexation, or raise.
-      column_id: 08f3210f-5906-4598-bee3-e7e8390c3026
   - id: 36bd17da-6b25-408e-8c25-25c3a28b1d52
     name: Invoice
     description: "Une facture ou un avoir client (VTE = vente, FACT = facture) : FAC_TYPE\
@@ -5807,6 +5573,41 @@ semantic_layer:
       description: Represents the monetary value of the amortization expense allocated
         for the current month.
       column_id: c76887d2-e83c-497f-8368-b65919fdd79a
+  - id: 94842dd3-43db-4920-84e4-66f15e06ea87
+    name: Monthly Commission Summary
+    description: "Le total mensuel des commissions des commerciaux, sans montant individuel\
+      \ (vue commission_monthly_totals) : une ligne par mois de paie, si au moins\
+      \ 5 commerciaux en re\xE7oivent une. La commission vaut rate_pct (0,1 %) de\
+      \ commission_base, les ventes factur\xE9es du mois pr\xE9c\xE9dent. La paie\
+      \ d'une personne n'est pas lisible : un montant de paie ne se donne qu'en total."
+    represents:
+    - 9eff5299-a6a3-450b-b680-87d0a1c4d7db
+    columns_attributes:
+    - id: 23133037-0508-40b6-8c3a-0b9790c9c005
+      name: Total Commission Base
+      description: Represents the total net sales amount in EUR from the previous
+        month that serves as the basis for commission calculation.
+      column_id: ce0f41e5-3d15-4b70-bc35-b6ccdfe97be0
+    - id: 310a9fbc-a5a9-4f75-856f-03f3f0109421
+      name: Number Of Salespeople
+      description: Counts the number of salespeople receiving commissions in that
+        month, requiring a minimum of five individuals.
+      column_id: 4882d3b0-1ec7-42d2-9196-cd9025769a87
+    - id: 3fe733b9-a37b-476e-aa28-99938f5c8b67
+      name: Pay Period Month
+      description: Identifies the first day of the payroll month, formatted as YYYY-MM-DD,
+        for which commissions are calculated on prior month sales.
+      column_id: 79d8ad81-0201-4f07-b156-a183387388a9
+    - id: bdd9f3f7-13dd-4fcb-90d7-4cde6c0de2d3
+      name: Total Commission Amount
+      description: Indicates the total monetary value in EUR of commissions paid to
+        salespeople during the specified payroll month.
+      column_id: 5dd5019f-d24a-4e81-8129-f46c5ddfe643
+    - id: c77d1c1d-c424-4b8c-a36c-faac39e07054
+      name: Commission Rate Percent
+      description: Shows the uniform commission rate as a percentage, remaining null
+        if individual rates vary among salespeople.
+      column_id: 158e1473-8117-4c31-a0cc-23a3da578d76
   - id: 2aec2d7d-2c7e-4248-9539-786409daf05d
     name: Monthly Period
     description: Represents a monthly accounting or operational period, defined by
@@ -5936,87 +5737,6 @@ semantic_layer:
       description: Uniquely identifies a specific payroll execution, serving as the
         reference for associated employee payslips.
       column_id: aacb18c1-9f02-43ca-a61f-8210beae05a7
-  - id: 5e98f04c-66de-4088-9826-9661399ddb53
-    name: Payslip
-    description: Represents an individual employee's pay statement, detailing gross
-      earnings, social security contributions, taxes, and net pay, along with the
-      location of the associated PDF document.
-    represents:
-    - 5f2d619a-3f7d-4b13-8e5a-589bbcc97f4b
-    columns_attributes:
-    - id: 138a31b1-4542-481e-9fca-6766cfbdc2ad
-      name: Payslip ID
-      description: Uniquely identifies the specific payslip record and serves as the
-        reference point for its associated line items.
-      column_id: 975688e7-d9e0-4cbf-8184-815f9f47b54d
-    - id: 1f21d1ab-a2f6-4628-8791-a4753bf5dc76
-      name: Net Amount
-      description: Represents the final take-home pay received by the employee after
-        all deductions are applied.
-      column_id: 3201976f-e659-49c4-93d7-b93f6ed70d88
-    - id: 3a357e7d-88ea-40f9-902b-2af0117acc37
-      name: Employee Social Security Contribution
-      description: Indicates the portion of social security contributions deducted
-        directly from the employee's gross pay.
-      column_id: 33d85f5f-2487-4f70-8692-5259c6f0a872
-    - id: 3ca017cc-ec8f-4fc7-ac2c-8c0e13602a8d
-      name: Withholding Tax
-      description: Shows the income tax amount withheld from the paycheck by the employer
-        on behalf of the employee.
-      column_id: 23eb25f3-70b8-4d74-adf7-18f76a7af3ce
-    - id: 466c0fbb-f100-4578-ac5e-33d3fa873092
-      name: Gross Amount
-      description: Represents the employee's total earnings before any social security
-        contributions or taxes are deducted.
-      column_id: 5daebdc2-c2c9-4a41-b8b7-114584eb13af
-    - id: 4d7a9653-25b7-4205-be8f-575a24590228
-      name: Employer Social Security Contribution
-      description: Indicates the additional social security contributions paid by
-        the employer on behalf of the employee.
-      column_id: 0a031f8a-0345-4cd9-b957-aba63d32e389
-    - id: 53e25f81-1826-4aa4-838a-534beec1c5fd
-      name: Taxable Amount
-      description: Specifies the income amount subject to income tax after applying
-        specific statutory deductions.
-      column_id: 606e3b86-37fe-4c68-8a65-3daf5b524e3c
-    - id: 6b39478e-56a8-4a51-b894-864cf924bf63
-      name: employeeId
-      description: Identifies the specific employee to whom this pay statement belongs
-        within the organization.
-      column_id: 98337fbb-dcd6-43e2-a41b-640978db39c2
-    - id: 7d072700-57f7-43df-befe-a39bc49f887f
-      name: PDF Path
-      description: Stores the file system path or URL where the digital PDF version
-        of the payslip is located.
-      column_id: cb29e726-63bc-4686-9a2f-d718a8fa9cb1
-  - id: 23e2c607-597d-4116-8968-e99a0afa980d
-    name: Payslip Line
-    description: Individual line items within a payslip, detailing specific payroll
-      components such as earnings or deductions with their quantities, rates, and
-      total amounts.
-    represents:
-    - 5f730248-0d8b-4db2-8055-2cf85f8cba33
-    columns_attributes:
-    - id: 15f413de-5c0f-44cc-9ea7-5996973dd9f6
-      name: Amount
-      description: Represents the total monetary value of the line item, calculated
-        as the product of quantity and rate.
-      column_id: f630156f-cf18-426e-bd00-550ae989129e
-    - id: 5f3e6fbe-3b9e-469f-8682-c52feb36ebb9
-      name: Quantity
-      description: Represents the number of units of a specific payroll component
-        included in the line item.
-      column_id: b450fc77-ff51-429e-9257-649f4b1f5b88
-    - id: dac89415-32ab-467a-b4f2-28c78261213f
-      name: Rate
-      description: Indicates the unit price or cost per item for the specific payroll
-        component.
-      column_id: bd688520-3bb9-4803-9c4e-05502f8dda37
-    - id: fda88e54-e1d5-4e77-af72-96e69c5b3631
-      name: Line Identifier
-      description: Uniquely identifies each individual payroll component line item
-        within a specific payslip.
-      column_id: 5aeabd60-181e-4876-9b32-bf0ca29905d2
   - id: 849cf85e-3a61-4f8a-bdea-706368b8d480
     name: Product
     description: Represents a specific product or item in the catalog, including its
@@ -6836,9 +6556,6 @@ semantic_layer:
   - column_attribute_id: fc7415aa-4c56-46a0-bb59-8594e89c7499
     column_id: 3be51cb6-5f9b-485a-a532-58d79b4caea8
     use_in_join_paths: true
-  - column_attribute_id: d838b55c-0b78-47ad-a93a-514512c6b0df
-    column_id: 162622dd-64c9-4118-9260-44e73cabc052
-    use_in_join_paths: true
   - column_attribute_id: ec3f9b0b-7896-4003-aa03-e78123b9580e
     column_id: 471be460-fc4f-44c2-a843-114736273efa
     use_in_join_paths: true
@@ -6847,9 +6564,6 @@ semantic_layer:
     use_in_join_paths: true
   - column_attribute_id: 32b1b259-c99f-4b9e-9905-f5b94ffd2558
     column_id: 36832136-ed88-4796-aaee-fc9f130117e1
-    use_in_join_paths: true
-  - column_attribute_id: e6a9f8f3-265b-41b7-8364-2814cbc9aa24
-    column_id: 4c393f68-f5c5-4a3d-a190-7e65235bd415
     use_in_join_paths: true
   - column_attribute_id: 5303dce4-a958-4c65-8aba-1330de154077
     column_id: ed2ae92c-a089-4646-9480-d9f93c707821
@@ -6865,9 +6579,6 @@ semantic_layer:
     use_in_join_paths: true
   - column_attribute_id: 4eb9c058-2333-4b71-bac7-a0cd4984ba03
     column_id: aeccb234-4784-4034-8c57-50f6e6e95ce1
-    use_in_join_paths: true
-  - column_attribute_id: 18448270-5a80-41ba-8887-fc4f59840ef6
-    column_id: 360c6df6-0dc0-4955-80e3-79aab922ad1f
     use_in_join_paths: true
   - column_attribute_id: fc7415aa-4c56-46a0-bb59-8594e89c7499
     column_id: 606fa9ad-4501-49d5-85da-6a0fe67f3c2b
@@ -6892,9 +6603,6 @@ semantic_layer:
     use_in_join_paths: true
   - column_attribute_id: 93970289-fab5-4930-81b1-0ce86ae015b3
     column_id: b9544c01-416b-4b01-82c3-14c9ddb63e31
-    use_in_join_paths: true
-  - column_attribute_id: 138a31b1-4542-481e-9fca-6766cfbdc2ad
-    column_id: 109a9845-7b2d-4f3b-84b3-621c7cd297c0
     use_in_join_paths: true
   - column_attribute_id: 0fafa70a-d481-4cdb-819c-971e16f8dd6b
     column_id: bef5959b-48b4-4873-b3af-a6342701f126
@@ -6970,9 +6678,6 @@ semantic_layer:
     use_in_join_paths: true
   - column_attribute_id: cf7d4267-6347-4e95-bb9c-ab3d1762fcb5
     column_id: 677d229b-a54d-45eb-ba3b-a66d8f406593
-    use_in_join_paths: true
-  - column_attribute_id: c6c333d5-b68d-46c6-aef1-ba14d7cd7384
-    column_id: cc8117e3-fe9f-444d-b8cc-a6737a665c02
     use_in_join_paths: true
   - column_attribute_id: 21c7c6e6-72c1-4233-8119-2f7fb06d8881
     column_id: 00e50364-348c-4b54-9313-7f5c160fd44c
@@ -7061,7 +6766,32 @@ semantic_layer:
   sql_attributes:
     manual: []
     table: []
-    sql: []
+    sql:
+    - id: 51deb079-62f8-45a4-af1c-bca5d1f6ab52
+      name: Net Invoice Amount
+      description: Calculates the net financial impact of an invoice or credit note
+        by negating the amount for credit notes (FAC_TYPE = 'A') and keeping it positive
+        for standard invoices. This is essential for calculating accurate net revenue
+        (chiffre d'affaires net) by ensuring credit notes reduce the total rather
+        than adding to it.
+      sql: SELECT * FROM dbo.VTE_FACT WHERE CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT
+        ELSE FAC_MT_HT END
+      sql_column_is:
+      - 00e50364-348c-4b54-9313-7f5c160fd44c
+      - 6069d7c3-32d0-4008-8938-8b794bea7b0f
+      - b37680b1-b7b9-4eed-9d19-4e88b2009ac5
+      - 63bba3e7-20ad-4982-9605-2e364b54d2d8
+      - 67ddc236-32c4-4bbc-99c1-f0a220c4c09d
+      - 06bd4c0e-e41c-4515-9fa3-f82afd051742
+      - fdda7f7a-7ad3-4139-9283-b5b0392d16ea
+      - 2bb4d73a-cc86-48dc-9190-0035653e3c8f
+      - 06fa66be-62a3-432d-8270-8e999725149b
+      - 0fda7309-774c-4d8d-bb9d-5a69f99887c7
+      - 36b0d29f-dd48-477d-afce-2e8a6f7d3798
+      - 42b2466a-33d8-44b7-9a9a-e38251068b57
+      - aafb8f67-33ac-4c73-9fcb-c31b1093c85b
+      - 441514f4-9636-4138-81fd-ac14a7a5b110
+      term_id: 36bd17da-6b25-408e-8c25-25c3a28b1d52
     bridge_table: []
   custom_analyses: []
 zones: []

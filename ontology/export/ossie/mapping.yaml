@@ -346,57 +346,6 @@ concept_mappings:
         concept: CostCenter
         expression: department.cost_center_code
       relationship: cost_center
-- concept: EmploymentContract
-  object_mappings:
-  - expression: employment_contract.contract_id
-  link_mappings:
-  - object_mapping:
-      expression: employment_contract.contract_id
-    children:
-    - object_mapping:
-        concept: Date
-        expression: employment_contract.planned_end_date
-      relationship: planned_end_date
-    - object_mapping:
-        concept: String
-        expression: employment_contract.employee_id
-      relationship: employee_id
-    - object_mapping:
-        concept: Date
-        expression: employment_contract.start_date
-      relationship: start_date
-    - object_mapping:
-        concept: Boolean
-        expression: employment_contract.telework_allowed
-      relationship: telework_allowed
-    - object_mapping:
-        concept: Date
-        expression: employment_contract.end_date
-      relationship: end_date
-    - object_mapping:
-        concept: Decimal
-        expression: employment_contract.work_regime
-      relationship: work_regime
-    - object_mapping:
-        concept: String
-        expression: employment_contract.shift_pattern
-      relationship: shift_pattern
-    - object_mapping:
-        concept: String
-        expression: employment_contract.contract_type
-      relationship: contract_type
-    - object_mapping:
-        concept: Decimal
-        expression: employment_contract.weekly_hours
-      relationship: weekly_hours
-    - object_mapping:
-        concept: JobPosition
-        expression: employment_contract.position_code
-      relationship: job_position
-    - object_mapping:
-        concept: Department
-        expression: employment_contract.department_code
-      relationship: department
 - concept: FixedAsset
   object_mappings:
   - expression: fixed_asset.asset_identifier
@@ -558,6 +507,10 @@ concept_mappings:
         expression: invoice.net_amount
       relationship: net_amount
     - object_mapping:
+        concept: Boolean
+        expression: invoice.net_invoice_amount
+      relationship: net_invoice_amount
+    - object_mapping:
         concept: SalesOrder
         expression: invoice.cde_id
       relationship: sales_order
@@ -677,115 +630,6 @@ concept_mappings:
         concept: Product
         expression: nomenclature.art_id_comp
       relationship: art_id_comp
-- concept: PayrollElement
-  object_mappings:
-  - expression: payroll_element.element_code
-  link_mappings:
-  - object_mapping:
-      expression: payroll_element.element_code
-    children:
-    - object_mapping:
-        concept: String
-        expression: payroll_element.gl_account
-      relationship: gl_account
-    - object_mapping:
-        concept: String
-        expression: payroll_element.element_type
-      relationship: element_type
-    - object_mapping:
-        concept: Boolean
-        expression: payroll_element.taxable
-      relationship: taxable
-    - object_mapping:
-        concept: String
-        expression: payroll_element.label
-      relationship: label
-    - object_mapping:
-        concept: Boolean
-        expression: payroll_element.onss_subject
-      relationship: onss_subject
-- concept: PayrollRun
-  object_mappings:
-  - expression: payroll_run.run_id
-  link_mappings:
-  - object_mapping:
-      expression: payroll_run.run_id
-    children:
-    - object_mapping:
-        concept: Date
-        expression: payroll_run.period_month
-      relationship: period_month
-    - object_mapping:
-        concept: String
-        expression: payroll_run.status
-      relationship: status
-    - object_mapping:
-        concept: Date
-        expression: payroll_run.payment_date
-      relationship: payment_date
-    - object_mapping:
-        concept: String
-        expression: payroll_run.run_type
-      relationship: run_type
-    - object_mapping:
-        concept: String
-        expression: payroll_run.description
-      relationship: description
-    - object_mapping:
-        concept: Date
-        expression: payroll_run.run_date
-      relationship: run_date
-- concept: Payslip
-  object_mappings:
-  - expression: payslip.payslip_id
-  link_mappings:
-  - object_mapping:
-      expression: payslip.payslip_id
-    children:
-    - object_mapping:
-        concept: Decimal
-        expression: payslip.net_amount
-      relationship: net_amount
-    - object_mapping:
-        concept: Decimal
-        expression: payslip.employee_social_security_contribution
-      relationship: employee_social_security_contribution
-    - object_mapping:
-        concept: Decimal
-        expression: payslip.withholding_tax
-      relationship: withholding_tax
-    - object_mapping:
-        concept: Decimal
-        expression: payslip.gross_amount
-      relationship: gross_amount
-    - object_mapping:
-        concept: Decimal
-        expression: payslip.employer_social_security_contribution
-      relationship: employer_social_security_contribution
-    - object_mapping:
-        concept: Decimal
-        expression: payslip.taxable_amount
-      relationship: taxable_amount
-    - object_mapping:
-        concept: String
-        expression: payslip.employee_id
-      relationship: employee_id
-    - object_mapping:
-        concept: String
-        expression: payslip.pdf_path
-      relationship: pdf_path
-    - object_mapping:
-        concept: CostCenter
-        expression: payslip.cost_center_code
-      relationship: cost_center
-    - object_mapping:
-        concept: PayrollRun
-        expression: payslip.run_id
-      relationship: payroll_run
-    - object_mapping:
-        concept: EmploymentContract
-        expression: payslip.contract_id
-      relationship: employment_contract
 - concept: Product
   object_mappings:
   - expression: product.product_id

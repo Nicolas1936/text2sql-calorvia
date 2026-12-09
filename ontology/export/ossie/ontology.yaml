@@ -892,8 +892,6 @@ ontology:
   type: EntityType
   description: Represents a specific period of an employment contract or amendment,
     detailing its type, duration, and working conditions.
-  identify_by:
-  - contract_id
   relationships:
   - name: planned_end_date
     description: Shows the originally scheduled termination date, formatted as YYYY-MM-DD.
@@ -966,9 +964,9 @@ ontology:
       as the reference for associated payslips.
     roles:
     - concept: Integer
-    multiplicity: OneToOne
+    multiplicity: ManyToOne
     verbalizes:
-    - '{EmploymentContract} is identified by contract id {Integer}'
+    - '{EmploymentContract} has contract id {Integer}'
   - name: job_position
     roles:
     - concept: JobPosition
@@ -1198,58 +1196,6 @@ ontology:
     multiplicity: ManyToOne
     verbalizes:
     - '{GoodsReceiptLine} has {PurchaseOrderLine}'
-- concept: HistoricalSalary
-  type: EntityType
-  description: Records the historical salary details for employees and workers, including
-    effective dates, gross amounts, hourly rates, and the reason for changes.
-  relationships:
-  - name: employee_id
-    description: Identifies the specific employee or worker associated with this historical
-      salary record.
-    roles:
-    - concept: String
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{HistoricalSalary} has employee id {String}'
-  - name: historical_effective_date
-    description: Indicates the effective start date when this specific salary amount
-      or rate becomes active.
-    roles:
-    - concept: Date
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{HistoricalSalary} has historical effective date {Date}'
-  - name: historical_monthly_gross
-    description: Represents the total gross salary amount paid per month for salaried
-      employees.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{HistoricalSalary} has historical monthly gross {Decimal}'
-  - name: historical_salary_identifier
-    description: Uniquely identifies each historical salary record within the employee
-      compensation history.
-    roles:
-    - concept: Integer
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{HistoricalSalary} has historical salary identifier {Integer}'
-  - name: historical_hourly_rate
-    description: Represents the compensation rate per hour of work for hourly workers.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{HistoricalSalary} has historical hourly rate {Decimal}'
-  - name: historical_change_reason
-    description: Specifies the business justification for the salary change, such
-      as hiring, indexation, or raise.
-    roles:
-    - concept: String
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{HistoricalSalary} has historical change reason {String}'
 - concept: Invoice
   type: EntityType
   description: 'Une facture ou un avoir client (VTE = vente, FACT = facture) : FAC_TYPE
@@ -1348,6 +1294,17 @@ ontology:
     multiplicity: ManyToOne
     verbalizes:
     - '{Invoice} has net amount {Decimal}'
+  - name: net_invoice_amount
+    description: Calculates the net financial impact of an invoice or credit note
+      by negating the amount for credit notes (FAC_TYPE = 'A') and keeping it positive
+      for standard invoices. This is essential for calculating accurate net revenue
+      (chiffre d'affaires net) by ensuring credit notes reduce the total rather than
+      adding to it.
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has net invoice amount {Boolean}'
   - name: sales_order
     roles:
     - concept: SalesOrder
@@ -1618,6 +1575,54 @@ ontology:
     multiplicity: ManyToOne
     verbalizes:
     - '{MonthlyAmortization} has {AccountingEntry}'
+- concept: MonthlyCommissionSummary
+  type: EntityType
+  description: 'Le total mensuel des commissions des commerciaux, sans montant individuel
+    (vue commission_monthly_totals) : une ligne par mois de paie, si au moins 5 commerciaux
+    en reçoivent une. La commission vaut rate_pct (0,1 %) de commission_base, les
+    ventes facturées du mois précédent. La paie d''une personne n''est pas lisible
+    : un montant de paie ne se donne qu''en total.'
+  relationships:
+  - name: total_commission_base
+    description: Represents the total net sales amount in EUR from the previous month
+      that serves as the basis for commission calculation.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyCommissionSummary} has total commission base {Decimal}'
+  - name: number_of_salespeople
+    description: Counts the number of salespeople receiving commissions in that month,
+      requiring a minimum of five individuals.
+    roles:
+    - concept: Integer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyCommissionSummary} has number of salespeople {Integer}'
+  - name: pay_period_month
+    description: Identifies the first day of the payroll month, formatted as YYYY-MM-DD,
+      for which commissions are calculated on prior month sales.
+    roles:
+    - concept: Date
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyCommissionSummary} has pay period month {Date}'
+  - name: total_commission_amount
+    description: Indicates the total monetary value in EUR of commissions paid to
+      salespeople during the specified payroll month.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyCommissionSummary} has total commission amount {Decimal}'
+  - name: commission_rate_percent
+    description: Shows the uniform commission rate as a percentage, remaining null
+      if individual rates vary among salespeople.
+    roles:
+    - concept: Decimal
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{MonthlyCommissionSummary} has commission rate percent {Decimal}'
 - concept: MonthlyPeriod
   type: EntityType
   description: Represents a monthly accounting or operational period, defined by its
@@ -1710,8 +1715,6 @@ ontology:
   type: EntityType
   description: Defines the specific components of payroll, including their classification,
     tax implications, and associated accounting codes.
-  identify_by:
-  - element_code
   relationships:
   - name: gl_account
     description: The General Ledger account code used to post the financial transaction
@@ -1734,9 +1737,9 @@ ontology:
       referenced by payslip lines to link individual employee compensation details.
     roles:
     - concept: String
-    multiplicity: OneToOne
+    multiplicity: ManyToOne
     verbalizes:
-    - '{PayrollElement} is identified by element code {String}'
+    - '{PayrollElement} has element code {String}'
   - name: taxable
     description: A boolean flag indicating whether the payroll element is subject
       to income tax.
@@ -1766,8 +1769,6 @@ ontology:
   description: Represents a specific execution of the payroll calculation process,
     including standard monthly runs and corrections, along with its scheduling, status,
     and payment details.
-  identify_by:
-  - run_id
   relationships:
   - name: period_month
     description: Indicates the specific calendar month to which the payroll calculation
@@ -1822,157 +1823,9 @@ ontology:
       reference for associated employee payslips.
     roles:
     - concept: Integer
-    multiplicity: OneToOne
-    verbalizes:
-    - '{PayrollRun} is identified by run id {Integer}'
-- concept: Payslip
-  type: EntityType
-  description: Represents an individual employee's pay statement, detailing gross
-    earnings, social security contributions, taxes, and net pay, along with the location
-    of the associated PDF document.
-  identify_by:
-  - payslip_id
-  relationships:
-  - name: payslip_id
-    description: Uniquely identifies the specific payslip record and serves as the
-      reference point for its associated line items.
-    roles:
-    - concept: Integer
-    multiplicity: OneToOne
-    verbalizes:
-    - '{Payslip} is identified by payslip id {Integer}'
-  - name: net_amount
-    description: Represents the final take-home pay received by the employee after
-      all deductions are applied.
-    roles:
-    - concept: Decimal
     multiplicity: ManyToOne
     verbalizes:
-    - '{Payslip} has net amount {Decimal}'
-  - name: employee_social_security_contribution
-    description: Indicates the portion of social security contributions deducted directly
-      from the employee's gross pay.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{Payslip} has employee social security contribution {Decimal}'
-  - name: withholding_tax
-    description: Shows the income tax amount withheld from the paycheck by the employer
-      on behalf of the employee.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{Payslip} has withholding tax {Decimal}'
-  - name: gross_amount
-    description: Represents the employee's total earnings before any social security
-      contributions or taxes are deducted.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{Payslip} has gross amount {Decimal}'
-  - name: employer_social_security_contribution
-    description: Indicates the additional social security contributions paid by the
-      employer on behalf of the employee.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{Payslip} has employer social security contribution {Decimal}'
-  - name: taxable_amount
-    description: Specifies the income amount subject to income tax after applying
-      specific statutory deductions.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{Payslip} has taxable amount {Decimal}'
-  - name: employee_id
-    description: Identifies the specific employee to whom this pay statement belongs
-      within the organization.
-    roles:
-    - concept: String
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{Payslip} has employee id {String}'
-  - name: pdf_path
-    description: Stores the file system path or URL where the digital PDF version
-      of the payslip is located.
-    roles:
-    - concept: String
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{Payslip} has pdf path {String}'
-  - name: cost_center
-    roles:
-    - concept: CostCenter
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{Payslip} has {CostCenter}'
-  - name: payroll_run
-    roles:
-    - concept: PayrollRun
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{Payslip} has {PayrollRun}'
-  - name: employment_contract
-    roles:
-    - concept: EmploymentContract
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{Payslip} has {EmploymentContract}'
-- concept: PayslipLine
-  type: EntityType
-  description: Individual line items within a payslip, detailing specific payroll
-    components such as earnings or deductions with their quantities, rates, and total
-    amounts.
-  relationships:
-  - name: amount
-    description: Represents the total monetary value of the line item, calculated
-      as the product of quantity and rate.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{PayslipLine} has amount {Decimal}'
-  - name: quantity
-    description: Represents the number of units of a specific payroll component included
-      in the line item.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{PayslipLine} has quantity {Decimal}'
-  - name: rate
-    description: Indicates the unit price or cost per item for the specific payroll
-      component.
-    roles:
-    - concept: Decimal
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{PayslipLine} has rate {Decimal}'
-  - name: line_identifier
-    description: Uniquely identifies each individual payroll component line item within
-      a specific payslip.
-    roles:
-    - concept: Integer
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{PayslipLine} has line identifier {Integer}'
-  - name: payroll_element
-    roles:
-    - concept: PayrollElement
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{PayslipLine} has {PayrollElement}'
-  - name: payslip
-    roles:
-    - concept: Payslip
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{PayslipLine} has {Payslip}'
+    - '{PayrollRun} has run id {Integer}'
 - concept: Product
   type: EntityType
   description: Represents a specific product or item in the catalog, including its

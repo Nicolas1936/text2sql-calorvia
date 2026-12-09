@@ -831,9 +831,9 @@ auto-ontology lit la paie avec `agent_ro`. La lecture du catalogue du 9 décembr
 - **ajouté la vue** : 5 colonnes. La détection a étiqueté `salespeople` comme donnée personnelle ; c'est un nombre de commerciaux, et [`ontology/pii_corrections.py`](../ontology/pii_corrections.py) retire maintenant cette étiquette. Les commentaires de la vue ont été importés, puis la compilation a créé le terme `Monthly Commission Summary` ;
 - **retiré `payslips`, `payslip_lines` et `salary_history`** du catalogue, avec leurs colonnes. Le connecteur ne garde que les tables que le compte peut lire. Leurs trois termes générés (`Payslip`, `Payslip Line`, `Historical Salary`, aucun certifié) restaient sans table. Ils ont été supprimés avec leurs 19 attributs de colonne et leurs 22 vecteurs. auto-ontology n'a pas de route pour supprimer un terme : il a fallu un script dans son conteneur.
 
-Il reste 48 termes. L'export commité le matin même ([ontology/export/](../ontology/export/README.md)) garde l'état d'avant.
+Il reste 48 termes. L'export du matin a été refait et relu sur cet état final ([ontology/export/](../ontology/export/README.md)).
 
-Un effet de bord : la compilation lit l'historique des requêtes du chat, qui contient nos rejeux, et en a tiré un attribut SQL sur le terme Invoice, `Net Invoice Amount` (factures moins avoirs). Il n'est pas certifié. Q1 et Q2 restent justes avec lui.
+Un effet de bord : la compilation lit l'historique des requêtes du chat, qui contient nos rejeux, et en a tiré un attribut SQL sur le terme Invoice, `Net Invoice Amount` (factures moins avoirs). Il n'est pas certifié, et son SQL est faux : il met le montant signé dans un `WHERE`, que SQL Server refuse. Q1 et Q2 restent justes avec lui.
 
 ### Avant
 

@@ -300,7 +300,7 @@ Corrigés et certifiés le 9 décembre 2026, avec la description du terme Invoic
 
 L'ontologie générée est exportée avant toute correction, au format d'auto-ontology et au format Ossie, dans `ontology/snapshots/` : `2026-12-08-generee/` (compta et paie) et `2026-12-08-generee-avec-erp/` (les trois bases, l'état « avant certification »). Le dossier est ignoré par git : un export se relit (noms, salaires) avant d'être commité. Les deux ont été vérifiés : aucun mot de passe, aucune adresse de connexion, aucun nom, e-mail ou matricule de salarié, aucune valeur des colonnes `PII` de l'ERP.
 
-L'ontologie certifiée a été exportée de la même façon le 9 décembre 2026, avec le glossaire, qui n'est pas dans le modèle. Une fois relue, elle a été copiée dans [`ontology/export/`](../ontology/export/), qui est versionné ; sa note dit ce qu'elle contient et comment elle a été relue.
+L'ontologie certifiée a été exportée de la même façon le 9 décembre 2026, avec le glossaire, qui n'est pas dans le modèle, puis à nouveau le même jour après Q12b. Une fois relue, elle a été copiée dans [`ontology/export/`](../ontology/export/), qui est versionné ; sa note dit ce qu'elle contient et comment elle a été relue.
 
 ```bash
 docker exec -i auto-ontology python - > auto-ontology-model.yaml <<'EOF'
