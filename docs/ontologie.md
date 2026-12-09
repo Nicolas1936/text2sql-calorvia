@@ -14,7 +14,7 @@ git clone --branch v1.3.0 --depth 1 https://github.com/NVIDIA/auto-ontology.git 
 
 ### Six correctifs
 
-La v1.3.0 a besoin de cinq corrections, gardées dans [`ontology/patches/`](../ontology/patches/) :
+La v1.3.0 a besoin de six corrections, gardées dans [`ontology/patches/`](../ontology/patches/) :
 
 - [`vector-size.patch`](../ontology/patches/vector-size.patch) : **des vecteurs de 1 024 dimensions.** auto-ontology range ses vecteurs dans des colonnes de 2 048 dimensions, la taille du modèle d'embeddings de NVIDIA. bge-m3 en produit 1 024 : PostgreSQL refuserait de les enregistrer. Le correctif lit la taille dans la variable `AUTO_ONTOLOGY_VECTOR_SIZE` (2 048 si elle est absente). NVIDIA prépare la même variable, sous le même nom, dans la [PR #711](https://github.com/NVIDIA/auto-ontology/pull/711) : quand une version l'inclura, il suffira de ne plus appliquer ce correctif, et le `.env` restera valable.
 - [`empty-key-probe.patch`](../ontology/patches/empty-key-probe.patch) : **une colonne de clé entièrement vide.** Pour chaque colonne qui ressemble à une clé, la compilation lit ses valeurs distinctes. Si la colonne n'a aucune valeur, comme `budget.code_centre` dans compta, la requête ne renvoie aucune ligne, le code plante (`IndexError`) et toute la table est abandonnée. C'est la correction de NVIDIA, reprise telle quelle : la [PR #599](https://github.com/NVIDIA/auto-ontology/pull/599), fusionnée le 23 novembre 2026 mais absente de la v1.3.0.
@@ -36,7 +36,7 @@ git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/refused-query-re
 git -C ../23-auto-ontology apply "$PWD/ontology/patches/refused-query-retry.patch"
 git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/column-privileges.patch"
 git -C ../23-auto-ontology apply "$PWD/ontology/patches/column-privileges.patch"
-git -C ../23-auto-ontology diff --stat    # 26 files changed, 810 insertions(+), 52 deletions(-), plus 7 fichiers nouveaux
+git -C ../23-auto-ontology diff --stat    # 28 files changed, 919 insertions(+), 82 deletions(-), plus 7 fichiers nouveaux
 ```
 
 `git -C` exécute git dans le clone, d'où le chemin complet des correctifs (`$PWD/...`). `--check` vérifie qu'un correctif s'applique sans rien modifier. Les six s'appliquent l'un après l'autre, dans cet ordre, sur une v1.3.0 neuve (vérifié). `diff --stat` ne compte pas les fichiers nouveaux.
@@ -131,9 +131,11 @@ Sans la détection, compta se lit en 1,5 s : la détection fait un appel au LLM 
 
 ### La table `employees` est invisible
 
-paie a 14 tables, mais auto-ontology n'en voit que 13. Le script de restauration ne donne à `agent_ro` que 12 des 15 colonnes d'`employees` : le numéro national, l'IBAN et la rue (`national_number`, `iban`, `street_address`) sont exclus (`sql/03_paie_postgres.sql`). Or auto-ontology ne retient que les tables entièrement lisibles (`has_table_privilege`, dans `auto_ontology/connectors/postgres.py`).
+paie a 14 tables, mais auto-ontology n'en voit que 13. Le script de restauration ne donne à `agent_ro` que 12 des 15 colonnes d'`employees` : le numéro national, l'IBAN et la rue (`national_number`, `iban`, `street_address`) sont exclus (`sql/03_paie_postgres.sql`). Or auto-ontology v1.3.0 ne retient que les tables entièrement lisibles (`has_table_privilege`, dans `auto_ontology/connectors/postgres.py`).
 
 C'est bien pour la vie privée, mais l'ontologie n'aura pas d'entité « salarié ».
+
+**Depuis le 9 décembre 2026**, ce n'est plus un effet de bord des droits. Le même filtre avait fait disparaître `timesheets` quand `agent_ro` a perdu `absence_code`. Le correctif [`column-privileges.patch`](../ontology/patches/column-privileges.patch) fait donc lire au connecteur les droits colonne par colonne ([certification.md](certification.md#vue-des-absences-agrégées-q9b-et-q9)). `employees` reste dehors par une règle écrite : `TABLE_DENY_REGEX: "^employees$$"` dans [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml), une variable que le même correctif ajoute pour les connexions de `CONNECTION_STRINGS`.
 
 **Choix retenu (8 décembre 2026) : laisser `employees` hors de l'ontologie.** Ce qu'il faut savoir d'un salarié est ailleurs :
 
@@ -325,7 +327,7 @@ EOF
 | [`ontology/patches/refused-query-retry.patch`](../ontology/patches/refused-query-retry.patch) | Notre correctif : une requête refusée avant d'avoir tourné peut être relancée une fois la table montrée. |
 | [`ontology/patches/column-privileges.patch`](../ontology/patches/column-privileges.patch) | Respecte les privilèges PostgreSQL accordés par colonne et échantillonne les seules colonnes lisibles. |
 | [`ontology/auto-ontology.env.template`](../ontology/auto-ontology.env.template) | Le `.env` d'auto-ontology, sans les secrets. |
-| [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml) | Le complément au compose du clone : `host.docker.internal` et `freetds.conf`. |
+| [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml) | Le complément au compose du clone : `host.docker.internal`, `freetds.conf` et `TABLE_DENY_REGEX`, qui garde `employees` hors de l'ontologie. |
 | [`ontology/freetds.conf`](../ontology/freetds.conf) | La connexion à l'ERP, chiffrée sans vérifier son certificat auto-signé. |
 | [`ontology/pii_corrections.py`](../ontology/pii_corrections.py) | Les corrections des étiquettes de données personnelles. |
 | [`ontology/import_comments.py`](../ontology/import_comments.py) | L'import des commentaires des bases dans le catalogue. |

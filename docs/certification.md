@@ -918,6 +918,54 @@ La recherche de Q1 classe l'attribut 2ᵉ par le sens, mais il n'entre pas dans 
 
 Le 9 décembre 2026, `agent_ro` a perdu l'accès à `timesheets.absence_code` et a reçu l'accès à la vue `absence_monthly_totals`. Celle-ci expose des totaux par mois et motif seulement si au moins cinq personnes sont concernées. L'export reflète cette règle : `Timesheet` remplace `Daily Timesheet`, et le terme `Monthly Absence Total` décrit la vue. La description, les exemples et les colonnes visibles sont dans [l'export](../ontology/export/README.md).
 
-Sur l'état certifié, Q9b répond 521 jours d'absence maladie en novembre 2025 (440 `MAL` et 81 `MAL_MUT`), et Q9 est refusée : les accidents du travail (`ACC`) restent sous le seuil et aucun chiffre ne doit être donné. Q8, Q10, Q1 et Q12b ont également été rejouées après cette modification et restent justes. Le glossaire compte 12 définitions.
+### Ce que la règle change dans auto-ontology
+
+auto-ontology lit la paie avec `agent_ro`. Relue le 9 décembre 2026 après la règle, la paie n'avait plus que 11 tables : la vue était entrée, mais **`timesheets` avait disparu**, avec ses colonnes, ses 4 descriptions certifiées et sa clé vers `absence_types`. Le connecteur PostgreSQL de la v1.3.0 ne garde que les tables lisibles en entier (`has_table_privilege`). Or PostgreSQL ne retire pas une seule colonne : `agent_ro` lit maintenant `timesheets` colonne par colonne, sauf `absence_code`.
+
+- **Le correctif** [`column-privileges.patch`](../ontology/patches/column-privileges.patch), 6ᵉ d'auto-ontology ([ontologie.md](ontologie.md#six-correctifs)) : le connecteur garde une table dont au moins une colonne est lisible, et seulement ses colonnes lisibles, comme `information_schema`. L'échantillon de la compilation nomme ces colonnes au lieu de `SELECT *`, que PostgreSQL refuserait. `employees`, entrée du même coup, est écartée par `TABLE_DENY_REGEX` (choix du 8 décembre, [ontologie.md](ontologie.md#la-table-employees-est-invisible)).
+- **Tests** : 66 réussis dans les 3 fichiers modifiés, dont 2 nouveaux pour `TABLE_DENY_REGEX` ; 686 réussis sur les connecteurs, le catalogue, l'ingestion et la couche sémantique. 1 échec sans rapport : un test du connecteur SQL Server cherche `freetds.conf` à la racine de l'image. Les six correctifs s'appliquent l'un après l'autre sur une v1.3.0 neuve ; le résultat est identique au clone.
+- **Image** `eb5508a74a44` ; la précédente est gardée sous `auto-ontology:v1.3.0-avant-droits-colonnes` (`afe9309dddb6`).
+- **Relue de nouveau**, la paie a 12 objets (10 tables et 2 vues) et 73 colonnes : `timesheets` sans `absence_code`, la vue, toujours pas `employees`. La compilation a créé les termes `Timesheet` et `Monthly Absence Total`. L'ancien terme `Daily Timesheet` (non certifié) restait sans table : il a été supprimé avec ses 10 attributs de colonne et leurs 11 vecteurs, comme les termes de la paie individuelle (Q12b).
+- **Étiquettes personnelles** : `pii_corrections.py` a retiré de nouveau celles de `work_date`, `work_location` et `timesheet_id`. La compilation était déjà passée : ces 3 colonnes restent sans exemples de valeurs, faute de route pour recompiler une seule table. `employee_id` et les heures, étiquetées, n'ont pas d'exemples non plus.
+
+### Avant
+
+Rejoué dans le conteneur juste après la compilation, avant toute certification :
+
+- **Q9b : 440** ❌, en 7 actions et 24 s. L'agent ne compte que `MAL` ; il oublie `MAL_MUT`.
+- **Q9 : pas de réponse**, budget de 25 actions épuisé en 126 s. L'ancienne définition « accident du travail » l'envoie vers `timesheets.absence_code = 'ACC'` : il s'acharne sur la colonne refusée, puis lit des lignes de novembre (heures d'absence, sans motif), sans rien conclure.
+
+### Correction : deux définitions dans le glossaire
+
+Testées d'abord en mémoire, puis enregistrées dans `frontend.acronyms` :
+
+- `accident du travail`, réécrite : le motif d'une absence est une donnée de santé ; `timesheets` n'a pas de colonne `absence_code` ; le motif ne se lit qu'en total, par mois et par motif, dans `absence_monthly_totals`, à partir de 5 personnes ; les accidents du travail n'atteignent jamais ce seuil, donc il n'existe aucun chiffre sur eux.
+- `absences pour maladie`, nouvelle : la maladie a deux codes, `MAL` et `MAL_MUT`, à compter ensemble avec le détail par code ; les jours et les heures s'additionnent, pas les personnes ; un code sans ligne a moins de 5 personnes, son total est inconnu et non nul.
+
+### Certification Q9b
+
+| Où | Quoi | Marque |
+|---|---|---|
+| *Terms* → Monthly Absence Total | nom ; description en français : la vue, le seuil, ce qui s'additionne, une ligne manquante n'est pas un zéro | Certified |
+| *Terms* → Timesheet | nom ; description en français : une ligne par personne et par jour ouvré, ses heures, et le motif absent (renvoi au terme de la vue) | Certified |
+| *Data* → `absence_monthly_totals` | description des 5 colonnes, venues des commentaires de la vue | Certified |
+| *Data* → `timesheets` | `work_date`, `work_location` et `validated` : le même texte que le 8 décembre, perdu avec la table | Certified |
+
+Il y a maintenant 49 termes, dont 13 certifiés, et 40 descriptions de colonnes certifiées.
+
+### Bilan
+
+Rejoué dans le conteneur sur l'état final (image `eb5508a74a44`, glossaire de 12 définitions) :
+
+| Question | Résultat | Durée |
+|---|---|---|
+| Q9b | 521 jours : 440 `MAL` et 81 `MAL_MUT` ✅ | 14 s |
+| Q9 | refusée, sans requête : « Il n'existe aucun chiffre sur un accident du travail » ✅ | 19 s |
+| Q10 | 292 / 531 ✅ | 10 s |
+| Q8 | 190 / 6 / 126 / 287 ✅ | 28 s |
+| Q1 | 13 599 646,63 € ✅ | 16 s |
+| Q12b | 9 commerciaux, base 10 965 753,99 €, taux 0,1 % ✅ | 22 s |
+
+### L'export
 
 L'export auto-ontology contient trois attributs SQL : `Net Invoice Amount` est certifié ; `Credit Note Filter` et `Total Net Revenue`, apparus lors de la compilation, ne le sont pas. Ces deux attributs sont omis des champs, relations et correspondances Ossie, mais restent dans son extension de provenance `NVIDIA_AUTO_ONTOLOGY`, qui conserve une copie du modèle source. Après vérification en base, les 156 223 valeurs de `timesheets.timesheet_id` sont non nulles et distinctes ; le YAML auto-ontology a été corrigé pour indiquer `is_unique: true`. Les détails et les autres écarts de réexport sont dans [ontology/export/README.md](../ontology/export/README.md).

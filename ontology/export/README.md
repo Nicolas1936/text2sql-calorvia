@@ -19,11 +19,11 @@ L'ontologie des trois sources de Calorvia, exportée d'auto-ontology le 9 décem
 
 | | |
 |---|---|
-| Outil | auto-ontology v1.3.0 et ses six correctifs, image reconstruite le 9 décembre 2026 ([ontology/README.md](../README.md)) |
+| Outil | auto-ontology v1.3.0 et ses six correctifs, image `eb5508a74a44`, reconstruite le 9 décembre 2026 ([ontology/README.md](../README.md)) |
 | Modèles locaux | Qwen 3.8 27B à température 0, BGE-M3 (vecteurs de 1 024 dimensions) et BGE-Reranker-v2-M3 ([docs/modeles.md](../../docs/modeles.md)) |
 | Bases | compta (PostgreSQL, 14 tables) ; paie (PostgreSQL, 10 tables et les vues `commission_monthly_totals` et `absence_monthly_totals`, sans `employees` ni la paie individuelle : `payslips`, `payslip_lines`, `salary_history`) ; ERP GESPRO (SQL Server, 23 tables, lu par le connecteur de la PR #512) |
 | Contenu | 49 termes, 317 attributs de colonne, 3 attributs SQL dans l'export auto-ontology (un seul dans le modèle Ossie relu), 69 clés étrangères et 70 liens sémantiques entre termes |
-| Certifications connues | 11 termes, nom et description (les 9 termes de l'ERP renommés, `Invoice`, et `Monthly Commission Summary`) ; 2 descriptions de tables (`amortissement`, `STK_MVT`) ; 40 colonnes du catalogue certifiées ; l'attribut SQL `Net Invoice Amount` certifié ; 12 définitions du glossaire. Les deux autres attributs SQL ne sont pas certifiés. |
+| Certifications connues | 13 termes, nom et description (les 9 termes de l'ERP renommés, `Invoice`, `Monthly Commission Summary`, et les deux termes de la paie `Timesheet` et `Monthly Absence Total`) ; 2 descriptions de tables (`amortissement`, `STK_MVT`) ; 40 descriptions de colonnes ; 2 attributs de colonne (`Invoice Type`, `Net Amount`) ; l'attribut SQL `Net Invoice Amount` ; les 12 définitions du glossaire. Les deux autres attributs SQL ne sont pas certifiés. |
 | Résultat | Q1 à Q11, Q12b et Q9b justes ; Q9 (accident du travail) refusée, car aucun chiffre n'est disponible sous le seuil d'anonymat. Q12 (la paie d'une personne) reste sans réponse : l'agent ne peut plus lire les fiches de paie. |
 
 Le terme `Daily Timesheet` a été remplacé par `Timesheet`. La vue `absence_monthly_totals` et son terme `Monthly Absence Total` ont été ajoutés ; la colonne de motif `timesheets.absence_code` n'est plus exportée. La vue ne donne des totaux que pour les motifs comptant au moins cinq personnes. Après vérification des 156 223 lignes, `timesheets.timesheet_id` est marqué unique dans le YAML auto-ontology.
@@ -51,7 +51,7 @@ auto-ontology sait réimporter les deux formats (`import_model` dans `auto_ontol
 
 ## La relecture
 
-Un export peut contenir des données réelles. Celui-ci a été relu le 9 décembre 2026, avant d'être commité :
+Un export peut contenir des données réelles. Celui-ci a été relu le 9 décembre 2026, avant d'être commité, puis relu de nouveau après l'ajout de la vue des absences (mêmes résultats) :
 
 - **Secrets** : aucun mot de passe, aucune adresse de connexion, aucun nom de compte.
 - **Données personnelles** : on a cherché dans les 5 fichiers les vraies valeurs des 44 colonnes étiquetées comme personnelles (les 29 encore étiquetées et les 15 des trois tables de paie retirées), et celles de `employees` (noms, e-mails, matricules, numéro national, IBAN, adresse). Aucune personne n'y est. Les 34 correspondances sont des coïncidences :
@@ -59,7 +59,8 @@ Un export peut contenir des données réelles. Celui-ci a été relu le 9 décem
   - une banque ;
   - des mots courants (« Ventes », un type de site) ;
   - des nombres égaux par hasard : des années, des quantités, des numéros de commande ou de facture, un code postal, un prix unitaire, un montant de facture et des minimums du barème.
-- **La vue** : ses exemples de valeurs sont des totaux par mois (au moins 5 commerciaux par ligne), sans nom ni montant individuel.
+- **Les vues** : les exemples de `commission_monthly_totals` sont des totaux par mois (au moins 5 commerciaux par ligne), sans nom ni montant individuel ; ceux de `absence_monthly_totals` ne sont que les codes d'absence (`MAL`, `CONG`…), sans aucun total.
+- **`timesheets`** : seules `shift` (4 équipes) et `validated` (vrai ou faux) ont des exemples. `employee_id` et les heures, étiquetés comme personnels, n'en ont pas ; `absence_code` n'est plus exporté.
 - **Les barèmes** : les exemples de `salary_scales.min_monthly` sont gardés. Ce sont les minimums mensuels par classe (16 lignes), pas la paie d'une personne.
 
 ## Refaire l'export
