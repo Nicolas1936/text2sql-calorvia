@@ -2,7 +2,7 @@
 étrangères, nombre de lignes et valeurs des colonnes de codes."""
 import pytest
 
-from calorvia_t2sql.mcp_server import server
+from calorvia_t2sql.mcp_server import server, ontology
 from mcp.server.mcpserver.exceptions import ToolError
 
 
@@ -66,3 +66,20 @@ def test_unknown_table(skip_if_down):
     skip_if_down("erp")
     with pytest.raises(ToolError, match="Unknown table 'VTE_FACTURE'"):
         server.get_table_card("erp", "VTE_FACTURE")
+
+def test_erp_columns_get_ontology_descriptions(skip_if_down):
+    """L'ERP n'a aucun commentaire en base : la description vient de l'ontologie certifiée."""
+    skip_if_down("erp")
+    columns = {c["name"]: c["description"] for c in server.get_table_card("erp", "VTE_FACT")["columns"]}
+    assert "POSITIF" in columns["FAC_TYPE"]
+
+
+def test_card_has_ontology_terms(skip_if_down):
+    skip_if_down("erp")
+    card = server.get_table_card("erp", "VTE_FACT")
+    assert [t["name"] for t in card["terms"]] == ["Invoice"]
+    assert "Total Net Revenue" in [a["name"] for a in card["sql_attributes"]]
+
+
+def test_table_missing_from_ontology():
+    assert ontology.table_ontology("erp", "dbo", "NOPE") == {"columns": {}, "terms": [], "sql_attributes": []}

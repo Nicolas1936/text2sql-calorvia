@@ -12,7 +12,7 @@ from decimal import Decimal
 from sqlalchemy.exc import DBAPIError
 
 from calorvia_t2sql.mcp_server.validation import InvalidSQL, validate
-from calorvia_t2sql.mcp_server import journal
+from calorvia_t2sql.mcp_server import journal, ontology
 
 from functools import cache, wraps
 from typing import Any
@@ -131,12 +131,12 @@ def _protect(conn, dialect: str) -> None:
 
 def _execute(source: str, sql: str, entry: dict) -> dict:
     """Valide puis exécute un SELECT. Note dans `entry` ce qui part au journal."""
-    
+
     _check_source(source)
     dialect = settings.sources[source]["dialect"]
     safe_sql = validate(sql, dialect, settings.max_rows + 1, _schema(source))   # lève InvalidSQL si refusé
     entry["validated_sql"] = safe_sql
-    
+
     try:
         # Sortie du `with` sans commit : SQLAlchemy fait un rollback, rien n'est jamais écrit.
         with engines[source].connect() as conn:
@@ -157,7 +157,7 @@ def _execute(source: str, sql: str, entry: dict) -> dict:
         "row_count": len(rows),
         "truncated": truncated,
     }
-    
+
 @tool
 def execute_sql(source: str, sql: str, question: str | None = None) -> dict[str, Any]:
     """Exécute un SELECT sur une source ('erp', 'compta' ou 'paie').
@@ -215,8 +215,9 @@ def _find_table(source: str, table: str) -> tuple[str, str]:
 
 @tool
 def get_table_card(source: str, table: str) -> dict[str, Any]:
-    """Fiche d'une table : description, nombre de lignes, colonnes (type, commentaire),
-    clés primaire et étrangères, valeurs des colonnes de codes et 3 lignes d'exemple."""
+    """Fiche d'une table : description, nombre de lignes, colonnes (type, description), clés primaire
+    et étrangères, valeurs des colonnes de codes, 3 lignes d'exemple, et les termes de l'ontologie
+    certifiée qui représentent la table, avec leurs attributs SQL (définitions et formules métier)."""
     _check_source(source)
     schema, name = _find_table(source, table)
     engine = engines[source]
@@ -264,9 +265,9 @@ def get_table_card(source: str, table: str) -> dict[str, Any]:
             WHERE table_schema = :schema AND table_name = :name
             ORDER BY ordinal_position
         """
-        
+
         table_comment_sql = None
-        
+
         pk_sql = """
             SELECT kcu.COLUMN_NAME
             FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
@@ -312,12 +313,20 @@ def get_table_card(source: str, table: str) -> dict[str, Any]:
     cols = ", ".join(quote(c["name"]) for c in columns)
     sample = _execute(source, f"SELECT {cols} FROM {quote(schema)}.{quote(name)} LIMIT 3", {})
 
+    # L'ontologie certifiée : sa description d'une colonne passe avant le commentaire de la base
+    # (l'ERP n'en a aucun) ; les termes de la table et leurs attributs SQL s'ajoutent à la fiche.
+    onto = ontology.table_ontology(source, schema, name)
+    for c in columns:
+        c["description"] = onto["columns"].get(c["name"]) or c["description"]
+
     return {
         "source": source, "schema": schema, "table": name, "description": description,
         "row_count": row_count,
         "columns": columns, "primary_key": primary_key, "foreign_keys": foreign_keys,
         "code_values": code_values,
         "sample_rows": sample["rows"],
+        "terms": onto["terms"],
+        "sql_attributes": onto["sql_attributes"],
     }
 
 

@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     # Agent : ses consignes, et le glossaire certifié de l'ontologie ajouté à la fin
     agent_prompt: Path = Path('./prompts/agent.txt')
     glossary_file: Path = Path('./ontology/export/glossaire.json')
+    ontology_file: Path = Path('./ontology/export/auto-ontology-model.yaml')
 
     # Sources de données : compte en lecture seule
     agent_ro_password: str
