@@ -138,15 +138,26 @@ Les protections empilées :
 Les tests : `uv run pytest -v --tb=short`.
 
 - [tests/test_validation.py](tests/test_validation.py) (35 tests) vérifie la validation, sans base.
-- [tests/test_readonly.py](tests/test_readonly.py) (15 tests) contourne la validation et vérifie que chaque base refuse les écritures. Il a besoin des trois bases ; les tests d'une base arrêtée sont sautés. Détail : [docs/lecture_seule.md](docs/lecture_seule.md).
+- [tests/test_readonly.py](tests/test_readonly.py) (18 tests) contourne la validation et vérifie que chaque base refuse les écritures, et que la paie individuelle est illisible. Il a besoin des trois bases ; les tests d'une base arrêtée sont sautés. Détail : [docs/lecture_seule.md](docs/lecture_seule.md).
 - [tests/test_journal.py](tests/test_journal.py) (5 tests) vérifie que chaque requête est notée et qu'une panne du journal ne bloque pas l'agent. Les autres tests n'écrivent pas dans le journal ([tests/conftest.py](tests/conftest.py)). Détail : [docs/journal.md](docs/journal.md#les-tests).
 - [tests/test_table_card.py](tests/test_table_card.py) (14 tests) vérifie la fiche d'une table : clés, nombre de lignes, colonnes de codes. Il a besoin des trois bases. Détail : [docs/get_table_card.md](docs/get_table_card.md#les-tests).
 
 L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
 
+## Ontologie
+
+L'ontologie des trois sources est construite avec [NVIDIA auto-ontology](https://github.com/NVIDIA/auto-ontology) v1.3.0, cloné à côté du projet. Cinq correctifs lui sont appliqués, dont un connecteur SQL Server, moteur absent de sa liste. Elle a été certifiée avec les questions d'exemple : Q1 à Q11 justes, Q12 exclue, parce qu'elle porte sur la paie d'une personne.
+
+| Document | Contenu |
+|---|---|
+| [docs/ontologie.md](docs/ontologie.md) | Les choix : prise en charge de SQL Server, modèles locaux, données personnelles, correctifs. |
+| [docs/certification.md](docs/certification.md) | La certification question par question, avec les réponses avant et après correction. |
+| [ontology/export/](ontology/export/README.md) | L'ontologie certifiée : export YAML (Apache Ossie et auto-ontology), glossaire, et sa note. |
+| [ontology/README.md](ontology/README.md) | Les fichiers de configuration d'auto-ontology, et comment le lancer. |
+
 ## Données personnelles
 
-`employees` contient le numéro national, l'IBAN et l'adresse des travailleurs. Le compte `agent_ro` n'a pas accès à ces trois colonnes. Les salaires individuels restent lisibles : à l'agent de décider ce qu'il peut afficher, et à qui. Le journal des requêtes ne copie pas les résultats, seulement leur nombre de lignes ; mais une question ou un `WHERE` peut contenir un nom ([détail](docs/journal.md#les-données-personnelles)).
+`employees` contient le numéro national, l'IBAN et l'adresse des travailleurs. Le compte `agent_ro` n'a pas accès à ces trois colonnes. Depuis le 8 décembre 2026, il ne lit plus non plus la paie individuelle (`payslips`, `payslip_lines`, `salary_history`) : la règle du projet, provisoire, est que personne ne la voit ([détail](docs/lecture_seule.md#la-paie-individuelle-illisible-3-tests)). Les noms, dates de naissance et e-mails de `employees` restent lisibles : à l'agent de décider ce qu'il peut afficher, et à qui. Le journal des requêtes ne copie pas les résultats, seulement leur nombre de lignes ; mais une question ou un `WHERE` peut contenir un nom ([détail](docs/journal.md#les-données-personnelles)).
 
 ## Structure du dépôt
 
@@ -155,10 +166,11 @@ L'avancement du projet est dans la [feuille de route](docs/feuille_de_route.md).
 | [guide_restauration_sources.md](guide_restauration_sources.md) | Monter les trois bases avec Docker, vérifier, se connecter. À lire en premier. |
 | [presentation_sources_calorvia.md](presentation_sources_calorvia.md) | Ce que contiennent les bases, les liens, douze questions pour démarrer. |
 | [projet_text2sql_enonce.md](projet_text2sql_enonce.md) | L'énoncé du projet. |
-| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [journal des requêtes](docs/journal.md), [modèles locaux](docs/modeles.md), [feuille de route](docs/feuille_de_route.md). |
+| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [journal des requêtes](docs/journal.md), [modèles locaux](docs/modeles.md), [ontologie](docs/ontologie.md) et [sa certification](docs/certification.md), [feuille de route](docs/feuille_de_route.md). |
 | [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie), la base de l'application (journal) et les modèles locaux (profil `models`). Lit le fichier `.env` de la racine. |
 | [.env.template](.env.template) | Modèle du fichier `.env` (mots de passe, ports, adresses des modèles). |
 | [docker/](docker/) | Scripts appelés par `docker-compose.yml` : restauration des sources, activation de pgvector dans la base de l'application. |
+| [ontology/](ontology/README.md) | La configuration d'auto-ontology (correctifs, `.env`, compose, scripts) et l'ontologie certifiée exportée ([export/](ontology/export/README.md)). |
 | [sql/](sql/) | Les scripts des trois bases, le schéma de l'ERP, et `schema.sql` : les tables de l'application. |
 | `fiches_paie/` | Les 7 298 fiches de paie en PDF, référencées par `payslips.pdf_path` (dossier ignoré par git). |
 | [explore/](explore/) | Scripts et notes d'exploration des bases. |

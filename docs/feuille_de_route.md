@@ -32,6 +32,7 @@ Cocher une case dans le même commit que le code correspondant.
 - [X] Tests du journal : `test_journal.py` (5 tests)
 - [X] Tests de `get_table_card` : `test_table_card.py` (14 tests)
 - [X] Décider la règle des données personnelles : pour l'instant, aucune rémunération individuelle, seulement des totaux (7 décembre 2026, à revoir)
+- [X] L'appliquer dans la base : `agent_ro` ne lit plus `payslips`, `payslip_lines` ni `salary_history` (8 décembre 2026, 3 tests de plus dans `test_readonly.py`, [détail](lecture_seule.md#la-paie-individuelle-illisible-3-tests))
 - [ ] Pull request `feat/mcp` vers `main`, puis tag `v0.2-mcp`
 
 ## Étape 3 : l'ontologie (tag `v0.3-ontologie`)
@@ -39,10 +40,12 @@ Cocher une case dans le même commit que le code correspondant.
 Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (avoirs positifs, écriture d'affectation du résultat, site via `departments.site_code`, définition de l'EBITDA...).
 
 - [X] Modèles locaux dans docker compose (profil `models`) : Qwen 3.8 27B (llama.cpp), bge-m3 et bge-reranker (vLLM), réflexion coupée ([détail](modeles.md))
-- [ ] Partir de `explore/notes.md`
-- [ ] Générer l'ontologie avec l'outil d'auto-ontologie NVIDIA (traiter le cas SQL Server)
-- [ ] Relire et corriger à la main
+- [X] Partir de `explore/notes.md` : les réponses attendues et les pièges des 12 questions
+- [X] Générer l'ontologie avec l'outil d'auto-ontologie NVIDIA (traiter le cas SQL Server) : auto-ontology v1.3.0, cinq correctifs dont le connecteur SQL Server ([détail](ontologie.md))
+- [X] Relire et corriger à la main : Q1 à Q11 certifiées (Q12 exclue), 11 définitions de glossaire, 31 descriptions de colonnes, 9 termes de l'ERP renommés ([détail](certification.md))
+- [X] Exporter l'ontologie certifiée et la relire : YAML Apache Ossie et auto-ontology, glossaire ([`ontology/export/`](../ontology/export/README.md))
 - [ ] `get_table_card` : ajouter les termes de l'ontologie liés à la table
+- [ ] Pull request `feat/ontologie` vers `main`, puis tag `v0.3-ontologie`
 
 ## Étape 4 : l'agent (tag `v0.4-agent`)
 
