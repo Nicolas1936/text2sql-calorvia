@@ -38,6 +38,8 @@ docker compose logs -f erp-restore
 
 Les bases sont restaurées au premier démarrage seulement. Pour repartir de zéro : `docker compose down -v`.
 
+Les ports ne sont publiés que sur la machine (`127.0.0.1`, plus l'adresse de Docker pour les conteneurs d'auto-ontology) : rien n'est ouvert sur le réseau local ([détail](guide_restauration_sources.md#depuis-un-autre-conteneur)).
+
 | Base | Moteur | Port | Nom de la base |
 |---|---|---|---|
 | ERP GesPro 7 | SQL Server 2022 | 1433 | `GESPRO` |

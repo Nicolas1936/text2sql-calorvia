@@ -10,6 +10,10 @@
 #
 # Usage (from the project root):  cp .env.template .env   then   docker compose up -d
 # The databases are restored on the first start only. To start again from scratch: docker compose down -v
+#
+# Ports are published on this machine only, never on the local network: on 127.0.0.1 for the host,
+# and, for the sources and the models that auto-ontology reads through host.docker.internal, also on
+# the Docker bridge address (docker0, 172.17.0.1 by default; DOCKER_GATEWAY_IP in .env if it differs).
 
 name: calorvia-sources
 
@@ -23,7 +27,8 @@ services:
       MSSQL_PID: Developer
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
     ports:
-      - "1433:1433"
+      - "127.0.0.1:1433:1433"
+      - "${DOCKER_GATEWAY_IP:-172.17.0.1}:1433:1433"
     volumes:
       - erp-data:/var/opt/mssql
     healthcheck:
@@ -61,7 +66,8 @@ services:
       POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD}
       AGENT_RO_PASSWORD: ${AGENT_RO_PASSWORD}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
+      - "${DOCKER_GATEWAY_IP:-172.17.0.1}:5433:5432"
     volumes:
       - compta-data:/var/lib/postgresql/data
       - ./docker/postgres/00_create_role.sh:/docker-entrypoint-initdb.d/00_create_role.sh:ro
@@ -81,7 +87,8 @@ services:
       POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD}
       AGENT_RO_PASSWORD: ${AGENT_RO_PASSWORD}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
+      - "${DOCKER_GATEWAY_IP:-172.17.0.1}:5434:5432"
     volumes:
       - paie-data:/var/lib/postgresql/data
       - ./docker/postgres/00_create_role.sh:/docker-entrypoint-initdb.d/00_create_role.sh:ro
@@ -105,7 +112,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5435:5432"
     volumes:
       - t2sql-data:/var/lib/postgresql/data
       - ./docker/t2sql/00_extensions.sql:/docker-entrypoint-initdb.d/00_extensions.sql:ro
@@ -125,7 +132,8 @@ services:
     container_name: t2sql-embedder
     profiles: ["models"]
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
+      - "${DOCKER_GATEWAY_IP:-172.17.0.1}:8001:8001"
     volumes:
       - ${MODELS_DIR:?MODELS_DIR missing in .env}:/models:ro
       - vllm-cache:/root/.cache
@@ -160,7 +168,8 @@ services:
     container_name: t2sql-reranker
     profiles: ["models"]
     ports:
-      - "8002:8002"
+      - "127.0.0.1:8002:8002"
+      - "${DOCKER_GATEWAY_IP:-172.17.0.1}:8002:8002"
     volumes:
       - ${MODELS_DIR:?MODELS_DIR missing in .env}:/models:ro
       - vllm-cache:/root/.cache
@@ -198,7 +207,8 @@ services:
     container_name: t2sql-llm
     profiles: ["models"]
     ports:
-      - "8000:8080"
+      - "127.0.0.1:8000:8080"
+      - "${DOCKER_GATEWAY_IP:-172.17.0.1}:8000:8080"
     volumes:
       - ${MODELS_DIR:?MODELS_DIR missing in .env}:/models:ro
     deploy:

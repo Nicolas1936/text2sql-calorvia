@@ -93,7 +93,7 @@ Tout reste sur la machine : les modèles sont locaux, et la base d'auto-ontology
 
 ## Démarrer
 
-Le `docker-compose.yml` d'auto-ontology suppose que les modèles sont hébergés en ligne. Le fichier [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml) le complète, sans toucher au clone : il déclare `host.docker.internal` dans les deux services qui appellent les modèles et lisent les sources (`auto-ontology` et `ingestion-service`). Sous Linux, Docker ne connaît pas ce nom tout seul. Il y monte aussi [`ontology/freetds.conf`](../ontology/freetds.conf), pour la connexion à l'ERP ([le certificat](#le-certificat-de-sql-server)). Depuis la racine de calorvia_t2sql, avec les modèles démarrés :
+Le `docker-compose.yml` d'auto-ontology suppose que les modèles sont hébergés en ligne. Le fichier [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml) le complète, sans toucher au clone : il déclare `host.docker.internal` dans les deux services qui appellent les modèles et lisent les sources (`auto-ontology` et `ingestion-service`). Sous Linux, Docker ne connaît pas ce nom tout seul : il prend l'adresse de Docker sur la machine (`172.17.0.1`), où le `docker-compose.yml` de calorvia_t2sql publie les sources et les modèles en plus de `127.0.0.1`. La surcharge remplace aussi les ports du clone (`ports: !override`) : l'interface, l'API, la lecture des sources, sa base et pgAdmin ne sont publiés que sur `127.0.0.1`, jamais sur le réseau local. Il y monte aussi [`ontology/freetds.conf`](../ontology/freetds.conf), pour la connexion à l'ERP ([le certificat](#le-certificat-de-sql-server)). Depuis la racine de calorvia_t2sql, avec les modèles démarrés :
 
 ```bash
 AO="docker compose --project-directory ../23-auto-ontology -f ../23-auto-ontology/docker-compose.yml -f ontology/auto-ontology.compose.yml"
@@ -327,7 +327,7 @@ EOF
 | [`ontology/patches/refused-query-retry.patch`](../ontology/patches/refused-query-retry.patch) | Notre correctif : une requête refusée avant d'avoir tourné peut être relancée une fois la table montrée. |
 | [`ontology/patches/column-privileges.patch`](../ontology/patches/column-privileges.patch) | Respecte les privilèges PostgreSQL accordés par colonne et échantillonne les seules colonnes lisibles. |
 | [`ontology/auto-ontology.env.template`](../ontology/auto-ontology.env.template) | Le `.env` d'auto-ontology, sans les secrets. |
-| [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml) | Le complément au compose du clone : `host.docker.internal`, `freetds.conf` et `TABLE_DENY_REGEX`, qui garde `employees` hors de l'ontologie. |
+| [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml) | Le complément au compose du clone : `host.docker.internal`, `freetds.conf`, `TABLE_DENY_REGEX`, qui garde `employees` hors de l'ontologie, et les ports publiés sur `127.0.0.1` seulement. |
 | [`ontology/freetds.conf`](../ontology/freetds.conf) | La connexion à l'ERP, chiffrée sans vérifier son certificat auto-signé. |
 | [`ontology/pii_corrections.py`](../ontology/pii_corrections.py) | Les corrections des étiquettes de données personnelles. |
 | [`ontology/import_comments.py`](../ontology/import_comments.py) | L'import des commentaires des bases dans le catalogue. |
