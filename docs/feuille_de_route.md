@@ -54,7 +54,7 @@ Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (av
 - [X] Donner à l'agent les termes de l'ontologie liés à une table, comme le demande l'énoncé (case déplacée de l'étape 3) : dans `get_table_card`, lus dans l'export certifié, avec leurs attributs SQL et la description des colonnes ; l'ERP, sans commentaire en base, gagne 230 descriptions ([détail](get_table_card.md#lontologie-dans-la-fiche))
 - [X] Agent LangGraph (`create_agent`, 9 décembre 2026) : choisir la source, écrire le SQL, appeler les outils MCP, corriger après une erreur, rédiger la réponse ; refuser de recalculer la paie d'une personne (la commission d'un commercial nommé : Q12, refusée au premier essai). Adaptateur MCP maison (mcp 2.3), erreurs des outils transmises en `ToolError` ([détail](agent.md))
 - [X] API compatible OpenAI (port 9000), pour l'assembler plus tard avec `calorvia_rag` : `/v1/models` et `/v1/chat/completions`, avec ou sans streaming ([détail](agent.md#lancer-lagent))
-- [ ] Pull request `feat/agent` vers `main`, puis tag `v0.4-agent`
+- [X] Pull request `feat/agent` vers `main`, puis tag `v0.4-agent`
 
 ## Étape 5 : l'évaluation
 
