@@ -15,6 +15,7 @@ from calorvia_t2sql.mcp_server.validation import InvalidSQL, validate
 from calorvia_t2sql.mcp_server import journal
 
 from functools import cache, wraps
+from typing import Any
 
 mcp = MCPServer("calorvia-sources")
 
@@ -158,7 +159,7 @@ def _execute(source: str, sql: str, entry: dict) -> dict:
     }
     
 @tool
-def execute_sql(source: str, sql: str, question: str | None = None) -> dict:
+def execute_sql(source: str, sql: str, question: str | None = None) -> dict[str, Any]:
     """Exécute un SELECT sur une source ('erp', 'compta' ou 'paie').
 
     Un seul SELECT est autorisé. Utilise la syntaxe du dialecte de la source
@@ -213,7 +214,7 @@ def _find_table(source: str, table: str) -> tuple[str, str]:
 
 
 @tool
-def get_table_card(source: str, table: str) -> dict:
+def get_table_card(source: str, table: str) -> dict[str, Any]:
     """Fiche d'une table : description, nombre de lignes, colonnes (type, commentaire),
     clés primaire et étrangères, valeurs des colonnes de codes et 3 lignes d'exemple."""
     _check_source(source)
@@ -386,7 +387,7 @@ def _find_values(source: str, value: str, table: str | None = None) -> list[dict
 
 
 @tool
-def validate_sql(source: str, sql: str, question: str | None = None) -> dict:
+def validate_sql(source: str, sql: str, question: str | None = None) -> dict[str, Any]:
     """Vérifie une requête SANS l'exécuter : un seul SELECT, tables et colonnes existantes,
     limite de lignes. À appeler avant execute_sql. Renvoie {"valid": true, "sql": ...}
     avec la requête telle qu'elle sera exécutée, ou {"valid": false, "error": ...}
