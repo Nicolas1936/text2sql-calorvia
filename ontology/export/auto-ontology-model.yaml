@@ -3711,6 +3711,56 @@ data_layer:
       name: public
       database_name: paie
       tables:
+      - id: 19b368af-8b0a-4873-aaa5-e9a6ba02b07a
+        name: absence_monthly_totals
+        description: "Total mensuel des absences par motif, pour toute l'entreprise,\
+          \ sans d\xE9tail par personne : une ligne par mois et par code d'absence,\
+          \ seulement si au moins 5 personnes sont absentes avec ce code ce mois-l\xE0"
+        pk: []
+        type: view
+        columns:
+        - id: 5204fdbe-43fb-48f7-b5f2-91e72969104b
+          name: period_month
+          description: Mois des absences (premier jour du mois)
+          type: date
+          sample_values: []
+          is_nullable: true
+          is_unique: false
+        - id: 6e6b02ab-21ca-4945-b256-79b53bec9bcd
+          name: absence_code
+          description: "Motif de l'absence, libell\xE9 dans absence_types (MAL = maladie,\
+            \ CONG = cong\xE9 annuel\u2026)"
+          type: character varying
+          sample_values:
+          - CONG
+          - MAL
+          - FERIE
+          - CIRC
+          - FORM
+          is_nullable: true
+          is_unique: false
+        - id: e8f3d8d5-4e39-411c-8f37-528a2a48bb07
+          name: people
+          description: "Nombre de personnes absentes avec ce code ce mois-l\xE0 (au\
+            \ moins 5)"
+          type: bigint
+          sample_values: []
+          is_nullable: true
+          is_unique: false
+        - id: 5bcf997f-3498-4c0f-9f3f-bfcf358fc003
+          name: absence_days
+          description: Nombre de jours d'absence, entiers ou partiels
+          type: bigint
+          sample_values: []
+          is_nullable: true
+          is_unique: false
+        - id: bcab9f76-340d-4b5a-ba81-96d112fa166c
+          name: absence_hours
+          description: Total des heures d'absence
+          type: numeric
+          sample_values: []
+          is_nullable: true
+          is_unique: false
       - id: c0f6f346-df91-481d-a40a-ae8f10694f61
         name: absence_types
         description: Codes d'absence
@@ -4337,25 +4387,20 @@ data_layer:
           - 3981.34
           is_nullable: true
           is_unique: true
-      - id: 945359b0-67e5-4e8c-97b4-76822a950752
+      - id: bae70343-aa4d-4293-97c0-670b9caf13e3
         name: timesheets
         description: "Prestations journali\xE8res"
         pk: []
         type: base table
         columns:
-        - id: 83c5d4b7-af2b-4a24-9bc6-fecc07249706
+        - id: 2d2aeca2-df0e-42a9-aa76-5afc0842c6ba
           name: timesheet_id
           description: A unique integer identifier for each individual timesheet record.
           type: integer
-          sample_values:
-          - 1
-          - 2
-          - 3
-          - 4
-          - 5
+          sample_values: []
           is_nullable: false
           is_unique: true
-        - id: 47746278-187f-47f8-830d-1e1c3bda0fcd
+        - id: 5cfed706-937c-467b-87f9-3abe7a2d9526
           name: employee_id
           description: A unique alphanumeric identifier assigned to each employee
             within the organization.
@@ -4363,7 +4408,7 @@ data_layer:
           sample_values: []
           is_nullable: false
           is_unique: false
-        - id: b0dcc29f-871c-4221-8e80-98b699c91848
+        - id: 9a55db0f-d57f-46ac-811e-6caf8145333c
           name: work_date
           description: The specific calendar date on which the work or absence was
             recorded.
@@ -4371,7 +4416,7 @@ data_layer:
           sample_values: []
           is_nullable: false
           is_unique: false
-        - id: d4e601e6-5939-4102-802f-882822b101d1
+        - id: 87e1002c-e678-4648-9efc-feb6869d9c27
           name: planned_hours
           description: The number of hours originally scheduled or expected to be
             worked for the given date.
@@ -4379,58 +4424,42 @@ data_layer:
           sample_values: []
           is_nullable: true
           is_unique: false
-        - id: 2909d5b7-50a5-40b8-9985-182791ee2651
+        - id: 6abcd281-3037-44a5-906a-585fd13d6421
           name: worked_hours
-          description: The actual number of hours the employee spent working on the
-            specified date.
+          description: The actual number of hours the employee spent working during
+            the shift.
           type: numeric
           sample_values: []
           is_nullable: true
           is_unique: false
-        - id: c289affd-04b9-497f-a920-d29d99e5071c
+        - id: d8f35478-b285-4aed-91ae-ea6157c87269
           name: overtime_hours
           description: The number of hours worked that exceed the standard scheduled
-            hours for the day.
+            hours.
           type: numeric
           sample_values: []
           is_nullable: true
           is_unique: false
-        - id: b9544c01-416b-4b01-82c3-14c9ddb63e31
-          name: absence_code
-          description: "Code d'absence du jour (absence_types.absence_code) : ACC\
-            \ accident du travail, MAL maladie, CONG cong\xE9 annuel\u2026 ; vide\
-            \ si le jour est travaill\xE9."
-          type: character varying
-          sample_values:
-          - CONG
-          - FERIE
-          - MAL
-          - FORM
-          - CIRC
-          is_nullable: true
-          is_unique: false
-        - id: be6eacf7-1f18-4958-aa91-69e325fbf5ce
+        - id: d5e58489-2c83-40e6-8e19-b1dfda8419dc
           name: absence_hours
           description: The number of hours the employee was absent from work during
-            the scheduled shift.
+            the scheduled period.
           type: numeric
           sample_values: []
           is_nullable: true
           is_unique: false
-        - id: a5598ade-d17f-42f6-adaa-8ab7e07d6066
+        - id: 7700feb2-3a4f-4f86-ac41-80a47a85c8b5
           name: work_location
           description: "Lieu de travail du jour : SITE sur site, TELE en t\xE9l\xE9\
             travail ; vide les jours d'absence."
           type: character varying
-          sample_values:
-          - SITE
-          - TELE
+          sample_values: []
           is_nullable: true
           is_unique: false
-        - id: 839695ed-1105-4513-be74-d768c9ba2e6b
+        - id: 88cad6ec-8a5c-4ed4-b04c-065189801e5d
           name: shift
-          description: The specific time-of-day shift assigned to the employee, such
-            as morning, afternoon, or night.
+          description: The specific time-of-day shift category (Morning, Afternoon,
+            Evening, or Night) assigned to the work period.
           type: character varying
           sample_values:
           - JOUR
@@ -4439,7 +4468,7 @@ data_layer:
           - NUIT
           is_nullable: true
           is_unique: false
-        - id: 29dac340-0382-49fc-b5f1-6b3a176c1383
+        - id: b8c190ba-3cda-47b1-8880-883199d233ee
           name: validated
           description: A boolean flag indicating whether the timesheet entry has been
             approved or confirmed by management.
@@ -4542,8 +4571,6 @@ data_layer:
     target_column_id: de60b089-febd-4207-978b-1495cefab31a
   - source_column_id: f2418873-d0af-4700-af54-79baeb1797cb
     target_column_id: 51c53139-a580-46be-8b1e-d6a0ad488540
-  - source_column_id: b9544c01-416b-4b01-82c3-14c9ddb63e31
-    target_column_id: babc392a-ee22-4390-af71-323722e85711
   - source_column_id: 7e7055ca-ed51-4a57-8607-ef9f78906b72
     target_column_id: c54261a4-9de3-4cf8-a46c-f02336d232a6
   - source_column_id: aafb8f67-33ac-4c73-9fcb-c31b1093c85b
@@ -4640,10 +4667,10 @@ data_layer:
     target_column_id: 0cfc4e45-7f22-49ea-8a74-a978594327ee
   - source_column_id: 86d14633-b0be-42cb-b335-83ba0e358517
     target_column_id: 006d0cd9-6846-43f3-9d3f-642abca181c9
-  - source_column_id: 4c3b2325-5578-402a-8200-b110e3d8c8b2
-    target_column_id: a5151d93-ca25-4f90-9bd5-f770f6a8d604
   - source_column_id: aeccb234-4784-4034-8c57-50f6e6e95ce1
     target_column_id: 9e79f975-b084-4c6d-8c75-c8f9fc716064
+  - source_column_id: 4c3b2325-5578-402a-8200-b110e3d8c8b2
+    target_column_id: a5151d93-ca25-4f90-9bd5-f770f6a8d604
   - source_column_id: 8f53abbd-1dd8-4f63-ab64-8d8fe631cefc
     target_column_id: 51c53139-a580-46be-8b1e-d6a0ad488540
   - source_column_id: 7433a32e-feca-4dc7-93ec-cb71fd6af026
@@ -5130,63 +5157,6 @@ semantic_layer:
       description: Uniquely identifies the organizational cost center, referenced
         by departments and payslips, using numeric values like 110.
       column_id: a5151d93-ca25-4f90-9bd5-f770f6a8d604
-  - id: b19d0caf-daf2-42cc-990f-eaed4e1300c5
-    name: Daily Timesheet
-    description: A record detailing the daily work performance, hours, and status
-      of an employee.
-    represents:
-    - 945359b0-67e5-4e8c-97b4-76822a950752
-    columns_attributes:
-    - id: 1b6edffa-73e7-4e98-b238-78768129e128
-      name: Shift
-      description: Specifies the time-of-day shift, such as JOUR, MATIN, APREM, or
-        NUIT, assigned to the employee.
-      column_id: 839695ed-1105-4513-be74-d768c9ba2e6b
-    - id: 20d157c2-407f-4923-8dc7-a5ea0595c7d8
-      name: Timesheet ID
-      description: Uniquely identifies each individual daily timesheet record within
-        the system.
-      column_id: 83c5d4b7-af2b-4a24-9bc6-fecc07249706
-    - id: 271b773d-9dc8-40fb-bace-bcfded5514a3
-      name: Work Location
-      description: Indicates the physical or remote location, such as SITE or TELE,
-        where the work was performed.
-      column_id: a5598ade-d17f-42f6-adaa-8ab7e07d6066
-    - id: 40acc144-ef02-4d39-8c71-fa96b5206e7e
-      name: Validated
-      description: Indicates whether the timesheet entry has been approved or confirmed
-        by management using a boolean flag.
-      column_id: 29dac340-0382-49fc-b5f1-6b3a176c1383
-    - id: 70be68b5-feaa-4697-a5b6-ea6b5f44a124
-      name: Work Date
-      description: Specifies the calendar date, formatted as YYYY-MM-DD, on which
-        the employee's work or absence occurred.
-      column_id: b0dcc29f-871c-4221-8e80-98b699c91848
-    - id: 9185a49a-f00d-4ceb-89aa-630f3fa79658
-      name: Absence Hours
-      description: Measures the number of hours the employee was absent from work
-        during their scheduled shift.
-      column_id: be6eacf7-1f18-4958-aa91-69e325fbf5ce
-    - id: 9793be13-279d-4112-9d30-13aa9c7a2345
-      name: employeeId
-      description: Identifies the specific employee whose daily work performance and
-        hours are recorded in this timesheet entry.
-      column_id: 47746278-187f-47f8-830d-1e1c3bda0fcd
-    - id: a7806216-c8d5-4cca-8c7c-d8f0d75616e2
-      name: Worked Hours
-      description: Records the actual number of hours the employee spent working on
-        the specified calendar date.
-      column_id: 2909d5b7-50a5-40b8-9985-182791ee2651
-    - id: ab5b9ae5-7249-4212-bed9-f6edfac8b909
-      name: Planned Hours
-      description: Indicates the number of hours originally scheduled or expected
-        to be worked by the employee for that specific date.
-      column_id: d4e601e6-5939-4102-802f-882822b101d1
-    - id: e709b49e-434d-4411-bbef-f81165d46846
-      name: Overtime Hours
-      description: Quantifies the number of hours worked that exceed the standard
-        scheduled hours for the day.
-      column_id: c289affd-04b9-497f-a920-d29d99e5071c
   - id: bc8cc21f-a92f-4001-af18-831b09b73bd3
     name: Department
     description: Organizational department
@@ -5556,6 +5526,40 @@ semantic_layer:
       description: Identifies the reconciliation code linking this line to a settled
         invoice or payment.
       column_id: 5f76a9bd-ae80-4c97-b768-1580bd158dab
+  - id: 3ef9a3ad-65e9-4fa8-b9d3-9f7f37d4a7b0
+    name: Monthly Absence Total
+    description: "Le total mensuel des absences par motif, pour toute l'entreprise,\
+      \ sans d\xE9tail par personne (vue absence_monthly_totals) : une ligne par mois\
+      \ (period_month) et par code d'absence (absence_code, libell\xE9 dans absence_types),\
+      \ seulement si au moins 5 personnes sont absentes avec ce code ce mois-l\xE0\
+      . Les jours (absence_days) et les heures (absence_hours) s'additionnent entre\
+      \ codes ; les personnes (people) non, car une personne peut avoir deux codes\
+      \ dans le mois. Un code sans ligne un mois donn\xE9 concerne moins de 5 personnes\
+      \ : son total est inconnu, pas z\xE9ro. Le motif de l'absence d'une personne\
+      \ est une donn\xE9e de sant\xE9 : il ne se lit nulle part ailleurs."
+    represents:
+    - 19b368af-8b0a-4873-aaa5-e9a6ba02b07a
+    columns_attributes:
+    - id: 00bb1f76-bcf9-4c0f-aad5-4809f73d25c9
+      name: Period Month
+      description: Identifies the specific calendar month for the attendance report,
+        formatted as YYYY-MM-DD.
+      column_id: 5204fdbe-43fb-48f7-b5f2-91e72969104b
+    - id: 6a9f8a79-6fa7-4482-87d9-1c7528e8be92
+      name: Total People Count
+      description: Counts the total number of individuals included in the attendance
+        record for the specified period.
+      column_id: e8f3d8d5-4e39-411c-8f37-528a2a48bb07
+    - id: a2c96f42-c589-400a-8635-84809e2a8637
+      name: Total Absence Hours
+      description: Summarizes the total number of hours of absence recorded for the
+        group during the period.
+      column_id: bcab9f76-340d-4b5a-ba81-96d112fa166c
+    - id: f6d6daf5-2e8c-44af-8dc5-8f48a5599f93
+      name: Total Absence Days
+      description: Summarizes the total number of days of absence recorded for the
+        group during the period.
+      column_id: 5bcf997f-3498-4c0f-9f3f-bfcf358fc003
   - id: 57139694-9cff-4fb2-b1d2-aa9ccf878b47
     name: Monthly Amortization
     description: Records the monthly amortization allocation for a specific fixed
@@ -6455,6 +6459,67 @@ semantic_layer:
       name: Tariff ID
       description: Uniquely identifies each specific tariff record within the system.
       column_id: b0f8d6a7-a2a8-4021-bc1a-3b6e7bc07c5e
+  - id: 8149718c-9c8e-4c93-9f17-9d4add8e7cf0
+    name: Timesheet
+    description: "Une journ\xE9e d'une personne : une ligne par personne et par jour\
+      \ ouvr\xE9 (aucun dimanche ; les rares samedis ne portent que des heures suppl\xE9\
+      mentaires). Heures pr\xE9vues (planned_hours), prest\xE9es (worked_hours), suppl\xE9\
+      mentaires (overtime_hours) et d'absence (absence_hours), lieu de travail (work_location\
+      \ : SITE ou TELE, vide les jours d'absence), \xE9quipe (shift) et validation\
+      \ (validated). Le motif d'une absence n'y est pas : c'est une donn\xE9e de sant\xE9\
+      , donn\xE9e seulement en total par mois et par motif dans absence_monthly_totals\
+      \ (terme Monthly Absence Total). Le site d'une personne vient de son contrat\
+      \ (contracts)."
+    represents:
+    - bae70343-aa4d-4293-97c0-670b9caf13e3
+    columns_attributes:
+    - id: 15608492-7939-489f-a759-4c308bd5621e
+      name: Overtime Hours
+      description: Quantifies the hours worked that exceed the standard scheduled
+        hours.
+      column_id: d8f35478-b285-4aed-91ae-ea6157c87269
+    - id: 1570a13b-6b48-4866-92b4-77e72c849a57
+      name: Shift
+      description: Categorizes the time-of-day shift as Morning, Afternoon, Evening,
+        or Night.
+      column_id: 88cad6ec-8a5c-4ed4-b04c-065189801e5d
+    - id: 1a9bc97e-652f-44e1-927c-751a5c70a2f5
+      name: Absence Hours
+      description: Measures the number of hours the employee was absent during the
+        scheduled period.
+      column_id: d5e58489-2c83-40e6-8e19-b1dfda8419dc
+    - id: 37977f69-356b-48a3-bdc5-b2e408a21841
+      name: Validated
+      description: Indicates whether the timesheet entry has been approved or confirmed.
+      column_id: b8c190ba-3cda-47b1-8880-883199d233ee
+    - id: 6169c5b0-3b89-4e2a-8c6b-961def2a083a
+      name: Timesheet ID
+      description: Uniquely identifies each individual timesheet record within the
+        system.
+      column_id: 2d2aeca2-df0e-42a9-aa76-5afc0842c6ba
+    - id: 6b6c8324-1c27-4532-a7bf-82262a350b2c
+      name: Worked Hours
+      description: Records the actual number of hours the employee spent working during
+        the shift.
+      column_id: 6abcd281-3037-44a5-906a-585fd13d6421
+    - id: 700ce502-601a-47af-8d38-fa32d59debaa
+      name: Planned Hours
+      description: Indicates the number of hours originally scheduled for the employee
+        on that date.
+      column_id: 87e1002c-e678-4648-9efc-feb6869d9c27
+    - id: 8d6085f0-b23c-4903-bcc0-9097acf37a5d
+      name: employeeId
+      description: Identifies the specific employee associated with the recorded work
+        hours and absences.
+      column_id: 5cfed706-937c-467b-87f9-3abe7a2d9526
+    - id: dead4f92-8ef9-4900-b01a-aee42c710952
+      name: Work Location
+      description: Specifies the physical site where the work was performed.
+      column_id: 7700feb2-3a4f-4f86-ac41-80a47a85c8b5
+    - id: e34b3a66-90fe-4428-b06e-2305dfdaa653
+      name: Work Date
+      description: Specifies the calendar date on which the work or absence occurred.
+      column_id: 9a55db0f-d57f-46ac-811e-6caf8145333c
   - id: 590d876d-fd77-4715-842e-f9b51d506211
     name: Transport Provider
     description: Represents a logistics or shipping company that provides transportation
@@ -6601,9 +6666,6 @@ semantic_layer:
   - column_attribute_id: fc7415aa-4c56-46a0-bb59-8594e89c7499
     column_id: 29a835c5-85c4-41bb-89f6-5385a7335259
     use_in_join_paths: true
-  - column_attribute_id: 93970289-fab5-4930-81b1-0ce86ae015b3
-    column_id: b9544c01-416b-4b01-82c3-14c9ddb63e31
-    use_in_join_paths: true
   - column_attribute_id: 0fafa70a-d481-4cdb-819c-971e16f8dd6b
     column_id: bef5959b-48b4-4873-b3af-a6342701f126
     use_in_join_paths: false
@@ -6736,14 +6798,17 @@ semantic_layer:
   - column_attribute_id: fc7415aa-4c56-46a0-bb59-8594e89c7499
     column_id: 41f40087-5362-41dc-be1f-d0c26acdd82b
     use_in_join_paths: true
-  - column_attribute_id: eeb94657-722d-406e-a1f4-e776085e69f3
-    column_id: ec367e38-68f3-4af7-85a5-168c86fb138a
-    use_in_join_paths: true
   - column_attribute_id: 0fafa70a-d481-4cdb-819c-971e16f8dd6b
     column_id: a94fca4c-04c7-4cab-aa86-55cbc9574277
     use_in_join_paths: true
+  - column_attribute_id: eeb94657-722d-406e-a1f4-e776085e69f3
+    column_id: ec367e38-68f3-4af7-85a5-168c86fb138a
+    use_in_join_paths: true
   - column_attribute_id: cf7d4267-6347-4e95-bb9c-ab3d1762fcb5
     column_id: 88521c0c-f192-4cc7-a85d-1d17c2d0193f
+    use_in_join_paths: true
+  - column_attribute_id: 93970289-fab5-4930-81b1-0ce86ae015b3
+    column_id: 6e6b02ab-21ca-4945-b256-79b53bec9bcd
     use_in_join_paths: true
   - column_attribute_id: 9af4a2fe-48e1-4f76-8ea3-ca5670ce272d
     column_id: 8f53abbd-1dd8-4f63-ab64-8d8fe631cefc
@@ -6779,7 +6844,43 @@ semantic_layer:
       - 67ddc236-32c4-4bbc-99c1-f0a220c4c09d
       term_id: 36bd17da-6b25-408e-8c25-25c3a28b1d52
     table: []
-    sql: []
+    sql:
+    - id: 852cee19-a7b3-40c5-ab28-71f6113c2617
+      name: Credit Note Filter
+      description: Identifies records that are credit notes (avoirs) rather than standard
+        invoices. This is a fundamental business distinction in the Invoice domain,
+        as credit notes represent reversals or adjustments to previous sales. Data
+        consumers use this filter to separate positive revenue events from negative
+        adjustments when analyzing sales performance or reconciling accounts.
+      sql: SELECT * FROM dbo.VTE_FACT WHERE FAC_TYPE = 'A'
+      sql_column_is:
+      - 2bb4d73a-cc86-48dc-9190-0035653e3c8f
+      - 0fda7309-774c-4d8d-bb9d-5a69f99887c7
+      - 6069d7c3-32d0-4008-8938-8b794bea7b0f
+      - 36b0d29f-dd48-477d-afce-2e8a6f7d3798
+      - 441514f4-9636-4138-81fd-ac14a7a5b110
+      - 63bba3e7-20ad-4982-9605-2e364b54d2d8
+      - 06bd4c0e-e41c-4515-9fa3-f82afd051742
+      - 00e50364-348c-4b54-9313-7f5c160fd44c
+      - b37680b1-b7b9-4eed-9d19-4e88b2009ac5
+      - 42b2466a-33d8-44b7-9a9a-e38251068b57
+      - fdda7f7a-7ad3-4139-9283-b5b0392d16ea
+      - aafb8f67-33ac-4c73-9fcb-c31b1093c85b
+      - 06fa66be-62a3-432d-8270-8e999725149b
+      - 67ddc236-32c4-4bbc-99c1-f0a220c4c09d
+      term_id: 36bd17da-6b25-408e-8c25-25c3a28b1d52
+    - id: cf1fa463-d7b7-40ac-a3c5-da317a896081
+      name: Total Net Revenue
+      description: Aggregates the net financial value of a set of invoices by summing
+        the adjusted amounts where credit notes are subtracted from the total. This
+        represents the true net revenue generated by the sales team, accounting for
+        all issued invoices and their corresponding credit notes.
+      sql: SELECT SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END)
+        FROM dbo.VTE_FACT
+      sql_column_is:
+      - 0fda7309-774c-4d8d-bb9d-5a69f99887c7
+      - 67ddc236-32c4-4bbc-99c1-f0a220c4c09d
+      term_id: 36bd17da-6b25-408e-8c25-25c3a28b1d52
     bridge_table: []
   custom_analyses: []
 zones: []

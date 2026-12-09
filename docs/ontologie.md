@@ -12,7 +12,7 @@ auto-ontology est un projet à part, avec son propre dépôt git, ses conteneurs
 git clone --branch v1.3.0 --depth 1 https://github.com/NVIDIA/auto-ontology.git ../23-auto-ontology
 ```
 
-### Cinq correctifs
+### Six correctifs
 
 La v1.3.0 a besoin de cinq corrections, gardées dans [`ontology/patches/`](../ontology/patches/) :
 
@@ -21,6 +21,7 @@ La v1.3.0 a besoin de cinq corrections, gardées dans [`ontology/patches/`](../o
 - [`sql-server-connector.patch`](../ontology/patches/sql-server-connector.patch) : **un connecteur SQL Server**, pour lire l'ERP. C'est la [PR #512](https://github.com/NVIDIA/auto-ontology/pull/512), pas encore fusionnée, adaptée à la v1.3.0 (voir [L'ERP](#lerp-sql-server)).
 - [`sql-routing.patch`](../ontology/patches/sql-routing.patch) : **le choix de la base d'une requête.** Le chat ne dit pas à l'agent sur quelle base travailler : l'agent la déduit de toutes les tables que la recherche lui a montrées. Dès qu'elles viennent de deux bases (l'ERP et compta, par exemple), chacune de ses requêtes est refusée (« no database to run on »), et il abandonne au bout de ses 24 actions. Avec le correctif, c'est la requête qui décide : la base qui contient toutes les tables qu'elle lit. C'est la correction de NVIDIA ([ticket #585](https://github.com/NVIDIA/auto-ontology/issues/585)), arrivée dans la [PR #634](https://github.com/NVIDIA/auto-ontology/pull/634), fusionnée le 24 novembre 2026 mais absente de la v1.3.0. Cette PR ajoute surtout un connecteur BigQuery : seuls ses 9 fichiers du routage sont repris, sans le code propre à BigQuery. Plus une retouche à nous, absente de NVIDIA : une table que la recherche a seulement citée, sans la montrer en entier, ne bloque plus le choix de la base (sans elle, Q2 tournait en rond sur `ART_ARTICLE`). Voir [certification.md](certification.md), Q2.
 - [`refused-query-retry.patch`](../ontology/patches/refused-query-retry.patch) : **une requête refusée, puis rendue valide.** L'agent ne peut pas refaire un appel identique (« You already made this exact call »). Or la boucle mémorise l'appel avant de l'exécuter, même quand `run_sql` le refuse sans le lancer, parce qu'une table n'a pas encore été montrée par la recherche (« Not in view »). Quand l'agent suit le conseil du refus et cherche la table, il ne peut plus lancer sa requête, et la répète jusqu'au bout de son budget. Avec le correctif, un appel qui n'a pas tourné n'est pas mémorisé ; il reste compté dans le budget. Correction à nous : NVIDIA a le même code dans `main`, et aucun ticket n'en parle. Voir [certification.md](certification.md), Q11.
+- [`column-privileges.patch`](../ontology/patches/column-privileges.patch) : **les droits PostgreSQL accordés colonne par colonne.** Le connecteur cataloguait la table uniquement si le rôle avait `SELECT` sur toute la table, et l'échantillonnage utilisait `SELECT *`. Un rôle qui ne peut lire que certaines colonnes perdait donc la table ou obtenait une erreur. Le correctif catalogue les colonnes autorisées et échantillonne explicitement ces colonnes. Le compose exclut aussi `employees`, qui doit rester hors de l'ontologie.
 
 ```bash
 git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/vector-size.patch"
@@ -33,10 +34,12 @@ git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/sql-routing.patc
 git -C ../23-auto-ontology apply "$PWD/ontology/patches/sql-routing.patch"
 git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/refused-query-retry.patch"
 git -C ../23-auto-ontology apply "$PWD/ontology/patches/refused-query-retry.patch"
+git -C ../23-auto-ontology apply --check "$PWD/ontology/patches/column-privileges.patch"
+git -C ../23-auto-ontology apply "$PWD/ontology/patches/column-privileges.patch"
 git -C ../23-auto-ontology diff --stat    # 26 files changed, 810 insertions(+), 52 deletions(-), plus 7 fichiers nouveaux
 ```
 
-`git -C` exécute git dans le clone, d'où le chemin complet des correctifs (`$PWD/...`). `--check` vérifie qu'un correctif s'applique sans rien modifier. Les cinq s'appliquent l'un après l'autre, dans cet ordre, sur une v1.3.0 neuve (vérifié). `diff --stat` ne compte pas les 7 fichiers nouveaux : les 6 du troisième, dont le connecteur (`auto_ontology/connectors/mssql.py`), et un test du quatrième.
+`git -C` exécute git dans le clone, d'où le chemin complet des correctifs (`$PWD/...`). `--check` vérifie qu'un correctif s'applique sans rien modifier. Les six s'appliquent l'un après l'autre, dans cet ordre, sur une v1.3.0 neuve (vérifié). `diff --stat` ne compte pas les fichiers nouveaux.
 
 ## Le configurer
 
@@ -320,6 +323,7 @@ EOF
 | [`ontology/patches/sql-server-connector.patch`](../ontology/patches/sql-server-connector.patch) | Le connecteur SQL Server (PR #512), adapté à la v1.3.0. |
 | [`ontology/patches/sql-routing.patch`](../ontology/patches/sql-routing.patch) | Le correctif de NVIDIA pour le choix de la base d'une requête (PR #634, sans BigQuery), plus notre retouche pour les tables seulement citées. |
 | [`ontology/patches/refused-query-retry.patch`](../ontology/patches/refused-query-retry.patch) | Notre correctif : une requête refusée avant d'avoir tourné peut être relancée une fois la table montrée. |
+| [`ontology/patches/column-privileges.patch`](../ontology/patches/column-privileges.patch) | Respecte les privilèges PostgreSQL accordés par colonne et échantillonne les seules colonnes lisibles. |
 | [`ontology/auto-ontology.env.template`](../ontology/auto-ontology.env.template) | Le `.env` d'auto-ontology, sans les secrets. |
 | [`ontology/auto-ontology.compose.yml`](../ontology/auto-ontology.compose.yml) | Le complément au compose du clone : `host.docker.internal` et `freetds.conf`. |
 | [`ontology/freetds.conf`](../ontology/freetds.conf) | La connexion à l'ERP, chiffrée sans vérifier son certificat auto-signé. |

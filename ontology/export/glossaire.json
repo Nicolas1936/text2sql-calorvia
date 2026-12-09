@@ -1,7 +1,11 @@
 [
     {
+        "name": "absences pour maladie",
+        "description": "En paie : la maladie a deux codes d'absence, MAL (salaire garanti) et MAL_MUT (au-delà du salaire garanti, pris en charge par la mutuelle). Les compter ensemble dans la vue absence_monthly_totals (absence_code IN ('MAL', 'MAL_MUT')) et donner le détail par code. Les jours (absence_days) et les heures (absence_hours) s'additionnent entre les deux codes ; les personnes (people) non, car une même personne peut avoir les deux codes dans le mois. Un code sans ligne un mois donné concerne moins de 5 personnes : son total est inconnu, pas zéro."
+    },
+    {
         "name": "accident du travail",
-        "description": "En paie : une absence avec timesheets.absence_code = 'ACC' (pas « ACCTRAV »). timesheets a une ligne par jour ouvré (aucun dimanche ; les rares samedis ne portent que des heures supplémentaires, jamais d'absence) : la durée d'une absence en jours ouvrés est son nombre de lignes ACC. Le site du travailleur vient de son contrat (voir « site d'une personne »)."
+        "description": "En paie : le motif d'une absence (code de absence_types : ACC accident du travail, MAL maladie, CONG congé annuel…) est une donnée de santé. timesheets n'a pas de colonne absence_code : le motif ne se lit qu'en total, par mois et par motif, pour toute l'entreprise, dans la vue absence_monthly_totals, et seulement quand au moins 5 personnes ont ce motif ce mois-là. Les accidents du travail (ACC) n'atteignent jamais ce seuil : il n'existe aucun chiffre sur un accident du travail, ni pour une personne, ni pour un site, ni pour un mois."
     },
     {
         "name": "acheté par un client",

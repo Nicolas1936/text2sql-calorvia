@@ -1,6 +1,6 @@
 # ontology/export/
 
-L'ontologie certifiée des trois sources de Calorvia, exportée d'auto-ontology le 9 décembre 2026, après Q12b (la vue des totaux de commissions) et la correction de l'attribut SQL `Net Invoice Amount`.
+L'ontologie des trois sources de Calorvia, exportée d'auto-ontology le 9 décembre 2026, après l'ajout de la vue des absences agrégées. Elle contient les certifications enregistrées, mais les formats d'export ne conservent pas les marques.
 
 - Les choix (SQL Server, modèles, données personnelles) sont expliqués dans [docs/ontologie.md](../../docs/ontologie.md).
 - Les tests et corrections, question par question, avec les exemples avant et après, sont dans [docs/certification.md](../../docs/certification.md).
@@ -10,23 +10,23 @@ L'ontologie certifiée des trois sources de Calorvia, exportée d'auto-ontology 
 | Fichier | Contenu |
 |---|---|
 | [`ossie/semantic_model.yaml`](ossie/semantic_model.yaml) | Le modèle au format Apache Ossie : les tables des 3 bases, leurs colonnes, descriptions et exemples de valeurs. |
-| [`ossie/ontology.yaml`](ossie/ontology.yaml) | Les 48 termes, devenus des concepts Ossie (`SalesRepresentative`, `Invoice`…), avec leurs relations. |
-| [`ossie/mapping.yaml`](ossie/mapping.yaml) | Le lien entre les concepts et les tables et colonnes du modèle (38 concepts sur 48, voir plus bas). |
+| [`ossie/ontology.yaml`](ossie/ontology.yaml) | Les 49 termes, devenus des concepts Ossie (`SalesRepresentative`, `Invoice`…), avec leurs relations. |
+| [`ossie/mapping.yaml`](ossie/mapping.yaml) | Le lien entre les concepts et les tables et colonnes du modèle (38 concepts sur 49, voir plus bas). |
 | [`auto-ontology-model.yaml`](auto-ontology-model.yaml) | Le même modèle au format d'auto-ontology. |
-| [`glossaire.json`](glossaire.json) | Les 11 définitions du glossaire (« résultat net », « EBITDA », « accident du travail »…), absentes des deux formats. |
+| [`glossaire.json`](glossaire.json) | Les 12 définitions du glossaire (« résultat net », « EBITDA », « accident du travail »…), absentes des deux formats. |
 
 ## L'état exporté
 
 | | |
 |---|---|
-| Outil | auto-ontology v1.3.0 et ses cinq correctifs, image `afe9309dddb6` ([ontology/README.md](../README.md)) |
+| Outil | auto-ontology v1.3.0 et ses six correctifs, image reconstruite le 9 décembre 2026 ([ontology/README.md](../README.md)) |
 | Modèles locaux | Qwen 3.8 27B à température 0, BGE-M3 (vecteurs de 1 024 dimensions) et BGE-Reranker-v2-M3 ([docs/modeles.md](../../docs/modeles.md)) |
-| Bases | compta (PostgreSQL, 14 tables) ; paie (PostgreSQL, 10 tables et la vue `commission_monthly_totals`, sans `employees` ni la paie individuelle : `payslips`, `payslip_lines`, `salary_history`) ; ERP GESPRO (SQL Server, 23 tables, lu par le connecteur de la PR #512) |
-| Contenu | 48 termes, 313 attributs de colonne, 1 attribut SQL (`Net Invoice Amount`), 70 clés étrangères reprises en 70 liens entre termes |
-| Certifié | 11 termes, nom et description (les 9 termes de l'ERP renommés, `Invoice`, et `Monthly Commission Summary`, le terme de la vue) ; 2 descriptions de tables (`amortissement`, `STK_MVT`) ; 36 descriptions de colonnes ; 2 attributs de colonne (`Invoice Type`, `Net Amount`) ; l'attribut SQL `Net Invoice Amount` ; les 11 définitions du glossaire |
-| Résultat | Q1 à Q11 et Q12b justes ; Q1, Q2 et Q11, les questions de chiffre d'affaires, rejouées après la correction de l'attribut SQL. Q12 (la paie d'une personne) reste sans réponse : l'agent ne peut plus lire les fiches de paie. |
+| Bases | compta (PostgreSQL, 14 tables) ; paie (PostgreSQL, 10 tables et les vues `commission_monthly_totals` et `absence_monthly_totals`, sans `employees` ni la paie individuelle : `payslips`, `payslip_lines`, `salary_history`) ; ERP GESPRO (SQL Server, 23 tables, lu par le connecteur de la PR #512) |
+| Contenu | 49 termes, 317 attributs de colonne, 3 attributs SQL dans l'export auto-ontology (un seul dans le modèle Ossie relu), 69 clés étrangères et 70 liens sémantiques entre termes |
+| Certifications connues | 11 termes, nom et description (les 9 termes de l'ERP renommés, `Invoice`, et `Monthly Commission Summary`) ; 2 descriptions de tables (`amortissement`, `STK_MVT`) ; 40 colonnes du catalogue certifiées ; l'attribut SQL `Net Invoice Amount` certifié ; 12 définitions du glossaire. Les deux autres attributs SQL ne sont pas certifiés. |
+| Résultat | Q1 à Q11, Q12b et Q9b justes ; Q9 (accident du travail) refusée, car aucun chiffre n'est disponible sous le seuil d'anonymat. Q12 (la paie d'une personne) reste sans réponse : l'agent ne peut plus lire les fiches de paie. |
 
-Depuis le premier export du même matin (50 termes), on a retiré les trois termes de la paie individuelle (`Payslip`, `Payslip Line`, `Historical Salary`) avec leurs tables, 19 attributs et 5 clés étrangères. On a ajouté la vue et son terme, avec 5 attributs. Le détail est dans [docs/certification.md](../../docs/certification.md#q12b--le-total-des-commissions-de-mars-2026).
+Le terme `Daily Timesheet` a été remplacé par `Timesheet`. La vue `absence_monthly_totals` et son terme `Monthly Absence Total` ont été ajoutés ; la colonne de motif `timesheets.absence_code` n'est plus exportée. La vue ne donne des totaux que pour les motifs comptant au moins cinq personnes. Après vérification des 156 223 lignes, `timesheets.timesheet_id` est marqué unique dans le YAML auto-ontology.
 
 ## L'attribut SQL
 
@@ -37,6 +37,8 @@ SELECT CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END FROM dbo.VTE_
 ```
 
 Dans `auto-ontology-model.yaml`, il est donc rangé sous `manual`, et non plus sous `sql`. Dans Ossie, c'est un champ calculé du dataset `invoice` : la version fausse y devenait un drapeau oui/non (`Boolean`) de la facture. Le détail est dans [docs/certification.md](../../docs/certification.md#lattribut-sql-net-invoice-amount).
+
+Deux autres attributs SQL générés existent dans l'export auto-ontology : `Credit Note Filter` et `Total Net Revenue`. Leurs marques sont non certifiées ; ils ont donc été omis des champs, relations et correspondances Ossie. L'extension de provenance `NVIDIA_AUTO_ONTOLOGY` du fichier Ossie garde toutefois une copie complète du modèle source. Le YAML auto-ontology conserve aussi l'état source complet. Le journal des évolutions et des rejeux est dans [docs/certification.md](../../docs/certification.md#vue-des-absences-agrégées-q9b-et-q9).
 
 ## Ce que l'export ne garde pas
 

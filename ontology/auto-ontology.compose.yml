@@ -9,9 +9,13 @@ services:
   # freetds.conf : connexion chiffrée à l'ERP sans vérifier son certificat auto-signé (voir le fichier).
   # ${PWD} parce que compose lit les chemins relatifs depuis le clone ; la commande se lance déjà
   # depuis la racine de calorvia_t2sql. create_host_path: false : arrêt net si le fichier manque.
+  # TABLE_DENY_REGEX (patch column-privileges) : employees reste hors de l'ontologie (choix du
+  # 8 décembre 2026, docs/ontologie.md). $$ est un $ pour compose : le nom exact, « employees ».
   auto-ontology:
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    environment:
+      TABLE_DENY_REGEX: "^employees$$"
     volumes:
       - type: bind
         source: ${PWD}/ontology/freetds.conf
@@ -22,6 +26,8 @@ services:
   ingestion-service:
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    environment:
+      TABLE_DENY_REGEX: "^employees$$"
     volumes:
       - type: bind
         source: ${PWD}/ontology/freetds.conf

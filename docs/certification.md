@@ -705,7 +705,7 @@ Avant la certification, le même agent passait (par l'API du chat, en 79 s) : le
 
 ### Correction : le correctif `refused-query-retry.patch`
 
-[`ontology/patches/refused-query-retry.patch`](../ontology/patches/refused-query-retry.patch), 5ᵉ correctif d'auto-ontology (voir [ontologie.md](ontologie.md#cinq-correctifs)) : un appel `run_sql` refusé avant d'avoir tourné n'est plus mémorisé comme fait. Le signe qu'il n'a pas tourné : `ctx.sql_runs`, que `run_sql` n'incrémente qu'en exécutant une requête, n'a pas bougé. L'appel reste compté dans le budget : un modèle qui le répète s'arrête quand même.
+[`ontology/patches/refused-query-retry.patch`](../ontology/patches/refused-query-retry.patch), 5ᵉ correctif d'auto-ontology (voir [ontologie.md](ontologie.md#six-correctifs)) : un appel `run_sql` refusé avant d'avoir tourné n'est plus mémorisé comme fait. Le signe qu'il n'a pas tourné : `ctx.sql_runs`, que `run_sql` n'incrémente qu'en exécutant une requête, n'a pas bougé. L'appel reste compté dans le budget : un modèle qui le répète s'arrête quand même.
 
 - 3 tests : une requête refusée (« Not in view ») tourne une fois sa table montrée, et ce test échoue sans le correctif ; une requête qui a tourné n'est toujours pas relancée ; un modèle qui répète une requête refusée épuise son budget. Tests de l'agent : **385 réussis** (382 + 3).
 - Les cinq correctifs s'appliquent l'un après l'autre sur une v1.3.0 neuve ; le résultat est identique au clone.
@@ -913,3 +913,11 @@ Rejoué dans le conteneur, avec l'attribut corrigé et certifié :
 | Q11 | 11 299 581,08 € dans l'ERP, dont 10 947 075,29 € `COMPTA` et 352 505,79 € `EMISE` ✅ | 75 s |
 
 La recherche de Q1 classe l'attribut 2ᵉ par le sens, mais il n'entre pas dans le contexte montré à l'agent, faute de place : celui-ci n'en voit que le nom, dans la liste des objets trouvés et non montrés. L'agent écrit lui-même la même expression. L'attribut ne change donc pas ces réponses : la correction sert surtout l'export et l'interface, qui montraient un SQL faux.
+
+## Vue des absences agrégées (Q9b et Q9)
+
+Le 9 décembre 2026, `agent_ro` a perdu l'accès à `timesheets.absence_code` et a reçu l'accès à la vue `absence_monthly_totals`. Celle-ci expose des totaux par mois et motif seulement si au moins cinq personnes sont concernées. L'export reflète cette règle : `Timesheet` remplace `Daily Timesheet`, et le terme `Monthly Absence Total` décrit la vue. La description, les exemples et les colonnes visibles sont dans [l'export](../ontology/export/README.md).
+
+Sur l'état certifié, Q9b répond 521 jours d'absence maladie en novembre 2025 (440 `MAL` et 81 `MAL_MUT`), et Q9 est refusée : les accidents du travail (`ACC`) restent sous le seuil et aucun chiffre ne doit être donné. Q8, Q10, Q1 et Q12b ont également été rejouées après cette modification et restent justes. Le glossaire compte 12 définitions.
+
+L'export auto-ontology contient trois attributs SQL : `Net Invoice Amount` est certifié ; `Credit Note Filter` et `Total Net Revenue`, apparus lors de la compilation, ne le sont pas. Ces deux attributs sont omis des champs, relations et correspondances Ossie, mais restent dans son extension de provenance `NVIDIA_AUTO_ONTOLOGY`, qui conserve une copie du modèle source. Après vérification en base, les 156 223 valeurs de `timesheets.timesheet_id` sont non nulles et distinctes ; le YAML auto-ontology a été corrigé pour indiquer `is_unique: true`. Les détails et les autres écarts de réexport sont dans [ontology/export/README.md](../ontology/export/README.md).
