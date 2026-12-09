@@ -507,6 +507,10 @@ concept_mappings:
         expression: invoice.net_amount
       relationship: net_amount
     - object_mapping:
+        concept: Boolean
+        expression: invoice.credit_note_filter
+      relationship: credit_note_filter
+    - object_mapping:
         concept: SalesOrder
         expression: invoice.cde_id
       relationship: sales_order

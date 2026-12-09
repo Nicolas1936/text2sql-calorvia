@@ -1290,12 +1290,40 @@ datasets:
     - vendor_name: NVIDIA_AUTO_ONTOLOGY
       data: '{"entity":"sql_attribute","id":"51deb079-62f8-45a4-af1c-bca5d1f6ab52","ossie_expression":"CASE
         WHEN FAC_TYPE = ''A'' THEN -FAC_MT_HT ELSE FAC_MT_HT END","sql":"SELECT CASE
-        WHEN FAC_TYPE = ''A'' THEN -FAC_MT_HT ELSE FAC_MT_HT END FROM dbo.VTE_FACT","sql_column_is":["67ddc236-32c4-4bbc-99c1-f0a220c4c09d","0fda7309-774c-4d8d-bb9d-5a69f99887c7"],"sql_source":"manual","term_id":"36bd17da-6b25-408e-8c25-25c3a28b1d52"}'
+        WHEN FAC_TYPE = ''A'' THEN -FAC_MT_HT ELSE FAC_MT_HT END FROM dbo.VTE_FACT","sql_column_is":["0fda7309-774c-4d8d-bb9d-5a69f99887c7","67ddc236-32c4-4bbc-99c1-f0a220c4c09d"],"sql_source":"manual","term_id":"36bd17da-6b25-408e-8c25-25c3a28b1d52"}'
     description: 'Montant hors taxes signé d''un document de vente : FAC_MT_HT pour
       une facture (FAC_TYPE = ''F''), son opposé pour un avoir (FAC_TYPE = ''A''),
       qui est enregistré en positif. Sa somme sur une période (FAC_DT) donne le chiffre
       d''affaires net HT : factures moins avoirs. Ne concerne que les montants, pas
       les quantités.'
+  - name: credit_note_filter
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: FAC_TYPE = 'A'
+    datatype: Boolean
+    custom_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data: '{"entity":"sql_attribute","id":"852cee19-a7b3-40c5-ab28-71f6113c2617","ossie_expression":"FAC_TYPE
+        = ''A''","sql":"SELECT * FROM dbo.VTE_FACT WHERE FAC_TYPE = ''A''","sql_column_is":["42b2466a-33d8-44b7-9a9a-e38251068b57","2bb4d73a-cc86-48dc-9190-0035653e3c8f","aafb8f67-33ac-4c73-9fcb-c31b1093c85b","36b0d29f-dd48-477d-afce-2e8a6f7d3798","00e50364-348c-4b54-9313-7f5c160fd44c","06bd4c0e-e41c-4515-9fa3-f82afd051742","441514f4-9636-4138-81fd-ac14a7a5b110","06fa66be-62a3-432d-8270-8e999725149b","67ddc236-32c4-4bbc-99c1-f0a220c4c09d","b37680b1-b7b9-4eed-9d19-4e88b2009ac5","63bba3e7-20ad-4982-9605-2e364b54d2d8","fdda7f7a-7ad3-4139-9283-b5b0392d16ea","0fda7309-774c-4d8d-bb9d-5a69f99887c7","6069d7c3-32d0-4008-8938-8b794bea7b0f"],"sql_source":"sql","term_id":"36bd17da-6b25-408e-8c25-25c3a28b1d52"}'
+    description: 'Les avoirs (notes de crédit) : documents de vente avec FAC_TYPE
+      = ''A''. Un avoir est enregistré en positif dans FAC_MT_HT ; pour le chiffre
+      d''affaires net, il se soustrait des factures (FAC_TYPE = ''F'').'
+  - name: total_net_revenue
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END)
+    custom_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data: '{"entity":"sql_attribute","id":"cf1fa463-d7b7-40ac-a3c5-da317a896081","ossie_expression":"SUM(CASE
+        WHEN FAC_TYPE = ''A'' THEN -FAC_MT_HT ELSE FAC_MT_HT END)","sql":"SELECT SUM(CASE
+        WHEN FAC_TYPE = ''A'' THEN -FAC_MT_HT ELSE FAC_MT_HT END) FROM dbo.VTE_FACT","sql_column_is":["0fda7309-774c-4d8d-bb9d-5a69f99887c7","67ddc236-32c4-4bbc-99c1-f0a220c4c09d"],"sql_source":"sql","term_id":"36bd17da-6b25-408e-8c25-25c3a28b1d52"}'
+    description: 'Chiffre d''affaires net HT de l''ERP : factures (FAC_TYPE = ''F'')
+      moins avoirs (FAC_TYPE = ''A''), tous deux enregistrés en positif dans FAC_MT_HT
+      ; c''est la somme de Net Invoice Amount. Filtrer la période sur FAC_DT. Compte
+      tous les documents, transférés en comptabilité (FAC_STATUT = ''COMPTA'') ou
+      pas encore (EMISE).'
   - name: cde_id
     expression:
       dialects:
@@ -4014,7 +4042,7 @@ custom_extensions:
     period.","id":"daeaa684-07e0-4c31-bbf0-51c04a64e06e","is_nullable":true,"is_unique":true,"name":"max_monthly","sample_values":[3179.76,3237,3540.28,3604,3981.34],"type":"numeric"}],"description":"Bar\u00e8mes
     mensuels minimum et maximum par classe","id":"768b9644-2181-41ed-969a-e1bcb6cbd479","name":"salary_scales","pk":[],"type":"base
     table"},{"columns":[{"description":"A unique integer identifier for each individual
-    timesheet record.","id":"2d2aeca2-df0e-42a9-aa76-5afc0842c6ba","is_nullable":false,"is_unique":false,"name":"timesheet_id","sample_values":[],"type":"integer"},{"description":"A
+    timesheet record.","id":"2d2aeca2-df0e-42a9-aa76-5afc0842c6ba","is_nullable":false,"is_unique":true,"name":"timesheet_id","sample_values":[],"type":"integer"},{"description":"A
     unique alphanumeric identifier assigned to each employee within the organization.","id":"5cfed706-937c-467b-87f9-3abe7a2d9526","is_nullable":false,"is_unique":false,"name":"employee_id","sample_values":[],"type":"character
     varying"},{"description":"The specific calendar date on which the work or absence
     was recorded.","id":"9a55db0f-d57f-46ac-811e-6caf8145333c","is_nullable":false,"is_unique":false,"name":"work_date","sample_values":[],"type":"date"},{"description":"The
@@ -4051,18 +4079,17 @@ custom_extensions:
     en positif. Sa somme sur une p\u00e9riode (FAC_DT) donne le chiffre d''affaires
     net HT : factures moins avoirs. Ne concerne que les montants, pas les quantit\u00e9s.","id":"51deb079-62f8-45a4-af1c-bca5d1f6ab52","name":"Net
     Invoice Amount","sql":"SELECT CASE WHEN FAC_TYPE = ''A'' THEN -FAC_MT_HT ELSE
-    FAC_MT_HT END FROM dbo.VTE_FACT","sql_column_is":["67ddc236-32c4-4bbc-99c1-f0a220c4c09d","0fda7309-774c-4d8d-bb9d-5a69f99887c7"],"term_id":"36bd17da-6b25-408e-8c25-25c3a28b1d52"}],"sql":[{"description":"Identifies
-    records that are credit notes (avoirs) rather than standard invoices. This is
-    a fundamental business distinction in the Invoice domain, as credit notes represent
-    reversals or adjustments to previous sales. Data consumers use this filter to
-    separate positive revenue events from negative adjustments when analyzing sales
-    performance or reconciling accounts.","id":"852cee19-a7b3-40c5-ab28-71f6113c2617","name":"Credit
-    Note Filter","sql":"SELECT * FROM dbo.VTE_FACT WHERE FAC_TYPE = ''A''","sql_column_is":["aafb8f67-33ac-4c73-9fcb-c31b1093c85b","fdda7f7a-7ad3-4139-9283-b5b0392d16ea","63bba3e7-20ad-4982-9605-2e364b54d2d8","0fda7309-774c-4d8d-bb9d-5a69f99887c7","06fa66be-62a3-432d-8270-8e999725149b","42b2466a-33d8-44b7-9a9a-e38251068b57","67ddc236-32c4-4bbc-99c1-f0a220c4c09d","6069d7c3-32d0-4008-8938-8b794bea7b0f","2bb4d73a-cc86-48dc-9190-0035653e3c8f","b37680b1-b7b9-4eed-9d19-4e88b2009ac5","00e50364-348c-4b54-9313-7f5c160fd44c","06bd4c0e-e41c-4515-9fa3-f82afd051742","441514f4-9636-4138-81fd-ac14a7a5b110","36b0d29f-dd48-477d-afce-2e8a6f7d3798"],"term_id":"36bd17da-6b25-408e-8c25-25c3a28b1d52"},{"description":"Aggregates
-    the net financial value of a set of invoices by summing the adjusted amounts where
-    credit notes are subtracted from the total. This represents the true net revenue
-    generated by the sales team, accounting for all issued invoices and their corresponding
-    credit notes.","id":"cf1fa463-d7b7-40ac-a3c5-da317a896081","name":"Total Net Revenue","sql":"SELECT
-    SUM(CASE WHEN FAC_TYPE = ''A'' THEN -FAC_MT_HT ELSE FAC_MT_HT END) FROM dbo.VTE_FACT","sql_column_is":["67ddc236-32c4-4bbc-99c1-f0a220c4c09d","0fda7309-774c-4d8d-bb9d-5a69f99887c7"],"term_id":"36bd17da-6b25-408e-8c25-25c3a28b1d52"}],"table":[]},"terms":[{"columns_attributes":[{"column_id":"353390cf-47e1-451f-ae0d-200f53c7c3d7","description":"The
+    FAC_MT_HT END FROM dbo.VTE_FACT","sql_column_is":["0fda7309-774c-4d8d-bb9d-5a69f99887c7","67ddc236-32c4-4bbc-99c1-f0a220c4c09d"],"term_id":"36bd17da-6b25-408e-8c25-25c3a28b1d52"}],"sql":[{"description":"Les
+    avoirs (notes de cr\u00e9dit) : documents de vente avec FAC_TYPE = ''A''. Un avoir
+    est enregistr\u00e9 en positif dans FAC_MT_HT ; pour le chiffre d''affaires net,
+    il se soustrait des factures (FAC_TYPE = ''F'').","id":"852cee19-a7b3-40c5-ab28-71f6113c2617","name":"Credit
+    Note Filter","sql":"SELECT * FROM dbo.VTE_FACT WHERE FAC_TYPE = ''A''","sql_column_is":["42b2466a-33d8-44b7-9a9a-e38251068b57","2bb4d73a-cc86-48dc-9190-0035653e3c8f","aafb8f67-33ac-4c73-9fcb-c31b1093c85b","36b0d29f-dd48-477d-afce-2e8a6f7d3798","00e50364-348c-4b54-9313-7f5c160fd44c","06bd4c0e-e41c-4515-9fa3-f82afd051742","441514f4-9636-4138-81fd-ac14a7a5b110","06fa66be-62a3-432d-8270-8e999725149b","67ddc236-32c4-4bbc-99c1-f0a220c4c09d","b37680b1-b7b9-4eed-9d19-4e88b2009ac5","63bba3e7-20ad-4982-9605-2e364b54d2d8","fdda7f7a-7ad3-4139-9283-b5b0392d16ea","0fda7309-774c-4d8d-bb9d-5a69f99887c7","6069d7c3-32d0-4008-8938-8b794bea7b0f"],"term_id":"36bd17da-6b25-408e-8c25-25c3a28b1d52"},{"description":"Chiffre
+    d''affaires net HT de l''ERP : factures (FAC_TYPE = ''F'') moins avoirs (FAC_TYPE
+    = ''A''), tous deux enregistr\u00e9s en positif dans FAC_MT_HT ; c''est la somme
+    de Net Invoice Amount. Filtrer la p\u00e9riode sur FAC_DT. Compte tous les documents,
+    transf\u00e9r\u00e9s en comptabilit\u00e9 (FAC_STATUT = ''COMPTA'') ou pas encore
+    (EMISE).","id":"cf1fa463-d7b7-40ac-a3c5-da317a896081","name":"Total Net Revenue","sql":"SELECT
+    SUM(CASE WHEN FAC_TYPE = ''A'' THEN -FAC_MT_HT ELSE FAC_MT_HT END) FROM dbo.VTE_FACT","sql_column_is":["0fda7309-774c-4d8d-bb9d-5a69f99887c7","67ddc236-32c4-4bbc-99c1-f0a220c4c09d"],"term_id":"36bd17da-6b25-408e-8c25-25c3a28b1d52"}],"table":[]},"terms":[{"columns_attributes":[{"column_id":"353390cf-47e1-451f-ae0d-200f53c7c3d7","description":"The
     human-readable French description of the absence type corresponding to the absence
     code, providing a clear label for each category.","id":"29c06487-f182-4d42-b408-69d8555a1152","name":"Absence
     Label"},{"column_id":"65594582-9e82-4661-86e7-6de191819ec3","description":"A boolean

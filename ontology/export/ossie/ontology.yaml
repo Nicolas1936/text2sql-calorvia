@@ -1203,6 +1203,15 @@ ontology:
     multiplicity: ManyToOne
     verbalizes:
     - '{Invoice} has net amount {Decimal}'
+  - name: credit_note_filter
+    description: 'Les avoirs (notes de crédit) : documents de vente avec FAC_TYPE
+      = ''A''. Un avoir est enregistré en positif dans FAC_MT_HT ; pour le chiffre
+      d''affaires net, il se soustrait des factures (FAC_TYPE = ''F'').'
+    roles:
+    - concept: Boolean
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Invoice} has credit note filter {Boolean}'
   - name: sales_order
     roles:
     - concept: SalesOrder

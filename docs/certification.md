@@ -968,4 +968,53 @@ Rejoué dans le conteneur sur l'état final (image `eb5508a74a44`, glossaire de 
 
 ### L'export
 
-L'export auto-ontology contient trois attributs SQL : `Net Invoice Amount` est certifié ; `Credit Note Filter` et `Total Net Revenue`, apparus lors de la compilation, ne le sont pas. Ces deux attributs sont omis des champs, relations et correspondances Ossie, mais restent dans son extension de provenance `NVIDIA_AUTO_ONTOLOGY`, qui conserve une copie du modèle source. Après vérification en base, les 156 223 valeurs de `timesheets.timesheet_id` sont non nulles et distinctes ; le YAML auto-ontology a été corrigé pour indiquer `is_unique: true`. Les détails et les autres écarts de réexport sont dans [ontology/export/README.md](../ontology/export/README.md).
+Le premier export de cet état a été retouché à la main : deux attributs SQL non certifiés retirés des fichiers Ossie, et `timesheets.timesheet_id` marquée unique dans le YAML. Ces deux points ont ensuite été réglés dans auto-ontology même ([section suivante](#les-attributs-sql-credit-note-filter-et-total-net-revenue)) : l'export sort maintenant tel quel, sans retouche ([ontology/export/](../ontology/export/README.md)).
+
+## Les attributs SQL `Credit Note Filter` et `Total Net Revenue`
+
+La compilation quotidienne du 9 décembre 2026 (09:23 UTC) a tiré de l'historique du chat, qui contient nos rejeux, deux nouveaux attributs SQL sur le terme `Invoice`, comme le prévoyait la section sur [`Net Invoice Amount`](#lattribut-sql-net-invoice-amount) : « elle peut en proposer d'autres sous un autre nom ; il faudra les relire ».
+
+### Avant
+
+- `Credit Note Filter` : `SELECT * FROM dbo.VTE_FACT WHERE FAC_TYPE = 'A'`, les avoirs.
+- `Total Net Revenue` : `SELECT SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END) FROM dbo.VTE_FACT`. C'est la formule de la définition `Chiffre d'affaires net HT` qui avait bloqué Q1 le 8 décembre, puis été supprimée ([Q1](#q1--chiffre-daffaires-net-facturé-ht-de-mars-2026), étape 2). L'agent avait alors vu des tables de deux bases, et ses requêtes étaient refusées ; le correctif `sql-routing.patch`, arrivé avec Q2, a levé ce blocage. Q1 était d'ailleurs juste avec cet attribut dès le 9 décembre au matin.
+- Descriptions générées en anglais, non certifiées. Le premier export de l'état des absences les avait retirés à la main des fichiers Ossie.
+
+Les supprimer ne suffisait pas : aucun réglage ne coupe le générateur, qui repasse à chaque compilation sur les termes ayant des requêtes dans l'historique, et le modèle, à température 0, reproposerait les mêmes noms. Un nom déjà pris, lui, n'est jamais recréé.
+
+### Vérification sur l'ERP
+
+Lancés avec `agent_ro`, par la connexion du conteneur auto-ontology :
+
+| Attribut | Résultat | Contrôle |
+|---|---|---|
+| `Credit Note Filter` | 115 avoirs, 265 561,89 € HT | les avoirs de la section `Net Invoice Amount` ✅ |
+| `Total Net Revenue`, sans filtre de date | 212 994 323,26 € | la somme de `Net Invoice Amount` ✅ |
+| `Total Net Revenue`, mars 2026 | 13 599 646,63 € | Q1 ✅ |
+| `Total Net Revenue`, mai 2026 | 11 299 581,08 € | le côté ERP de Q11 ✅ |
+
+Les factures n'ont que deux statuts, `COMPTA` et `EMISE`, sans annulation : le chiffre d'affaires de l'ERP ne filtre sur aucun statut.
+
+### Correction
+
+Par l'API d'auto-ontology, `PATCH /api/sql-attributes/{id}` : la description et la marque, sans toucher au SQL. La source reste `sql` (généré), puisque le SQL n'a pas changé ; le vecteur de l'attribut a été recalculé avec la nouvelle description.
+
+| Où | Quoi | Marque |
+|---|---|---|
+| *Terms* → Invoice → attribut SQL `Credit Note Filter` | description : « Les avoirs (notes de crédit) : documents de vente avec FAC_TYPE = 'A'. Un avoir est enregistré en positif dans FAC_MT_HT ; pour le chiffre d'affaires net, il se soustrait des factures (FAC_TYPE = 'F'). » | Certified |
+| *Terms* → Invoice → attribut SQL `Total Net Revenue` | description : « Chiffre d'affaires net HT de l'ERP : factures (FAC_TYPE = 'F') moins avoirs (FAC_TYPE = 'A'), tous deux enregistrés en positif dans FAC_MT_HT ; c'est la somme de Net Invoice Amount. Filtrer la période sur FAC_DT. Compte tous les documents, transférés en comptabilité (FAC_STATUT = 'COMPTA') ou pas encore (EMISE). » | Certified |
+
+Même passage, l'autre retouche de l'export : `timesheets.timesheet_id` est marquée unique dans le catalogue d'auto-ontology. C'est la clé primaire de `timesheets` (156 223 valeurs distinctes) ; la compilation ne l'avait pas mesurée, parce que la colonne était encore étiquetée personnelle au moment de l'échantillon. Aucune route de l'API ne change ce champ : une requête SQL, limitée à cette colonne.
+
+### Après
+
+Rejoué dans le conteneur, avec les trois attributs certifiés :
+
+| Question | Résultat | Durée |
+|---|---|---|
+| Q1 | 13 599 646,63 € ✅ | 16 s |
+| Q2 | 1 230 ✅ | 38 s |
+| Q11 | 11 299 581,08 € dans l'ERP, dont 10 947 075,29 € `COMPTA` et 352 505,79 € `EMISE` ✅ | 81 s |
+| T6 | 7 avoirs, 7 620,87 € ✅ | 15 s |
+
+L'export refait sur cet état sort d'auto-ontology sans retouche. Dans Ossie, `credit_note_filter` devient un champ oui/non de la facture (« est un avoir »), ce qui est juste, et `total_net_revenue` un calcul.

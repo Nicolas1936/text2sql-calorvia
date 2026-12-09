@@ -22,13 +22,13 @@ L'ontologie des trois sources de Calorvia, exportée d'auto-ontology le 9 décem
 | Outil | auto-ontology v1.3.0 et ses six correctifs, image `eb5508a74a44`, reconstruite le 9 décembre 2026 ([ontology/README.md](../README.md)) |
 | Modèles locaux | Qwen 3.8 27B à température 0, BGE-M3 (vecteurs de 1 024 dimensions) et BGE-Reranker-v2-M3 ([docs/modeles.md](../../docs/modeles.md)) |
 | Bases | compta (PostgreSQL, 14 tables) ; paie (PostgreSQL, 10 tables et les vues `commission_monthly_totals` et `absence_monthly_totals`, sans `employees` ni la paie individuelle : `payslips`, `payslip_lines`, `salary_history`) ; ERP GESPRO (SQL Server, 23 tables, lu par le connecteur de la PR #512) |
-| Contenu | 49 termes, 317 attributs de colonne, 3 attributs SQL dans l'export auto-ontology (un seul dans le modèle Ossie relu), 69 clés étrangères et 70 liens sémantiques entre termes |
-| Certifications connues | 13 termes, nom et description (les 9 termes de l'ERP renommés, `Invoice`, `Monthly Commission Summary`, et les deux termes de la paie `Timesheet` et `Monthly Absence Total`) ; 2 descriptions de tables (`amortissement`, `STK_MVT`) ; 40 descriptions de colonnes ; 2 attributs de colonne (`Invoice Type`, `Net Amount`) ; l'attribut SQL `Net Invoice Amount` ; les 12 définitions du glossaire. Les deux autres attributs SQL ne sont pas certifiés. |
+| Contenu | 49 termes, 317 attributs de colonne, 3 attributs SQL (`Net Invoice Amount`, `Credit Note Filter`, `Total Net Revenue`), 69 clés étrangères et 70 liens sémantiques entre termes |
+| Certifications connues | 13 termes, nom et description (les 9 termes de l'ERP renommés, `Invoice`, `Monthly Commission Summary`, et les deux termes de la paie `Timesheet` et `Monthly Absence Total`) ; 2 descriptions de tables (`amortissement`, `STK_MVT`) ; 40 descriptions de colonnes ; 2 attributs de colonne (`Invoice Type`, `Net Amount`) ; les 3 attributs SQL ; les 12 définitions du glossaire. |
 | Résultat | Q1 à Q11, Q12b et Q9b justes ; Q9 (accident du travail) refusée, car aucun chiffre n'est disponible sous le seuil d'anonymat. Q12 (la paie d'une personne) reste sans réponse : l'agent ne peut plus lire les fiches de paie. |
 
-Le terme `Daily Timesheet` a été remplacé par `Timesheet`. La vue `absence_monthly_totals` et son terme `Monthly Absence Total` ont été ajoutés ; la colonne de motif `timesheets.absence_code` n'est plus exportée. La vue ne donne des totaux que pour les motifs comptant au moins cinq personnes. Après vérification des 156 223 lignes, `timesheets.timesheet_id` est marqué unique dans le YAML auto-ontology.
+Le terme `Daily Timesheet` a été remplacé par `Timesheet`. La vue `absence_monthly_totals` et son terme `Monthly Absence Total` ont été ajoutés ; la colonne de motif `timesheets.absence_code` n'est plus exportée. La vue ne donne des totaux que pour les motifs comptant au moins cinq personnes. `timesheets.timesheet_id` est marquée unique dans le catalogue d'auto-ontology : c'est la clé primaire (156 223 valeurs distinctes), que la compilation n'avait pas mesurée.
 
-## L'attribut SQL
+## Les attributs SQL
 
 La compilation de la vue a aussi tiré de l'historique du chat un attribut SQL sur `Invoice` : `Net Invoice Amount`, le montant hors taxes, négatif pour un avoir. Son SQL généré était faux : il mettait le `CASE` dans un `WHERE`, et SQL Server le refusait. Il a été corrigé à la main, puis certifié :
 
@@ -38,7 +38,7 @@ SELECT CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END FROM dbo.VTE_
 
 Dans `auto-ontology-model.yaml`, il est donc rangé sous `manual`, et non plus sous `sql`. Dans Ossie, c'est un champ calculé du dataset `invoice` : la version fausse y devenait un drapeau oui/non (`Boolean`) de la facture. Le détail est dans [docs/certification.md](../../docs/certification.md#lattribut-sql-net-invoice-amount).
 
-Deux autres attributs SQL générés existent dans l'export auto-ontology : `Credit Note Filter` et `Total Net Revenue`. Leurs marques sont non certifiées ; ils ont donc été omis des champs, relations et correspondances Ossie. L'extension de provenance `NVIDIA_AUTO_ONTOLOGY` du fichier Ossie garde toutefois une copie complète du modèle source. Le YAML auto-ontology conserve aussi l'état source complet. Le journal des évolutions et des rejeux est dans [docs/certification.md](../../docs/certification.md#vue-des-absences-agrégées-q9b-et-q9).
+La compilation quotidienne du 9 décembre en a tiré deux autres de l'historique du chat, sur le même terme : `Credit Note Filter` (les avoirs, `FAC_TYPE = 'A'`) et `Total Net Revenue` (factures moins avoirs, la somme de `Net Invoice Amount`). Leur SQL est juste sur l'ERP ; ils ont reçu une description en français et sont certifiés. Ils gardent leur nom : la compilation de chaque jour ne les recréera pas. Dans Ossie, `credit_note_filter` est un champ oui/non de la facture (« est un avoir ») et `total_net_revenue` un calcul. L'export sort tel quel d'auto-ontology, sans retouche à la main. Le détail est dans [docs/certification.md](../../docs/certification.md#les-attributs-sql-credit-note-filter-et-total-net-revenue).
 
 ## Ce que l'export ne garde pas
 
