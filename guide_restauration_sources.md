@@ -102,14 +102,15 @@ La dernière ligne doit être `GESPRO restored.` Le conteneur `calorvia-erp-rest
 
 ### SQL Server
 
-`sqlcmd` est présent dans l'image SQL Server :
+`sqlcmd` est présent dans l'image SQL Server. Sans `-P`, il lit le mot de passe dans la variable `SQLCMDPASSWORD`, prise ici dans le `.env` : il ne s'affiche pas et n'entre pas dans l'historique du shell.
 
 ```bash
-docker exec -it calorvia-erp /opt/mssql-tools18/bin/sqlcmd -S localhost -U agent_ro -P 'Lecture#Seule2026' -C \
+export SQLCMDPASSWORD=$(grep '^AGENT_RO_PASSWORD=' .env | cut -d= -f2-)
+docker exec -it -e SQLCMDPASSWORD calorvia-erp /opt/mssql-tools18/bin/sqlcmd -S localhost -U agent_ro -C \
   -d GESPRO -Q "SELECT COUNT(*) AS factures FROM VTE_FACT"
 ```
 
-L'option `-C` fait confiance au certificat auto-signé du serveur. Sans elle, la connexion échoue avec une erreur de certificat.
+`-e SQLCMDPASSWORD` transmet la variable au conteneur. L'option `-C` fait confiance au certificat auto-signé du serveur. Sans elle, la connexion échoue avec une erreur de certificat.
 
 ### PostgreSQL
 
@@ -134,7 +135,7 @@ Ces commandes doivent échouer :
 docker exec -it calorvia-compta psql -U agent_ro -d compta -c "DELETE FROM budget"
 # ERROR:  cannot execute DELETE in a read-only transaction
 
-docker exec -it calorvia-erp /opt/mssql-tools18/bin/sqlcmd -S localhost -U agent_ro -P 'Lecture#Seule2026' -C \
+docker exec -it -e SQLCMDPASSWORD calorvia-erp /opt/mssql-tools18/bin/sqlcmd -S localhost -U agent_ro -C \
   -d GESPRO -Q "DELETE FROM PAR_CODE"
 # The DELETE permission was denied on the object 'PAR_CODE'...
 ```
@@ -154,7 +155,7 @@ docker exec -it calorvia-paie psql -U agent_ro -d paie -c "SELECT COUNT(*) FROM 
 
 L'image officielle `postgres` exécute, dans l'ordre alphabétique, les fichiers `*.sh`, `*.sql` et `*.sql.gz` présents dans `/docker-entrypoint-initdb.d`. Elle le fait une seule fois, quand le dossier de données est vide. D'où les préfixes `00_` et `10_` dans `docker-compose.yml` : le rôle doit exister avant que le script lui donne des droits.
 
-Conséquence : si vous modifiez un script ou le mot de passe après le premier démarrage, rien ne se passe. Il faut supprimer le volume :
+Conséquence : si vous modifiez un script après le premier démarrage, rien ne se passe. Il faut supprimer le volume (pour le mot de passe d'`agent_ro`, il y a plus simple : [plus bas](#changer-le-mot-de-passe-dagent_ro)) :
 
 ```bash
 docker compose down -v      # supprime les conteneurs ET les volumes (données perdues)
@@ -190,30 +191,65 @@ FORCE_RESTORE=1 docker compose up erp-restore
 
 Le script commence par supprimer la base `GESPRO` si elle existe, puis la recrée.
 
+### Changer le mot de passe d'agent_ro
+
+Les bases gardent le mot de passe donné à leur création. Pour le changer sans rien perdre, depuis la racine du projet :
+
+**1. Le nouveau mot de passe dans le `.env`.** 32 lettres et chiffres tirés au hasard : rien à échapper dans le SQL, les URL ou le shell. Il n'est jamais affiché.
+
+```bash
+NOUVEAU=$(python3 -c "import secrets, string; a = string.ascii_letters + string.digits; print(''.join(secrets.choice(a) for _ in range(32)))")
+sed -i "s/^AGENT_RO_PASSWORD=.*/AGENT_RO_PASSWORD=$NOUVEAU/" .env
+unset NOUVEAU
+```
+
+**2. Le même dans les trois bases**, avec leurs comptes administrateurs. Le mot de passe passe par une variable d'environnement, jamais en clair sur la ligne de commande :
+
+```bash
+export P=$(grep '^AGENT_RO_PASSWORD=' .env | cut -d= -f2-)
+for c in calorvia-compta calorvia-paie; do
+  docker exec -i -e P $c sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v pw="$P"' <<'EOF'
+SELECT format('ALTER ROLE agent_ro PASSWORD %L', :'pw') \gexec
+EOF
+done
+docker exec -i -e P calorvia-erp sh -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -v P="$P" -i /dev/stdin' <<'EOF'
+ALTER LOGIN [agent_ro] WITH PASSWORD = N'$(P)', CHECK_POLICY = OFF;
+EOF
+unset P
+```
+
+**3. Partout où il est recopié.** auto-ontology a le sien dans la variable `CONNECTION_STRINGS` de son propre `.env` : y remplacer le mot de passe des trois URL `agent_ro:…@`, puis redémarrer auto-ontology ([ontology/README.md](ontology/README.md)). Le serveur MCP, les tests et les scripts relisent le `.env` à chaque lancement : `uv run pytest --tb=short` vérifie les trois connexions.
+
 ## 7. Sans docker compose : les commandes à la main
 
-Utile pour comprendre ce que fait Compose, ou pour restaurer dans un serveur existant.
+Utile pour comprendre ce que fait Compose, ou pour restaurer dans un serveur existant. Les mots de passe sont ceux du `.env`, chargé d'abord dans le shell (`set -a` exporte chaque variable lue) :
+
+```bash
+set -a; . ./.env; set +a
+```
 
 ### SQL Server
 
 ```bash
-docker run -d --name erp -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD='Calorvia#Sa2026' \
+docker run -d --name erp -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD \
   -p 1433:1433 --platform linux/amd64 mcr.microsoft.com/mssql/server:2022-latest
 
 # attendre que le serveur soit prêt (environ 20 secondes), puis copier et exécuter le script
 docker cp sql/01_erp_gespro_sqlserver.sql erp:/tmp/gespro.sql
-docker exec -it erp /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Calorvia#Sa2026' -C -b -f 65001 \
-  -v AGENT_RO_PASSWORD='Lecture#Seule2026' -i /tmp/gespro.sql
+docker exec -it erp /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -f 65001 \
+  -v AGENT_RO_PASSWORD="$AGENT_RO_PASSWORD" -i /tmp/gespro.sql
 ```
+
+`-e MSSQL_SA_PASSWORD`, sans valeur, reprend la variable du shell.
 
 ### PostgreSQL
 
 ```bash
-docker run -d --name compta -e POSTGRES_USER=calorvia -e POSTGRES_PASSWORD='Calorvia#Pg2026' \
+docker run -d --name compta -e POSTGRES_USER="$PG_ADMIN_USER" -e POSTGRES_PASSWORD="$PG_ADMIN_PASSWORD" \
   -e POSTGRES_DB=compta -p 5433:5432 postgres:16
 
-docker exec -i compta psql -U calorvia -d compta -c "CREATE ROLE agent_ro LOGIN PASSWORD 'Lecture#Seule2026'"
-docker exec -i compta psql -U calorvia -d compta -v ON_ERROR_STOP=1 < sql/02_compta_postgres.sql
+docker exec -i compta psql -U "$PG_ADMIN_USER" -d compta -c "CREATE ROLE agent_ro LOGIN PASSWORD '$AGENT_RO_PASSWORD'"
+docker exec -i compta psql -U "$PG_ADMIN_USER" -d compta -v ON_ERROR_STOP=1 < sql/02_compta_postgres.sql
 ```
 
 `-v ON_ERROR_STOP=1` arrête psql à la première erreur ; sans cette option, psql continue et affiche des dizaines d'erreurs en cascade. Si le rôle `agent_ro` n'existe pas, le script le crée sans mot de passe ; ajoutez-en un ensuite avec `ALTER ROLE agent_ro PASSWORD '...'`.
