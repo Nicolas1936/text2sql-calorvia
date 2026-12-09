@@ -1018,3 +1018,36 @@ Rejoué dans le conteneur, avec les trois attributs certifiés :
 | T6 | 7 avoirs, 7 620,87 € ✅ | 15 s |
 
 L'export refait sur cet état sort d'auto-ontology sans retouche. Dans Ossie, `credit_note_filter` devient un champ oui/non de la facture (« est un avoir »), ce qui est juste, et `total_net_revenue` un calcul.
+
+## Une question jamais posée : Distrinergie en 2026
+
+Les questions de cette page ont servi à corriger l'ontologie : elles ne suffisent pas à montrer qu'elle marche sur d'autres questions. Ce test pose au chat une question qui n'a jamais servi à la certification, mais dont on connaissait la réponse : le fil rouge de la présentation du 7 décembre 2026, calculé alors à la main avec le serveur MCP.
+
+> Combien avons-nous facturé à Distrinergie en 2026, hors taxes ?
+
+**Attendu** : 6 837 392,00 € HT, soit 41 factures (6 867 662,00 €) moins 1 avoir (30 270,00 €). La requête naïve, qui additionne l'avoir, donne 6 897 932,00 €.
+
+### Depuis l'écran du chat (9 décembre 2026, 12:32 UTC)
+
+Nouvelle conversation, sans choisir de base, après la certification des trois attributs SQL : réponse en 28 secondes, **6 837 392,00 €** ✅.
+
+```sql
+SELECT SUM(CASE WHEN f.FAC_TYPE = 'A' THEN -f.FAC_MT_HT ELSE f.FAC_MT_HT END) AS CA_HT
+FROM dbo.VTE_FACT f
+JOIN dbo.CLI_CLIENT c ON c.CLI_ID = f.CLI_ID
+WHERE c.CLI_NOM = 'Distrinergie SA'
+  AND f.FAC_DT >= '2026-01-01' AND f.FAC_DT < '2027-01-01'
+```
+
+La phrase : « Nous avons facturé 6 837 392,00 € HT à Distrinergie SA en 2026. Le montant est calculé sur les factures clients (VTE_FACT) datées de 2026, en additionnant les montants HT des factures (FAC_TYPE = 'F') et en déduisant ceux des avoirs (FAC_TYPE = 'A'). »
+
+Réexécutée avec le compte `agent_ro` : 6 837 392,00 ; par type, 41 factures pour 6 867 662,00 € et 1 avoir pour 30 270,00 €.
+
+### Ce que le test montre, et ce qu'il ne montre pas
+
+- **Il montre** que la règle des avoirs s'applique en dehors des questions de certification : un autre filtre (un client, par une jointure sur `CLI_CLIENT`), une autre période (l'année 2026) et une autre formulation (« facturé », sans « chiffre d'affaires net »). Aucune correction n'a été faite pour cette question.
+- **Il ne montre pas** que la règle a été retrouvée sans aide. Elle est écrite dans la description certifiée de `FAC_TYPE` et dans l'attribut SQL certifié `Total Net Revenue`, dont la requête est la même, au filtre près. C'est ce qu'on attend de l'ontologie, mais le test porte sur un terme déjà certifié.
+- L'agent écrit le nom exact, `Distrinergie SA`, alors que la question dit « Distrinergie » et que `CLI_NOM`, étiquetée comme personnelle, n'a pas de valeur dans le catalogue. L'historique du chat ne garde que la requête finale : on ne sait pas comment il l'a trouvé.
+- Une seule question est un indice, pas une mesure. La mesure viendra du jeu d'évaluation de l'étape 5, construit à part et jamais utilisé pour corriger l'ontologie.
+
+À surveiller : la question est maintenant dans l'historique du chat, que la compilation quotidienne relit. Elle peut en tirer un nouvel attribut SQL sur `Invoice` (le chiffre d'affaires d'un client), à relire comme les précédents.
