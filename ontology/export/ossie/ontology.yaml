@@ -1294,17 +1294,6 @@ ontology:
     multiplicity: ManyToOne
     verbalizes:
     - '{Invoice} has net amount {Decimal}'
-  - name: net_invoice_amount
-    description: Calculates the net financial impact of an invoice or credit note
-      by negating the amount for credit notes (FAC_TYPE = 'A') and keeping it positive
-      for standard invoices. This is essential for calculating accurate net revenue
-      (chiffre d'affaires net) by ensuring credit notes reduce the total rather than
-      adding to it.
-    roles:
-    - concept: Boolean
-    multiplicity: ManyToOne
-    verbalizes:
-    - '{Invoice} has net invoice amount {Boolean}'
   - name: sales_order
     roles:
     - concept: SalesOrder

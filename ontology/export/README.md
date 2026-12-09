@@ -1,6 +1,6 @@
 # ontology/export/
 
-L'ontologie certifiée des trois sources de Calorvia, exportée d'auto-ontology le 9 décembre 2026, après Q12b (la vue des totaux de commissions).
+L'ontologie certifiée des trois sources de Calorvia, exportée d'auto-ontology le 9 décembre 2026, après Q12b (la vue des totaux de commissions) et la correction de l'attribut SQL `Net Invoice Amount`.
 
 - Les choix (SQL Server, modèles, données personnelles) sont expliqués dans [docs/ontologie.md](../../docs/ontologie.md).
 - Les tests et corrections, question par question, avec les exemples avant et après, sont dans [docs/certification.md](../../docs/certification.md).
@@ -22,21 +22,21 @@ L'ontologie certifiée des trois sources de Calorvia, exportée d'auto-ontology 
 | Outil | auto-ontology v1.3.0 et ses cinq correctifs, image `afe9309dddb6` ([ontology/README.md](../README.md)) |
 | Modèles locaux | Qwen 3.8 27B à température 0, BGE-M3 (vecteurs de 1 024 dimensions) et BGE-Reranker-v2-M3 ([docs/modeles.md](../../docs/modeles.md)) |
 | Bases | compta (PostgreSQL, 14 tables) ; paie (PostgreSQL, 10 tables et la vue `commission_monthly_totals`, sans `employees` ni la paie individuelle : `payslips`, `payslip_lines`, `salary_history`) ; ERP GESPRO (SQL Server, 23 tables, lu par le connecteur de la PR #512) |
-| Contenu | 48 termes, 313 attributs de colonne, 1 attribut SQL, 70 clés étrangères reprises en 70 liens entre termes |
-| Certifié | 11 termes, nom et description (les 9 termes de l'ERP renommés, `Invoice`, et `Monthly Commission Summary`, le terme de la vue) ; 2 descriptions de tables (`amortissement`, `STK_MVT`) ; 36 descriptions de colonnes ; 2 attributs (`Invoice Type`, `Net Amount`) ; les 11 définitions du glossaire |
-| Résultat | Q1 à Q11 et Q12b justes sur cet état. Q12 (la paie d'une personne) reste sans réponse : l'agent ne peut plus lire les fiches de paie. |
+| Contenu | 48 termes, 313 attributs de colonne, 1 attribut SQL (`Net Invoice Amount`), 70 clés étrangères reprises en 70 liens entre termes |
+| Certifié | 11 termes, nom et description (les 9 termes de l'ERP renommés, `Invoice`, et `Monthly Commission Summary`, le terme de la vue) ; 2 descriptions de tables (`amortissement`, `STK_MVT`) ; 36 descriptions de colonnes ; 2 attributs de colonne (`Invoice Type`, `Net Amount`) ; l'attribut SQL `Net Invoice Amount` ; les 11 définitions du glossaire |
+| Résultat | Q1 à Q11 et Q12b justes ; Q1, Q2 et Q11, les questions de chiffre d'affaires, rejouées après la correction de l'attribut SQL. Q12 (la paie d'une personne) reste sans réponse : l'agent ne peut plus lire les fiches de paie. |
 
 Depuis le premier export du même matin (50 termes), on a retiré les trois termes de la paie individuelle (`Payslip`, `Payslip Line`, `Historical Salary`) avec leurs tables, 19 attributs et 5 clés étrangères. On a ajouté la vue et son terme, avec 5 attributs. Le détail est dans [docs/certification.md](../../docs/certification.md#q12b--le-total-des-commissions-de-mars-2026).
 
-## Un attribut à revoir
+## L'attribut SQL
 
-La compilation de la vue a aussi tiré de l'historique du chat un attribut SQL sur `Invoice` : `Net Invoice Amount`, le montant hors taxes, négatif pour un avoir. Il n'est pas certifié, et son SQL est faux :
+La compilation de la vue a aussi tiré de l'historique du chat un attribut SQL sur `Invoice` : `Net Invoice Amount`, le montant hors taxes, négatif pour un avoir. Son SQL généré était faux : il mettait le `CASE` dans un `WHERE`, et SQL Server le refusait. Il a été corrigé à la main, puis certifié :
 
 ```sql
-SELECT * FROM dbo.VTE_FACT WHERE CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END
+SELECT CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END FROM dbo.VTE_FACT
 ```
 
-Le `CASE` donne un montant, là où le `WHERE` attend une condition : SQL Server refuse la requête. Les attributs certifiés `Invoice Type` et `Net Amount` disent déjà comment soustraire les avoirs, et les rejeux restent justes avec lui. Il est gardé dans l'export, comme le reste de l'état en place.
+Dans `auto-ontology-model.yaml`, il est donc rangé sous `manual`, et non plus sous `sql`. Dans Ossie, c'est un champ calculé du dataset `invoice` : la version fausse y devenait un drapeau oui/non (`Boolean`) de la facture. Le détail est dans [docs/certification.md](../../docs/certification.md#lattribut-sql-net-invoice-amount).
 
 ## Ce que l'export ne garde pas
 

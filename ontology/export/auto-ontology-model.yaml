@@ -6764,34 +6764,22 @@ semantic_layer:
     column_id: 4c3b2325-5578-402a-8200-b110e3d8c8b2
     use_in_join_paths: true
   sql_attributes:
-    manual: []
-    table: []
-    sql:
+    manual:
     - id: 51deb079-62f8-45a4-af1c-bca5d1f6ab52
       name: Net Invoice Amount
-      description: Calculates the net financial impact of an invoice or credit note
-        by negating the amount for credit notes (FAC_TYPE = 'A') and keeping it positive
-        for standard invoices. This is essential for calculating accurate net revenue
-        (chiffre d'affaires net) by ensuring credit notes reduce the total rather
-        than adding to it.
-      sql: SELECT * FROM dbo.VTE_FACT WHERE CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT
-        ELSE FAC_MT_HT END
+      description: "Montant hors taxes sign\xE9 d'un document de vente : FAC_MT_HT\
+        \ pour une facture (FAC_TYPE = 'F'), son oppos\xE9 pour un avoir (FAC_TYPE\
+        \ = 'A'), qui est enregistr\xE9 en positif. Sa somme sur une p\xE9riode (FAC_DT)\
+        \ donne le chiffre d'affaires net HT : factures moins avoirs. Ne concerne\
+        \ que les montants, pas les quantit\xE9s."
+      sql: SELECT CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END FROM
+        dbo.VTE_FACT
       sql_column_is:
-      - 00e50364-348c-4b54-9313-7f5c160fd44c
-      - 6069d7c3-32d0-4008-8938-8b794bea7b0f
-      - b37680b1-b7b9-4eed-9d19-4e88b2009ac5
-      - 63bba3e7-20ad-4982-9605-2e364b54d2d8
-      - 67ddc236-32c4-4bbc-99c1-f0a220c4c09d
-      - 06bd4c0e-e41c-4515-9fa3-f82afd051742
-      - fdda7f7a-7ad3-4139-9283-b5b0392d16ea
-      - 2bb4d73a-cc86-48dc-9190-0035653e3c8f
-      - 06fa66be-62a3-432d-8270-8e999725149b
       - 0fda7309-774c-4d8d-bb9d-5a69f99887c7
-      - 36b0d29f-dd48-477d-afce-2e8a6f7d3798
-      - 42b2466a-33d8-44b7-9a9a-e38251068b57
-      - aafb8f67-33ac-4c73-9fcb-c31b1093c85b
-      - 441514f4-9636-4138-81fd-ac14a7a5b110
+      - 67ddc236-32c4-4bbc-99c1-f0a220c4c09d
       term_id: 36bd17da-6b25-408e-8c25-25c3a28b1d52
+    table: []
+    sql: []
     bridge_table: []
   custom_analyses: []
 zones: []

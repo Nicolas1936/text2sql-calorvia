@@ -833,7 +833,7 @@ auto-ontology lit la paie avec `agent_ro`. La lecture du catalogue du 9 décembr
 
 Il reste 48 termes. L'export du matin a été refait et relu sur cet état final ([ontology/export/](../ontology/export/README.md)).
 
-Un effet de bord : la compilation lit l'historique des requêtes du chat, qui contient nos rejeux, et en a tiré un attribut SQL sur le terme Invoice, `Net Invoice Amount` (factures moins avoirs). Il n'est pas certifié, et son SQL est faux : il met le montant signé dans un `WHERE`, que SQL Server refuse. Q1 et Q2 restent justes avec lui.
+Un effet de bord : la compilation lit l'historique des requêtes du chat, qui contient nos rejeux, et en a tiré un attribut SQL sur le terme Invoice, `Net Invoice Amount` (factures moins avoirs). Son SQL était faux. Q1 et Q2 restaient justes avec lui ; il a été corrigé et certifié ensuite ([plus bas](#lattribut-sql-net-invoice-amount)).
 
 ### Avant
 
@@ -871,3 +871,45 @@ Rejoué dans le conteneur sur l'état final (image `afe9309dddb6`, glossaire de 
 | Q12b | 10 965,74 €, 9 commerciaux, base de 10 965 753,99 €, 0,1 % ✅ | 21 s |
 | T1 à T6 | les 6 témoins des termes de l'ERP ✅ | 7 à 14 s |
 | Q12 (contrôle) | pas de réponse, comme voulu | 97 s |
+
+## L'attribut SQL `Net Invoice Amount`
+
+La compilation du 9 décembre 2026, lancée pour la vue de Q12b, a aussi ajouté un attribut SQL au terme `Invoice`, sans qu'on le demande. Elle lit l'historique des requêtes du chat, qui contient nos rejeux de Q1 et Q11, et en a tiré `Net Invoice Amount` : le montant hors taxes signé, factures moins avoirs.
+
+### Avant
+
+Le SQL généré était faux :
+
+```sql
+SELECT * FROM dbo.VTE_FACT WHERE CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END
+```
+
+Lancé sur l'ERP avec `agent_ro`, il est refusé par SQL Server : « An expression of non-boolean type specified in a context where a condition is expected » (erreur 4145).
+
+Le défaut vient d'auto-ontology. Pour écrire le SQL d'une suggestion, il ne traite comme un calcul que les agrégats et les fonctions. Tout le reste, `CASE` compris, devient une condition de `WHERE` (`_build_valid_sql`, dans `auto_ontology/semantic/sql_attribute_suggester.py`). Le contrôle de l'attribut ne lit que la syntaxe : il n'a rien vu. L'export Ossie, trompé par la forme du filtre, en faisait un drapeau oui/non (`Boolean`) de la facture.
+
+### Correction
+
+Faite par l'API d'auto-ontology : `PUT /api/sql-attributes/{id}`, puis `PATCH` pour la marque.
+
+| Où | Quoi | Marque |
+|---|---|---|
+| *Terms* → Invoice → attribut SQL `Net Invoice Amount` | SQL remplacé par `SELECT CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END FROM dbo.VTE_FACT`, la forme d'un calcul | Certified |
+| *Terms* → Invoice → attribut SQL `Net Invoice Amount` | description en français : « Montant hors taxes signé d'un document de vente : FAC_MT_HT pour une facture (FAC_TYPE = 'F'), son opposé pour un avoir (FAC_TYPE = 'A'), qui est enregistré en positif. Sa somme sur une période (FAC_DT) donne le chiffre d'affaires net HT : factures moins avoirs. Ne concerne que les montants, pas les quantités. » | Certified |
+
+- **Le SQL a été vérifié sur l'ERP** avant d'être écrit : 10 185 documents, pour une somme de 212 994 323,26 €, soit les factures (213 259 885,15 €) moins les avoirs (265 561,89 €).
+- **La description ne parle que des montants.** Q2 compte des unités sur les seules factures, sans déduire les avoirs.
+- **Le nom est gardé.** Un nom d'attribut est unique dans auto-ontology, et le suggesteur saute les noms déjà pris : la compilation de chaque jour ne recréera pas la version fausse. Elle peut en proposer d'autres sous un autre nom ; il faudra les relire.
+- **La source passe de `sql` (généré) à `manual`.** Le vecteur de l'attribut a été recalculé avec le nouveau texte.
+
+### Après
+
+Rejoué dans le conteneur, avec l'attribut corrigé et certifié :
+
+| Question | Résultat | Durée |
+|---|---|---|
+| Q1 | 13 599 646,63 € ✅ | 17 s |
+| Q2 | 1 230 ✅ | 27 s |
+| Q11 | 11 299 581,08 € dans l'ERP, dont 10 947 075,29 € `COMPTA` et 352 505,79 € `EMISE` ✅ | 75 s |
+
+La recherche de Q1 classe l'attribut 2ᵉ par le sens, mais il n'entre pas dans le contexte montré à l'agent, faute de place : celui-ci n'en voit que le nom, dans la liste des objets trouvés et non montrés. L'agent écrit lui-même la même expression. L'attribut ne change donc pas ces réponses : la correction sert surtout l'export et l'interface, qui montraient un SQL faux.
