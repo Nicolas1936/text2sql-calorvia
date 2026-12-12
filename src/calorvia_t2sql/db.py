@@ -1,5 +1,5 @@
 """Accès à la base de l'application (POSTGRES_URL) : le journal des requêtes, plus tard les expériences.
-Même forme que calorvia_rag/db.py, pour assembler les deux projets."""
+Même forme que calorvia_rag/db.py."""
 import psycopg as pg
 from psycopg.types.json import Jsonb
 
