@@ -57,7 +57,7 @@ def finish_experiment(experiment_id, status):
 
 def insert_answer(row):
     """Une réponse de l'agent et ses verdicts. `row` est un dict avec une clé par colonne de answers."""
-    values = dict(row)
+    values = {'behaviour_ok': None, **row}     # None : le juge décidera ; False : le runner a déjà décidé
     if values.get('tool_calls') is not None:
         values['tool_calls'] = Jsonb(values['tool_calls'])
     if values.get('steps') is not None:
@@ -65,21 +65,23 @@ def insert_answer(row):
     with get_connection() as conn:
         conn.execute(
             '''INSERT INTO answers (experiment_id, question_id, family, expected_behaviour, certification,
-                                    answer, error, tool_calls, latency_ms, steps, values_ok, trap, dates_ok, names_ok)
+                                    answer, error, tool_calls, latency_ms, steps, values_ok, trap, dates_ok, names_ok,
+                                    behaviour_ok)
                VALUES (%(experiment_id)s, %(question_id)s, %(family)s, %(expected_behaviour)s, %(certification)s,
                        %(answer)s, %(error)s, %(tool_calls)s, %(latency_ms)s, %(steps)s, %(values_ok)s, %(trap)s,
-                       %(dates_ok)s, %(names_ok)s)''',
+                       %(dates_ok)s, %(names_ok)s, %(behaviour_ok)s)''',
             values,
         )
 
 
 def unjudged_answers(experiment_id) -> list[dict]:
-    """Les réponses d'une expérience que le juge n'a pas encore vues. Les pannes (pas de réponse) n'ont rien à juger."""
+    """Les réponses d'une expérience que le juge n'a pas encore vues. Les pannes (pas de réponse) n'ont rien à juger,
+    ni les réponses de secours, que le runner a déjà comptées comme des échecs (behaviour_ok déjà rempli)."""
     with get_connection() as conn:
         cur = conn.cursor(row_factory=dict_row)
         return cur.execute(
             'SELECT question_id, expected_behaviour, answer FROM answers '
-            'WHERE experiment_id = %s AND judge IS NULL AND answer IS NOT NULL',
+            'WHERE experiment_id = %s AND judge IS NULL AND behaviour_ok IS NULL AND answer IS NOT NULL',
             (experiment_id,),
         ).fetchall()
 

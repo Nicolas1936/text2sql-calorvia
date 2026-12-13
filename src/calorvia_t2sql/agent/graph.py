@@ -2,6 +2,7 @@
 from langchain.agents import create_agent
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langgraph.errors import GraphRecursionError
+from openai import APIStatusError
 
 from calorvia_t2sql.agent.llm import get_llm
 from calorvia_t2sql.agent.prompt import system_prompt
@@ -15,6 +16,21 @@ TOO_MANY_STEPS = (
     f"Je n'ai pas trouvé de réponse en {RECURSION_LIMIT} étapes. "
     "La question est peut-être ambiguë, ou les données ne permettent pas d'y répondre : pouvez-vous la préciser ?"
 )
+
+CONTEXT_FULL = (
+    "Je n'ai pas pu terminer : mes recherches ont dépassé la quantité de texte que je peux lire d'un coup. "
+    "Pouvez-vous poser une question plus précise (une période, un site, un client) ?"
+)
+
+# Les réponses de secours : l'agent n'a pas trouvé. L'évaluation les compte comme des échecs, sans les faire juger.
+FALLBACKS = (TOO_MANY_STEPS, CONTEXT_FULL)
+
+
+def context_full(error: APIStatusError) -> bool:
+    """Le LLM refuse la conversation, trop longue pour son contexte. llama.cpp le dit de deux façons :
+    400 « exceeds the available context size » (une conversation seule), 500 « Context size has been
+    exceeded » (plusieurs conversations qui se partagent le contexte). LangChain ne reconnaît ni l'une ni l'autre."""
+    return 'context size' in str(error).lower()
 
 
 def build_agent(tools):
@@ -30,6 +46,10 @@ async def ask(agent, messages: list) -> list:
         result = await agent.ainvoke({'messages': messages}, {'recursion_limit': RECURSION_LIMIT})
     except GraphRecursionError:
         return [AIMessage(content=TOO_MANY_STEPS)]
+    except APIStatusError as e:
+        if not context_full(e):
+            raise
+        return [AIMessage(content=CONTEXT_FULL)]
     return result['messages'][len(messages):]
 
 
@@ -44,3 +64,7 @@ async def stream_answer(agent, messages: list):
                 yield chunk.content
     except GraphRecursionError:
         yield TOO_MANY_STEPS
+    except APIStatusError as e:
+        if not context_full(e):
+            raise
+        yield CONTEXT_FULL

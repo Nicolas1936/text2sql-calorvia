@@ -10,7 +10,7 @@ from pathlib import Path
 from langchain_core.messages import AIMessage, ToolMessage
 
 from calorvia_t2sql import db
-from calorvia_t2sql.agent.graph import ask, build_agent
+from calorvia_t2sql.agent.graph import FALLBACKS, ask, build_agent
 from calorvia_t2sql.agent.mcp_tools import mcp_tools
 from calorvia_t2sql.config import settings
 from calorvia_t2sql.evaluation.questions import load_questions
@@ -63,7 +63,7 @@ async def run_question(agent, question: dict) -> dict:
     row = {'question_id': question['id'], 'family': question['family'],
            'expected_behaviour': expected['behaviour'], 'certification': question.get('certification', False),
            'answer': None, 'error': None, 'tool_calls': None, 'latency_ms': None,
-           'values_ok': None, 'trap': None, 'dates_ok': None, 'names_ok': None}
+           'values_ok': None, 'trap': None, 'dates_ok': None, 'names_ok': None, 'behaviour_ok': None}
 
     timer = StepTimer()
     start = time.perf_counter()
@@ -78,7 +78,12 @@ async def run_question(agent, question: dict) -> dict:
         row['steps'] = timer.steps      # même en cas de panne : on voit où l'agent s'est arrêté
     row['answer'] = messages[-1].content
     row['tool_calls'] = tool_trace(messages)
-    row.update(check_values(row['answer'], expected))
+    if row['answer'] in FALLBACKS:
+        # L'agent n'a pas trouvé : un échec, décidé ici et pas par le juge, qui a compté juste l'abandon de Q39
+        # (expérience 21). Les chiffres ne sont pas cherchés : le « 40 » de « 40 étapes » passerait pour une valeur.
+        row.update(values_ok=False if expected.get('values') else None, trap=False, behaviour_ok=False)
+    else:
+        row.update(check_values(row['answer'], expected))
     row.update(check_dates_and_names(row['answer'], expected))
     return row
 

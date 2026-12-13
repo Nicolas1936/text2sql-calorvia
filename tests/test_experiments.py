@@ -5,6 +5,7 @@ import pytest
 from psycopg.rows import dict_row
 
 from calorvia_t2sql import db
+from calorvia_t2sql.agent.graph import TOO_MANY_STEPS
 from calorvia_t2sql.config import settings
 
 # Lu à l'import du fichier, avant que la fixture journal_off (conftest.py) ne l'efface.
@@ -59,7 +60,8 @@ def test_judgement_is_saved(app_db):
     try:
         db.insert_answer({**base, "question_id": "Q1", "answer": "13 599 646,63 € HT"})
         db.insert_answer({**base, "question_id": "Q2", "answer": None, "error": "TimeoutError"})
-        # La panne (Q2) n'a rien à juger
+        db.insert_answer({**base, "question_id": "Q3", "answer": TOO_MANY_STEPS, "behaviour_ok": False})
+        # La panne (Q2) n'a rien à juger, ni la réponse de secours (Q3), déjà comptée comme un échec
         assert [r["question_id"] for r in db.unjudged_answers(experiment_id)] == ["Q1"]
 
         db.save_judgement(experiment_id, "Q1", {"raison": "Donne le chiffre d'affaires.", "donne_resultat": True}, True)
