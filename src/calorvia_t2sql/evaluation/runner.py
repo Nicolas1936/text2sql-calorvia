@@ -1,13 +1,17 @@
 """Le runner de l'évaluation : pose les questions à l'agent, note les réponses, enregistre l'expérience."""
+import asyncio
 import subprocess
+import time
 import tomllib
 from pathlib import Path
 
-import time
-
 from langchain_core.messages import AIMessage, ToolMessage
 
-from calorvia_t2sql.agent.graph import ask
+from calorvia_t2sql import db
+from calorvia_t2sql.agent.graph import ask, build_agent
+from calorvia_t2sql.agent.mcp_tools import mcp_tools
+from calorvia_t2sql.config import settings
+from calorvia_t2sql.evaluation.questions import load_questions
 from calorvia_t2sql.evaluation.scoring import check_dates_and_names, check_values
 
 
@@ -22,6 +26,7 @@ def git_state() -> tuple[str, bool]:
     def git(*args):
         return subprocess.run(['git', *args], capture_output=True, text=True, check=True).stdout
     return git('rev-parse', 'HEAD').strip(), git('status', '--porcelain') != ''
+
 
 def tool_trace(messages) -> list[dict]:
     """Les outils appelés, dans l'ordre : nom, arguments (sans la question, recopiée partout) et statut du résultat."""
@@ -55,3 +60,40 @@ async def run_question(agent, question: dict) -> dict:
     row.update(check_values(row['answer'], expected))
     row.update(check_dates_and_names(row['answer'], expected))
     return row
+
+
+async def run_experiment(path: Path, only: list[str] | None = None) -> int:
+    """Passe les questions de l'expérience à l'agent et enregistre tout. Renvoie l'id de l'expérience.
+    only : seulement ces questions, pour un essai (gardé dans la configuration)."""
+    config = load_experiment(path)
+    questions = load_questions(config['split'])
+    if only:
+        questions = [q for q in questions if q['id'] in only]
+        config['only'] = only
+    config['llm_model'] = settings.llm_model
+    commit, dirty = git_state()
+    experiment_id = db.insert_experiment(config['name'], config, commit, dirty)
+
+    # L'ontologie se règle à deux endroits : le prompt (ce processus) et le serveur MCP (son environnement)
+    settings.use_ontology = config['use_ontology']
+    env = {'USE_ONTOLOGY': str(config['use_ontology']).lower(), 'EXPERIMENT_ID': str(experiment_id)}
+
+    status = 'failed'
+    try:
+        async with mcp_tools(env=env) as tools:
+            agent = build_agent(tools)
+            slots = asyncio.Semaphore(config['parallel'])   # au plus `parallel` questions en même temps
+
+            async def one(question):
+                async with slots:
+                    row = await run_question(agent, question)
+                db.insert_answer({'experiment_id': experiment_id, **row})
+                print(f"{row['question_id']:5} {row['latency_ms'] / 1000:4.0f} s  "
+                      f"values_ok={row['values_ok']}  error={row['error']}", flush=True)
+
+            await asyncio.gather(*(one(q) for q in questions))
+        status = 'done'
+    finally:
+        # Même après une panne ou un Ctrl+C : l'expérience est marquée failed, avec sa durée
+        db.finish_experiment(experiment_id, status)
+    return experiment_id
