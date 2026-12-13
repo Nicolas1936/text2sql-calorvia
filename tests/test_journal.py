@@ -72,6 +72,15 @@ def test_validated_query_is_logged(journal_on, fake_schema):
     assert row["validated_sql"] == "SELECT version FROM budget LIMIT 500"
     assert (row["status"], row["error"], row["row_count"]) == ("ok", None, None)
     assert row["duration_ms"] >= 0
+    assert row["experiment_id"] is None      # usage normal : pas d'expérience
+
+
+def test_experiment_id_is_logged(journal_on, fake_schema, monkeypatch):
+    """Pendant une évaluation, le serveur MCP reçoit EXPERIMENT_ID : chaque ligne du journal le garde."""
+    monkeypatch.setattr(settings, "experiment_id", 42)
+    server.validate_sql("compta", "SELECT version FROM budget", journal_on)
+    [row] = _logged(journal_on)
+    assert row["experiment_id"] == 42
 
 
 def test_refused_write_is_logged(journal_on, fake_schema):

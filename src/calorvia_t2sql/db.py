@@ -29,8 +29,8 @@ def insert_query_log(entry):
     with get_connection() as conn:
         conn.execute(
             '''INSERT INTO query_log (tool, source, question, sql, tool_input, validated_sql, status, error,
-                                      row_count, truncated, duration_ms)
+                                      row_count, truncated, duration_ms, experiment_id)
                VALUES (%(tool)s, %(source)s, %(question)s, %(sql)s, %(tool_input)s, %(validated_sql)s, %(status)s, %(error)s,
-                       %(row_count)s, %(truncated)s, %(duration_ms)s)''',
+                       %(row_count)s, %(truncated)s, %(duration_ms)s, %(experiment_id)s)''',
             values,
         )

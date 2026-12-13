@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     # attributs SQL de l'ontologie de la fiche des tables (expérience « sans ontologie »)
     use_ontology: bool = True
     evaluation_file: Path = Path('./evaluation/questions.yaml')
+    # Évaluation : le runner le donne au serveur MCP (EXPERIMENT_ID), qui l'écrit dans le journal
+    experiment_id: int | None = None
 
     # Sources de données : compte en lecture seule
     agent_ro_password: str
