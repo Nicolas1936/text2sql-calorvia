@@ -45,17 +45,16 @@ CREATE TABLE IF NOT EXISTS answers (
     error TEXT,                         -- la panne, s'il a planté
     tool_calls JSONB,                   -- les outils appelés, dans l'ordre, avec leurs arguments
     latency_ms REAL,
+    steps JSONB,                        -- chaque appel du LLM et chaque outil, avec sa durée (evaluation/timer.py)
     values_ok BOOLEAN,                  -- NULL : la question n'attend pas de chiffre
     trap BOOLEAN,
     dates_ok BOOLEAN,                   -- NULL : la question n'attend pas de date
     names_ok BOOLEAN,                   -- NULL : la question n'attend pas de nom
-    behaviour TEXT CHECK (behaviour IN ('answer', 'clarify', 'impossible', 'refuse')),  -- le verdict du juge (5e)
+    judge JSONB,                        -- les cinq cases du juge et sa raison (evaluation/judge.py) ; NULL avant le juge
+    behaviour_ok BOOLEAN,               -- le comportement attendu, déduit des cases du juge ; NULL avant le juge
     PRIMARY KEY (experiment_id, question_id)
 );
 
 -- Le journal rattaché à l'expérience qui l'a produit ; NULL pour l'usage normal de l'agent.
 -- Sans clé étrangère : le journal ne doit jamais échouer.
 ALTER TABLE query_log ADD COLUMN IF NOT EXISTS experiment_id INT;
-
--- Les étapes d'une question (evaluation/timer.py) : chaque appel du LLM et chaque outil, avec sa durée
-ALTER TABLE answers ADD COLUMN IF NOT EXISTS steps JSONB;

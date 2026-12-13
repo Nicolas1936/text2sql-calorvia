@@ -63,10 +63,9 @@ def insert_answer(row):
     with get_connection() as conn:
         conn.execute(
             '''INSERT INTO answers (experiment_id, question_id, family, expected_behaviour, certification,
-                                    answer, error, tool_calls, latency_ms, values_ok, trap, dates_ok, names_ok, behaviour,
-                                    steps)
+                                    answer, error, tool_calls, latency_ms, steps, values_ok, trap, dates_ok, names_ok)
                VALUES (%(experiment_id)s, %(question_id)s, %(family)s, %(expected_behaviour)s, %(certification)s,
-                       %(answer)s, %(error)s, %(tool_calls)s, %(latency_ms)s, %(values_ok)s, %(trap)s,
-                       %(dates_ok)s, %(names_ok)s, %(behaviour)s, %(steps)s)''',
+                       %(answer)s, %(error)s, %(tool_calls)s, %(latency_ms)s, %(steps)s, %(values_ok)s, %(trap)s,
+                       %(dates_ok)s, %(names_ok)s)''',
             values,
         )

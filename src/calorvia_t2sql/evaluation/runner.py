@@ -46,7 +46,7 @@ async def run_question(agent, question: dict) -> dict:
     row = {'question_id': question['id'], 'family': question['family'],
            'expected_behaviour': expected['behaviour'], 'certification': question.get('certification', False),
            'answer': None, 'error': None, 'tool_calls': None, 'latency_ms': None,
-           'values_ok': None, 'trap': None, 'dates_ok': None, 'names_ok': None, 'behaviour': None}
+           'values_ok': None, 'trap': None, 'dates_ok': None, 'names_ok': None}
 
     timer = StepTimer()
     start = time.perf_counter()

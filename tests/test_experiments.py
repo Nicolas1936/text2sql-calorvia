@@ -31,7 +31,6 @@ def test_experiment_and_answer(app_db):
             "answer": "13 599 646,63 € HT", "error": None,
             "tool_calls": [{"name": "execute_sql", "args": {"source": "erp"}}],
             "latency_ms": 1234.5, "values_ok": True, "trap": False, "dates_ok": None, "names_ok": None,
-            "behaviour": None,
             "steps": [{"kind": "llm", "at_ms": 0, "ms": 1200, "input_tokens": 3453, "output_tokens": 26}],
         })
         db.finish_experiment(experiment_id, "done")
