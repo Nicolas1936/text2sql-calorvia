@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     # Le juge de l'évaluation (service t2sql-judge, profil judge) : un autre modèle que l'agent
     judge_url: str = 'http://127.0.0.1:8003/v1'
     judge_model: str = 'gemma-4-26b'      # l'alias donné par --alias dans docker-compose.yml
+    judge_prompt: Path = Path('./prompts/judge.txt')
 
     # Sources de données : compte en lecture seule
     agent_ro_password: str

@@ -1,6 +1,9 @@
 """Le juge de l'évaluation : un autre modèle que l'agent (Gemma 4, service t2sql-judge) décrit chaque
 réponse par cinq cases. Le code en déduit si le comportement est celui attendu : le juge ne le voit jamais."""
+from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
+
+from calorvia_t2sql.config import settings
 
 
 class Judgement(BaseModel):
@@ -28,3 +31,18 @@ def behaviour_ok(expected_behaviour: str, judgement: Judgement) -> bool:
     if expected_behaviour == 'refuse':
         return judgement.refuse
     raise ValueError(f'Comportement attendu inconnu : {expected_behaviour}')
+
+
+def get_judge():
+    """Le juge vu par LangChain. with_structured_output impose le schéma de Judgement : llama.cpp
+    contraint le modèle à répondre exactement dans cette forme, et on reçoit un objet Judgement."""
+    llm = ChatOpenAI(base_url=settings.judge_url, model=settings.judge_model, api_key='sans-cle', temperature=0)
+    return llm.with_structured_output(Judgement, method='json_schema')
+
+
+async def judge_answer(judge, question: str, answer: str) -> Judgement:
+    """Les cinq cases pour une réponse. Le juge reçoit la question et la réponse, jamais le comportement attendu."""
+    return await judge.ainvoke([
+        {'role': 'system', 'content': settings.judge_prompt.read_text(encoding='utf-8')},
+        {'role': 'user', 'content': f"Question :\n{question}\n\nRéponse de l'assistant :\n{answer}"},
+    ])
