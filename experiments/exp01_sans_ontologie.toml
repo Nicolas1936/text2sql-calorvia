@@ -1,0 +1,4 @@
+# Référence : l'agent sans l'ontologie (ni glossaire dans le prompt, ni termes dans les fiches des tables)
+split = 'dev'            # les 41 questions de développement
+use_ontology = false
+parallel = 3             # questions posées en même temps : les 3 slots de llama.cpp
