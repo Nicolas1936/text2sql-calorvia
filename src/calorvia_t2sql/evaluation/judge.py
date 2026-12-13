@@ -1,11 +1,16 @@
 """Le juge de l'évaluation : un autre modèle que l'agent (Gemma 4, service t2sql-judge) décrit chaque
-réponse par cinq cases. Le code en déduit si le comportement est celui attendu : le juge ne le voit jamais."""
+réponse par cinq cases. Le code en déduit si le comportement est celui attendu : le juge ne le voit jamais.
+Lancer : uv run python -m calorvia_t2sql.evaluation.judge <id de l'expérience>"""
+import argparse
+import asyncio
+
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
 from calorvia_t2sql import db
 from calorvia_t2sql.config import settings
 from calorvia_t2sql.evaluation.questions import load_questions
+from calorvia_t2sql.evaluation.runner import START_JUDGE, require_model
 
 
 class Judgement(BaseModel):
@@ -60,3 +65,16 @@ async def judge_experiment(experiment_id: int) -> None:
         db.save_judgement(experiment_id, row['question_id'], judgement.model_dump(), ok)
         print(f"{row['question_id']:5} {row['expected_behaviour']:10} behaviour_ok={ok!s:5}  {judgement.raison}",
               flush=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Juge les réponses d'une expérience avec un autre modèle que l'agent.")
+    parser.add_argument('experiment_id', type=int, help="l'id de l'expérience, affiché à la fin du runner")
+    args = parser.parse_args()
+    require_model(settings.judge_url, settings.judge_model, START_JUDGE)
+    asyncio.run(judge_experiment(args.experiment_id))
+    print(f'Expérience {args.experiment_id} jugée.')
+
+
+if __name__ == '__main__':
+    main()
