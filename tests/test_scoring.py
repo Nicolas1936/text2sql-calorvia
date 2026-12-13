@@ -1,5 +1,7 @@
 """Le score des réponses (evaluation/scoring.py) : sans LLM ni base."""
-from calorvia_t2sql.evaluation.scoring import check_values, extract_numbers
+from calorvia_t2sql.evaluation.scoring import check_dates_and_names, check_values, extract_numbers
+from datetime import date
+
 
 def test_nombre_a_la_francaise():
     # Espaces insécables entre les milliers, virgule décimale : la réponse attendue de Q1
@@ -46,3 +48,26 @@ def test_toutes_les_valeurs():
 
 def test_pas_de_chiffre_attendu():
     assert check_values('Je ne peux pas répondre.', {'behaviour': 'refuse'})['values_ok'] is None
+
+Q3 = {'dates': [date(2025, 11, 19), date(2025, 12, 3)]}
+
+
+def test_dates_ecrites_de_plusieurs_facons():
+    assert check_dates_and_names('reçues le 19/11/2025, retournées le 03/12/2025', Q3)['dates_ok']
+    assert check_dates_and_names('reçues le 19 novembre 2025, retournées le 3 décembre', Q3)['dates_ok']
+
+
+def test_date_dans_le_sql_ignoree():
+    # La deuxième date n'est que dans le filtre de la requête
+    answer = "reçues le 19/11/2025\n```sql\nWHERE MVT_DT = '2025-12-03'\n```"
+    assert check_dates_and_names(answer, Q3)['dates_ok'] is False
+
+
+def test_noms():
+    expected = {'names': ['Distrinergie']}
+    assert check_dates_and_names('DISTRINERGIE SA, avec 10 815 437,60 €', expected)['names_ok']
+    assert check_dates_and_names('Klimaat Partners NV', expected)['names_ok'] is False
+
+
+def test_ni_date_ni_nom_attendus():
+    assert check_dates_and_names('13 599 646,63 €', {}) == {'dates_ok': None, 'names_ok': None}
