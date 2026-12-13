@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # Limites d'exécution du serveur MCP
     max_rows: int = 500
     query_timeout_s: int = 30
+    # Ce que le modèle lit d'un résultat : max_rows protège la base, pas le contexte du LLM.
+    # Deux résultats de 500 lignes ont ajouté 30 000 tokens et fait déborder les 32 768 (Q26, expérience 21).
+    max_rows_model: int = 50
 
     # Mêmes noms que dans calorvia_rag
     # Base de l'application (journal) : service t2sql-postgres, port 5435

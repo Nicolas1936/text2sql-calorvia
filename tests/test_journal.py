@@ -104,6 +104,36 @@ def test_executed_query_is_logged(journal_on, skip_if_down):
     assert (row["status"], row["error"], row["row_count"], row["truncated"]) == ("ok", None, 3, False)
 
 
+# --- Ce que le modèle lit : max_rows_model lignes, le journal garde le nombre lu en base ------
+
+def test_small_result_is_whole(journal_on, skip_if_down):
+    skip_if_down("compta")
+    result = server.execute_sql("compta", "SELECT generate_series(1, 3) AS n", journal_on)
+    assert result == {"columns": ["n"], "rows": [[1], [2], [3]], "row_count": 3, "rows_returned": 3,
+                      "truncated": False}
+
+
+def test_model_sees_max_rows_model(journal_on, skip_if_down):
+    """120 lignes en base : le modèle en lit 50, sait qu'il y en a 120, et qu'il doit calculer en SQL."""
+    skip_if_down("compta")
+    result = server.execute_sql("compta", "SELECT generate_series(1, 120) AS n", journal_on)
+    assert len(result["rows"]) == result["rows_returned"] == settings.max_rows_model == 50
+    assert (result["row_count"], result["truncated"]) == (120, True)
+    assert result["hint"].startswith("Only 50 of 120 rows are shown.")
+    [row] = _logged(journal_on)
+    assert (row["row_count"], row["truncated"]) == (120, False)    # la base n'a pas été coupée
+
+
+def test_over_max_rows_is_not_a_total(journal_on, skip_if_down):
+    """Au-delà de max_rows, row_count s'arrête à 500 : le message le dit, pour que l'agent ne compte pas 500."""
+    skip_if_down("compta")
+    result = server.execute_sql("compta", "SELECT generate_series(1, 700) AS n", journal_on)
+    assert (result["row_count"], result["rows_returned"], result["truncated"]) == (500, 50, True)
+    assert result["hint"].startswith("Only 50 of more than 500 rows are shown.")
+    [row] = _logged(journal_on)
+    assert (row["row_count"], row["truncated"]) == (500, True)
+
+
 def test_database_error_is_logged(journal_on, skip_if_down):
     """La requête passe la validation mais échoue dans la base : le journal garde le message."""
     skip_if_down("compta")
