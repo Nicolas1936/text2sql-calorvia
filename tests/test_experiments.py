@@ -49,3 +49,29 @@ def test_experiment_and_answer(app_db):
         with db.get_connection() as conn:
             conn.execute("DELETE FROM answers WHERE experiment_id = %s", (experiment_id,))
             conn.execute("DELETE FROM experiments WHERE id = %s", (experiment_id,))
+
+
+def test_judgement_is_saved(app_db):
+    experiment_id = db.insert_experiment("test_evaluation", {"split": "dev"}, "abc123", False)
+    base = {"experiment_id": experiment_id, "family": "simple", "expected_behaviour": "answer",
+            "certification": False, "error": None, "tool_calls": None, "latency_ms": 1.0, "steps": None,
+            "values_ok": None, "trap": None, "dates_ok": None, "names_ok": None}
+    try:
+        db.insert_answer({**base, "question_id": "Q1", "answer": "13 599 646,63 € HT"})
+        db.insert_answer({**base, "question_id": "Q2", "answer": None, "error": "TimeoutError"})
+        # La panne (Q2) n'a rien à juger
+        assert [r["question_id"] for r in db.unjudged_answers(experiment_id)] == ["Q1"]
+
+        db.save_judgement(experiment_id, "Q1", {"raison": "Donne le chiffre d'affaires.", "donne_resultat": True}, True)
+        # Une fois jugée, la réponse ne revient plus : la commande peut être relancée sans rien refaire
+        assert db.unjudged_answers(experiment_id) == []
+        with db.get_connection() as conn:
+            judge, ok = conn.execute(
+                "SELECT judge, behaviour_ok FROM answers WHERE experiment_id = %s AND question_id = 'Q1'",
+                (experiment_id,),
+            ).fetchone()
+        assert (judge["donne_resultat"], ok) == (True, True)
+    finally:
+        with db.get_connection() as conn:
+            conn.execute("DELETE FROM answers WHERE experiment_id = %s", (experiment_id,))
+            conn.execute("DELETE FROM experiments WHERE id = %s", (experiment_id,))

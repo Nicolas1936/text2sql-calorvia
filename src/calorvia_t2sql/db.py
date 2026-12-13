@@ -1,6 +1,7 @@
-"""Accès à la base de l'application (POSTGRES_URL) : le journal des requêtes, plus tard les expériences.
+"""Accès à la base de l'application (POSTGRES_URL) : le journal des requêtes et les tables de l'évaluation.
 Même forme que calorvia_rag/db.py."""
 import psycopg as pg
+from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from calorvia_t2sql.config import settings
@@ -35,6 +36,7 @@ def insert_query_log(entry):
             values,
         )
 
+
 def insert_experiment(name, config, git_commit, git_dirty) -> int:
     """Une expérience qui commence (statut running). Renvoie son id."""
     with get_connection() as conn:
@@ -68,4 +70,24 @@ def insert_answer(row):
                        %(answer)s, %(error)s, %(tool_calls)s, %(latency_ms)s, %(steps)s, %(values_ok)s, %(trap)s,
                        %(dates_ok)s, %(names_ok)s)''',
             values,
+        )
+
+
+def unjudged_answers(experiment_id) -> list[dict]:
+    """Les réponses d'une expérience que le juge n'a pas encore vues. Les pannes (pas de réponse) n'ont rien à juger."""
+    with get_connection() as conn:
+        cur = conn.cursor(row_factory=dict_row)
+        return cur.execute(
+            'SELECT question_id, expected_behaviour, answer FROM answers '
+            'WHERE experiment_id = %s AND judge IS NULL AND answer IS NOT NULL',
+            (experiment_id,),
+        ).fetchall()
+
+
+def save_judgement(experiment_id, question_id, judge, behaviour_ok):
+    """Le verdict du juge pour une réponse : ses cinq cases et sa raison (judge), et ce que le code en déduit."""
+    with get_connection() as conn:
+        conn.execute(
+            'UPDATE answers SET judge = %s, behaviour_ok = %s WHERE experiment_id = %s AND question_id = %s',
+            (Jsonb(judge), behaviour_ok, experiment_id, question_id),
         )
