@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     # Évaluation : le runner le donne au serveur MCP (EXPERIMENT_ID), qui l'écrit dans le journal
     experiment_id: int | None = None
 
+    # Le juge de l'évaluation (service t2sql-judge, profil judge) : un autre modèle que l'agent
+    judge_url: str = 'http://127.0.0.1:8003/v1'
+    judge_model: str = 'gemma-4-26b'      # l'alias donné par --alias dans docker-compose.yml
+
     # Sources de données : compte en lecture seule
     agent_ro_password: str
     erp_host: str = '127.0.0.1'
