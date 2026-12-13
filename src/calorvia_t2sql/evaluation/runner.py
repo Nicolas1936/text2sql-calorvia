@@ -15,7 +15,7 @@ from calorvia_t2sql.agent.mcp_tools import mcp_tools
 from calorvia_t2sql.config import settings
 from calorvia_t2sql.evaluation.questions import load_questions
 from calorvia_t2sql.evaluation.scoring import check_dates_and_names, check_values
-from calorvia_t2sql.evaluation.timer import StepTimer
+from calorvia_t2sql.evaluation.timer import StepTimer, peak_tokens, tool_count
 
 # Les commandes d'échange : Qwen (l'agent) et Gemma (le juge) ne tiennent pas ensemble sur la carte
 START_AGENT = 'docker compose stop t2sql-judge && docker compose --profile models up -d --wait t2sql-llm'
@@ -110,7 +110,9 @@ async def run_experiment(path: Path, only: list[str] | None = None) -> int:
                 async with slots:
                     row = await run_question(agent, question)
                 db.insert_answer({'experiment_id': experiment_id, **row})
+                # Le maximum de tokens montre les questions qui s'approchent du contexte de 32 768
                 print(f"{row['question_id']:5} {row['latency_ms'] / 1000:4.0f} s  "
+                      f"{peak_tokens(row['steps']) or '-':>6} tokens  {tool_count(row['steps']):2} outils  "
                       f"values_ok={row['values_ok']}  error={row['error']}", flush=True)
 
             await asyncio.gather(*(one(q) for q in questions))

@@ -1,7 +1,12 @@
 """Le chronomètre des étapes d'une question : chaque appel du LLM (durée, tokens) et chaque outil (durée, statut)."""
+import re
 import time
 
 from langchain_core.callbacks import BaseCallbackHandler
+
+# llama.cpp donne la taille d'une requête trop longue dans son refus :
+# « request (35927 tokens) exceeds the available context size (32768 tokens) »
+REFUSED_TOKENS = re.compile(r'request \((\d+) tokens\)')
 
 
 class StepTimer(BaseCallbackHandler):
@@ -36,7 +41,9 @@ class StepTimer(BaseCallbackHandler):
         self._end(run_id, input_tokens=usage.get('input_tokens'), output_tokens=usage.get('output_tokens'))
 
     def on_llm_error(self, error, *, run_id, **kwargs):
-        self._end(run_id, status='error')
+        # Sans ce nombre, une question qui déborde afficherait le maximum de ses appels réussis
+        refused = REFUSED_TOKENS.search(str(error))
+        self._end(run_id, status='error', input_tokens=int(refused[1]) if refused else None)
 
     def on_tool_start(self, serialized, input_str, *, run_id, **kwargs):
         self._begin(run_id, {'kind': 'tool', 'name': serialized['name']})
@@ -47,3 +54,16 @@ class StepTimer(BaseCallbackHandler):
 
     def on_tool_error(self, error, *, run_id, **kwargs):
         self._end(run_id, status='error')
+
+
+def peak_tokens(steps: list[dict]) -> int | None:
+    """Le plus gros prompt envoyé au LLM pendant la question, y compris celui qu'il a refusé faute de place.
+    Chaque appel renvoie tout l'historique : c'est ce nombre qui s'approche des 32 768 tokens du contexte.
+    None si aucun nombre n'est connu (panne avant le premier appel)."""
+    return max((s['input_tokens'] for s in steps if s.get('input_tokens')), default=None)
+
+
+def tool_count(steps: list[dict]) -> int:
+    """Le nombre d'appels d'outils. Compté dans les étapes plutôt que dans les messages de l'agent :
+    après 40 étapes, ask() ne renvoie que le message de secours, et les messages sont perdus."""
+    return sum(1 for s in steps if s['kind'] == 'tool')
