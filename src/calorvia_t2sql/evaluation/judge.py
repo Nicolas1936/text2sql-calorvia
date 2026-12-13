@@ -3,7 +3,9 @@ réponse par cinq cases. Le code en déduit si le comportement est celui attendu
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
+from calorvia_t2sql import db
 from calorvia_t2sql.config import settings
+from calorvia_t2sql.evaluation.questions import load_questions
 
 
 class Judgement(BaseModel):
@@ -46,3 +48,15 @@ async def judge_answer(judge, question: str, answer: str) -> Judgement:
         {'role': 'system', 'content': settings.judge_prompt.read_text(encoding='utf-8')},
         {'role': 'user', 'content': f"Question :\n{question}\n\nRéponse de l'assistant :\n{answer}"},
     ])
+
+
+async def judge_experiment(experiment_id: int) -> None:
+    """Juge, une à une, les réponses d'une expérience qui ne l'ont pas encore été, et enregistre chaque verdict."""
+    questions = {q['id']: q['question'] for q in load_questions('all')}
+    judge = get_judge()
+    for row in db.unjudged_answers(experiment_id):
+        judgement = await judge_answer(judge, questions[row['question_id']], row['answer'])
+        ok = behaviour_ok(row['expected_behaviour'], judgement)
+        db.save_judgement(experiment_id, row['question_id'], judgement.model_dump(), ok)
+        print(f"{row['question_id']:5} {row['expected_behaviour']:10} behaviour_ok={ok!s:5}  {judgement.raison}",
+              flush=True)
