@@ -1,8 +1,10 @@
 """Le runner de l'évaluation : pose les questions à l'agent, note les réponses, enregistre l'expérience."""
 import asyncio
+import json
 import subprocess
 import time
 import tomllib
+import urllib.request
 from pathlib import Path
 
 from langchain_core.messages import AIMessage, ToolMessage
@@ -14,6 +16,21 @@ from calorvia_t2sql.config import settings
 from calorvia_t2sql.evaluation.questions import load_questions
 from calorvia_t2sql.evaluation.scoring import check_dates_and_names, check_values
 from calorvia_t2sql.evaluation.timer import StepTimer
+
+# Les commandes d'échange : Qwen (l'agent) et Gemma (le juge) ne tiennent pas ensemble sur la carte
+START_AGENT = 'docker compose stop t2sql-judge && docker compose --profile models up -d --wait t2sql-llm'
+START_JUDGE = 'docker compose stop t2sql-llm && docker compose --profile judge up -d --wait t2sql-judge'
+
+
+def require_model(url: str, model: str, start: str) -> None:
+    """S'arrête tout de suite, avec la commande à lancer, si le modèle attendu ne répond pas sur url."""
+    try:
+        with urllib.request.urlopen(f'{url}/models', timeout=3) as response:
+            served = [m['id'] for m in json.load(response)['data']]
+    except OSError:
+        served = []
+    if model not in served:
+        raise SystemExit(f'Le modèle {model} ne répond pas sur {url}.\nPour le démarrer : {start}')
 
 
 def load_experiment(path: Path) -> dict:
@@ -69,6 +86,7 @@ async def run_question(agent, question: dict) -> dict:
 async def run_experiment(path: Path, only: list[str] | None = None) -> int:
     """Passe les questions de l'expérience à l'agent et enregistre tout. Renvoie l'id de l'expérience.
     only : seulement ces questions, pour un essai (gardé dans la configuration)."""
+    require_model(settings.llm_url, settings.llm_model, START_AGENT)
     config = load_experiment(path)
     questions = load_questions(config['split'])
     if only:
