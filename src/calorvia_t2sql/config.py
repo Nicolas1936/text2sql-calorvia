@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     # Évaluation : USE_ONTOLOGY=false retire le glossaire du prompt, et les descriptions, termes et
     # attributs SQL de l'ontologie de la fiche des tables (expérience « sans ontologie »)
     use_ontology: bool = True
+    evaluation_file: Path = Path('./evaluation/questions.yaml')
 
     # Sources de données : compte en lecture seule
     agent_ro_password: str
