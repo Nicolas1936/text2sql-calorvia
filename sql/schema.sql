@@ -56,3 +56,6 @@ CREATE TABLE IF NOT EXISTS answers (
 -- Le journal rattaché à l'expérience qui l'a produit ; NULL pour l'usage normal de l'agent.
 -- Sans clé étrangère : le journal ne doit jamais échouer.
 ALTER TABLE query_log ADD COLUMN IF NOT EXISTS experiment_id INT;
+
+-- Les étapes d'une question (evaluation/timer.py) : chaque appel du LLM et chaque outil, avec sa durée
+ALTER TABLE answers ADD COLUMN IF NOT EXISTS steps JSONB;

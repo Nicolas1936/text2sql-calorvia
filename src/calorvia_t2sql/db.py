@@ -58,12 +58,15 @@ def insert_answer(row):
     values = dict(row)
     if values.get('tool_calls') is not None:
         values['tool_calls'] = Jsonb(values['tool_calls'])
+    if values.get('steps') is not None:
+        values['steps'] = Jsonb(values['steps'])
     with get_connection() as conn:
         conn.execute(
             '''INSERT INTO answers (experiment_id, question_id, family, expected_behaviour, certification,
-                                    answer, error, tool_calls, latency_ms, values_ok, trap, dates_ok, names_ok, behaviour)
+                                    answer, error, tool_calls, latency_ms, values_ok, trap, dates_ok, names_ok, behaviour,
+                                    steps)
                VALUES (%(experiment_id)s, %(question_id)s, %(family)s, %(expected_behaviour)s, %(certification)s,
                        %(answer)s, %(error)s, %(tool_calls)s, %(latency_ms)s, %(values_ok)s, %(trap)s,
-                       %(dates_ok)s, %(names_ok)s, %(behaviour)s)''',
+                       %(dates_ok)s, %(names_ok)s, %(behaviour)s, %(steps)s)''',
             values,
         )

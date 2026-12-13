@@ -13,6 +13,7 @@ from calorvia_t2sql.agent.mcp_tools import mcp_tools
 from calorvia_t2sql.config import settings
 from calorvia_t2sql.evaluation.questions import load_questions
 from calorvia_t2sql.evaluation.scoring import check_dates_and_names, check_values
+from calorvia_t2sql.evaluation.timer import StepTimer
 
 
 def load_experiment(path: Path) -> dict:
@@ -46,15 +47,18 @@ async def run_question(agent, question: dict) -> dict:
            'expected_behaviour': expected['behaviour'], 'certification': question.get('certification', False),
            'answer': None, 'error': None, 'tool_calls': None, 'latency_ms': None,
            'values_ok': None, 'trap': None, 'dates_ok': None, 'names_ok': None, 'behaviour': None}
+
+    timer = StepTimer()
     start = time.perf_counter()
     try:
-        messages = await ask(agent, [{'role': 'user', 'content': question['question']}])
+        messages = await ask(agent.with_config(callbacks=[timer]), [{'role': 'user', 'content': question['question']}])
     except Exception as e:
         # LLM injoignable, délai dépassé... : la question est notée en panne, l'expérience continue
         row['error'] = f'{type(e).__name__}: {e}'
         return row
     finally:
         row['latency_ms'] = round((time.perf_counter() - start) * 1000)
+        row['steps'] = timer.steps      # même en cas de panne : on voit où l'agent s'est arrêté
     row['answer'] = messages[-1].content
     row['tool_calls'] = tool_trace(messages)
     row.update(check_values(row['answer'], expected))

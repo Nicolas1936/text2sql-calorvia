@@ -32,6 +32,7 @@ def test_experiment_and_answer(app_db):
             "tool_calls": [{"name": "execute_sql", "args": {"source": "erp"}}],
             "latency_ms": 1234.5, "values_ok": True, "trap": False, "dates_ok": None, "names_ok": None,
             "behaviour": None,
+            "steps": [{"kind": "llm", "at_ms": 0, "ms": 1200, "input_tokens": 3453, "output_tokens": 26}],
         })
         db.finish_experiment(experiment_id, "done")
 
@@ -43,6 +44,7 @@ def test_experiment_and_answer(app_db):
         assert experiment["duration_s"] >= 0
         assert answer["tool_calls"][0]["name"] == "execute_sql"
         assert (answer["values_ok"], answer["dates_ok"]) == (True, None)
+        assert answer["steps"][0]["kind"] == "llm"
     finally:
         # Le test laisse les tables propres : les réponses d'abord, à cause de la clé étrangère
         with db.get_connection() as conn:
