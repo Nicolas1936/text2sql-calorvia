@@ -5,6 +5,7 @@ from langgraph.errors import GraphRecursionError
 
 from calorvia_t2sql.agent.llm import get_llm
 from calorvia_t2sql.agent.prompt import system_prompt
+from calorvia_t2sql.agent.repeats import RepeatedCallGuard
 
 # Un appel du modèle et un passage par les outils comptent chacun pour une étape :
 # 40 étapes laissent une vingtaine d'appels d'outils. Au-delà, l'agent tourne en rond.
@@ -17,8 +18,10 @@ TOO_MANY_STEPS = (
 
 
 def build_agent(tools):
-    """Le graphe : le modèle appelle des outils, lit leurs résultats, et recommence jusqu'à répondre sans outil."""
-    return create_agent(model=get_llm(), tools=tools, system_prompt=system_prompt())
+    """Le graphe : le modèle appelle des outils, lit leurs résultats, et recommence jusqu'à répondre sans outil.
+    Un appel identique à un appel déjà fait n'est pas refait (RepeatedCallGuard)."""
+    return create_agent(model=get_llm(), tools=tools, system_prompt=system_prompt(),
+                        middleware=[RepeatedCallGuard()])
 
 
 async def ask(agent, messages: list) -> list:
