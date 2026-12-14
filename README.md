@@ -86,13 +86,24 @@ La réponse arrive en une trentaine de secondes : **13 599 646,63 € HT**, avec
 uv run pytest -v --tb=short
 ```
 
-141 tests ; aucun ne demande le LLM de l'agent ([détail](#les-tests)).
+152 tests ; aucun ne demande le LLM de l'agent ([détail](#les-tests)).
+
+### 5. L'écran de démonstration
+
+L'API tournant, dans un autre terminal :
+
+```bash
+cd demo && uv run chainlit run app.py --port 8500
+```
+
+Puis http://localhost:8500. La réponse s'écrit au fil de l'eau ; sous elle, l'étape en cours. Le panneau **Détails** montre en direct les outils appelés, la requête SQL envoyée et ce que garde le journal. L'écran a son propre environnement, installé par `uv` au premier lancement ([détail](docs/demo.md)).
 
 ## L'architecture
 
 ```mermaid
 flowchart LR
     C["Client OpenAI<br/>SDK, Open WebUI, curl"] -- "POST /v1/chat/completions" --> API["API FastAPI<br/>port 9000"]
+    D["Écran de démonstration<br/>Chainlit, port 8500"] -- "stream + trace :<br/>texte et étapes" --> API
     API --> AG["Agent LangGraph<br/>create_agent + coupe-boucle"]
     AG <--> LLM["LLM local<br/>Qwen 3.8 27B, port 8000"]
     AG <-- "stdio" --> MCP["Serveur MCP<br/>6 outils, lecture seule"]
@@ -113,7 +124,7 @@ uv run python -m calorvia_t2sql.agent "Quel est le chiffre d'affaires net factur
 uv run calorvia-t2sql-api                                                                              # l'API
 ```
 
-Avec le SDK `openai` : `OpenAI(base_url="http://127.0.0.1:9000/v1", api_key="...")` et le modèle `calorvia-agent`, avec ou sans streaming. L'architecture, les choix et les premiers essais sont dans [docs/agent.md](docs/agent.md).
+Avec le SDK `openai` : `OpenAI(base_url="http://127.0.0.1:9000/v1", api_key="...")` et le modèle `calorvia-agent`, avec ou sans streaming. Avec `"stream": true, "trace": true`, le flux ajoute les étapes de l'agent (outil annoncé, arguments, réponse, durée) en événements SSE nommés `step`. C'est pour l'écran de démonstration, qui lit le flux lui-même ; un client OpenAI ne le demande pas, et son flux ne change pas ([détail](docs/demo.md#le-format-de-trace)). L'architecture, les choix et les premiers essais sont dans [docs/agent.md](docs/agent.md).
 
 ## L'évaluation
 
@@ -234,7 +245,7 @@ La section 5 de la [présentation des sources](presentation_sources_calorvia.md#
 uv run pytest -v --tb=short
 ```
 
-141 tests. Les tests d'une base arrêtée sont sautés, comme ceux qui demandent le juge quand Gemma ne tourne pas. Aucun ne demande le LLM de l'agent. Les tests n'écrivent pas dans le journal de l'agent, sauf ceux du journal lui-même ([tests/conftest.py](tests/conftest.py)).
+152 tests. Les tests d'une base arrêtée sont sautés, comme ceux qui demandent le juge quand Gemma ne tourne pas. Aucun ne demande le LLM de l'agent. Les tests n'écrivent pas dans le journal de l'agent, sauf ceux du journal lui-même ([tests/conftest.py](tests/conftest.py)).
 
 | Fichier | Tests | Ce qu'il vérifie | Besoin |
 |---|---|---|---|
@@ -244,7 +255,8 @@ uv run pytest -v --tb=short
 | [test_journal.py](tests/test_journal.py) | 12 | Chaque requête est notée, avec son expérience ; une panne du journal ne bloque pas l'agent ([détail](docs/journal.md#les-tests)). | La base de l'application |
 | [test_tool_errors.py](tests/test_tool_errors.py) | 2 | Les erreurs des outils arrivent à l'agent avec leur message. | L'ERP |
 | [test_ontology_switch.py](tests/test_ontology_switch.py) | 3 | L'interrupteur `USE_ONTOLOGY`, jusqu'au serveur MCP. | L'ERP |
-| [test_api.py](tests/test_api.py) | 3 | L'API : `/v1/models`, les messages système du client écartés, le streaming. | Rien |
+| [test_api.py](tests/test_api.py) | 6 | L'API : `/v1/models`, les messages système du client écartés, le streaming, les étapes avec `trace`. | Rien |
+| [test_steps.py](tests/test_steps.py) | 8 | Les étapes de l'agent tirées des événements de LangGraph, l'outil annoncé dès son nom ([détail](docs/demo.md#les-tests)). | Rien |
 | [test_loops.py](tests/test_loops.py) | 4 | Le coupe-boucle. | Rien |
 | [test_context_full.py](tests/test_context_full.py) | 3 | Un contexte plein donne une réponse, pas une panne. | Rien |
 | [test_fallbacks.py](tests/test_fallbacks.py) | 3 | Les réponses de secours comptent comme des échecs, sans le juge. | Rien |
@@ -254,6 +266,8 @@ uv run pytest -v --tb=short
 | [test_experiments.py](tests/test_experiments.py) | 5 | Les tables de l'évaluation, et le garde-fou de la réserve. | La base de l'application |
 | [test_export.py](tests/test_export.py) | 2 | Les totaux de l'export dans `results/`. | Rien |
 
+L'écran de démonstration a ses 20 tests, dans son propre environnement : `cd demo && uv run pytest` ([détail](docs/demo.md#les-tests)).
+
 ## Structure du dépôt
 
 | Dossier ou fichier | Contenu |
@@ -262,7 +276,7 @@ uv run pytest -v --tb=short
 | [guide_restauration_sources.md](guide_restauration_sources.md) | Monter les trois bases avec Docker, vérifier, se connecter, dépanner. |
 | [presentation_sources_calorvia.md](presentation_sources_calorvia.md) | Ce que contiennent les bases, les liens, douze questions pour démarrer. |
 | [projet_text2sql_enonce.md](projet_text2sql_enonce.md) | L'énoncé du projet. |
-| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [journal des requêtes](docs/journal.md), [agent et son API](docs/agent.md), [évaluation](docs/evaluation.md), [modèles locaux](docs/modeles.md), [ontologie](docs/ontologie.md) et [sa certification](docs/certification.md), [feuille de route](docs/feuille_de_route.md). |
+| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [journal des requêtes](docs/journal.md), [agent et son API](docs/agent.md), [écran de démonstration](docs/demo.md) et [sa maquette](docs/maquette_demo.html), [évaluation](docs/evaluation.md), [modèles locaux](docs/modeles.md), [ontologie](docs/ontologie.md) et [sa certification](docs/certification.md), [feuille de route](docs/feuille_de_route.md). |
 | [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie), la base de l'application (journal), les modèles locaux (profil `models`) et le juge de l'évaluation (profil `judge`). Lit le fichier `.env` de la racine. |
 | [.env.template](.env.template) | Modèle du fichier `.env` (mots de passe, ports, adresses des modèles). |
 | [docker/](docker/) | Scripts appelés par `docker-compose.yml` : restauration des sources, activation de pgvector dans la base de l'application. |
@@ -272,6 +286,7 @@ uv run pytest -v --tb=short
 | [explore/](explore/) | Scripts et notes d'exploration des bases. |
 | [prompts/](prompts/) | Le prompt système de l'agent ([agent.txt](prompts/agent.txt)) et celui du juge ([judge.txt](prompts/judge.txt)). |
 | [src/](src/) | Code Python du projet : configuration (`config.py`), accès à la base de l'application (`db.py`), serveur MCP (`mcp_server/`), agent (`agent/`), son API (`api.py`) et l'évaluation (`evaluation/`). |
+| [demo/](demo/) | L'écran de démonstration (Chainlit), client de l'API, avec son environnement et ses tests ([détail](docs/demo.md)). |
 | [evaluation/](evaluation/) | Le jeu d'évaluation : 48 questions, avec la réponse attendue et la requête de référence ([questions.yaml](evaluation/questions.yaml)). |
 | [experiments/](experiments/) | Un fichier TOML par expérience : ce qui la distingue de la précédente, et pourquoi. |
 | [results/](results/) | Les résultats exportés de l'évaluation : des verdicts et des totaux, sans réponse ni nom. |

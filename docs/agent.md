@@ -7,10 +7,11 @@ L'agent répond en français aux questions de la directrice financière et de so
 | [agent/llm.py](../src/calorvia_t2sql/agent/llm.py) | `get_llm` : le LLM local (llama.cpp, port 8000), vu par LangChain (`ChatOpenAI`). |
 | [agent/mcp_tools.py](../src/calorvia_t2sql/agent/mcp_tools.py) | `mcp_tools` : démarre le serveur MCP (stdio) et fait de ses 6 outils des outils LangChain. |
 | [agent/prompt.py](../src/calorvia_t2sql/agent/prompt.py) et [prompts/agent.txt](../prompts/agent.txt) | Le prompt système : les consignes, puis le glossaire certifié de l'ontologie. |
-| [agent/graph.py](../src/calorvia_t2sql/agent/graph.py) | `build_agent`, `ask` et `stream_answer` : la boucle `create_agent`, limitée à 40 étapes. |
+| [agent/graph.py](../src/calorvia_t2sql/agent/graph.py) | `build_agent`, `ask`, `stream_answer` et `stream_with_steps` : la boucle `create_agent`, limitée à 40 étapes. |
+| [agent/steps.py](../src/calorvia_t2sql/agent/steps.py) | `StepTracker` : les étapes de l'agent (outil annoncé, arguments, réponse, durée), tirées des événements de LangGraph, pour l'option `trace` de l'API ([détail](demo.md#le-format-de-trace)). |
 | [agent/loops.py](../src/calorvia_t2sql/agent/loops.py) | `LoopBreaker`, le coupe-boucle : au 3e appel d'outil identique, le tour suivant du modèle se fait sans outils. |
 | [agent/\_\_main\_\_.py](../src/calorvia_t2sql/agent/__main__.py) | Poser une question en ligne de commande. |
-| [api.py](../src/calorvia_t2sql/api.py) | L'API : `GET /v1/models` et `POST /v1/chat/completions`, avec ou sans streaming. |
+| [api.py](../src/calorvia_t2sql/api.py) | L'API : `GET /v1/models` et `POST /v1/chat/completions`, avec ou sans streaming, et les étapes de l'agent sur demande (`trace`). |
 
 ## Lancer l'agent
 
@@ -37,7 +38,7 @@ answer = client.chat.completions.create(
 print(answer.choices[0].message.content)
 ```
 
-Avec `stream=True`, la réponse arrive morceau par morceau. L'API n'écoute que sur la machine (`API_HOST=127.0.0.1` par défaut) et ne demande pas de clé.
+Avec `stream=True`, la réponse arrive morceau par morceau. L'option `trace` y ajoute les étapes de l'agent, pour l'[écran de démonstration](demo.md), qui lit le flux lui-même : le SDK `openai` ne les écarte pas ([détail](demo.md#le-format-de-trace)). L'API n'écoute que sur la machine (`API_HOST=127.0.0.1` par défaut) et ne demande pas de clé.
 
 ## L'architecture
 
@@ -80,7 +81,7 @@ Une question suit ce chemin :
 | **Les réponses de secours sont des échecs** | « 40 étapes » et « contexte plein » (`FALLBACKS`) : l'évaluation les compte comme ratées (`behaviour_ok = false`, et `values_ok = false` si un chiffre est attendu), sans les envoyer au juge, qui avait compté juste l'abandon de Q39 (expérience 21). Ce verdict des expériences 21 et 22 a été corrigé à la main le 13 décembre 2026 ; les autres réponses de secours étaient déjà comptées ratées (3 tests). |
 | **50 lignes lues par le modèle, 500 en base** | `execute_sql` lit jusqu'à 500 lignes (le garde-fou de la base, et le nombre noté au journal), mais n'en renvoie au modèle que 50 (`max_rows_model`), avec leur nombre et, s'il en manque, une consigne : calculer en SQL (COUNT, SUM, GROUP BY) au lieu de lire. Le 13 décembre 2026, deux résultats de 500 lignes avaient ajouté 30 000 tokens et fait déborder le contexte de 32 768 (Q26). |
 | **3 questions à la fois** | Ce sont les 3 slots de llama.cpp (`-np 3`). Une quatrième question attend son tour (`LLM_PARALLEL_REQUESTS`). |
-| **Le streaming ne transmet que le texte du modèle** | Ni les demandes d'outils, ni leurs résultats : le client ne reçoit que la réponse. |
+| **Les étapes seulement sur demande (`trace`)** | Sans `trace`, le streaming ne transmet que le texte de la réponse, au format OpenAI. Avec, les étapes de l'agent s'y intercalent en événements SSE nommés `step`. Open WebUI et le SDK ne le demandent pas : leur flux ne change pas ([détail](demo.md#le-format-de-trace)). |
 | **« Nous sommes en juin 2026 » dans le prompt** | Les données s'arrêtent fin mai 2026, et la directrice financière arrive le 15 juin 2026. « Le mois dernier » a ainsi un sens fixe. |
 
 ## Le prompt
@@ -115,7 +116,8 @@ Q1 a été posée avant l'ajout de l'ontologie dans la fiche, les autres après.
 
 | Fichier | Ce qu'il vérifie |
 |---|---|
-| [tests/test_api.py](../tests/test_api.py) (3 tests) | `/v1/models`, les messages système du client écartés, le format d'un morceau de streaming. Sans LLM ni serveur MCP. |
+| [tests/test_api.py](../tests/test_api.py) (6 tests) | `/v1/models`, les messages système du client écartés, le format d'un morceau de streaming ; avec `trace`, le format d'une étape et les étapes avant le texte, et sans lui, aucune étape. Sans LLM ni serveur MCP. |
+| [tests/test_steps.py](../tests/test_steps.py) (8 tests) | Les étapes tirées des événements de LangGraph : l'outil annoncé dès son nom, ses arguments, sa réponse et sa durée, un refus et sa raison, une réponse longue coupée, le message de repli quand l'agent tourne en rond. |
 | [tests/test_tool_errors.py](../tests/test_tool_errors.py) (2 tests) | Une source inconnue et une requête refusée arrivent à l'agent avec leur message (`ToolError`). |
 | [tests/test_table_card.py](../tests/test_table_card.py) (3 tests de plus) | Les descriptions de l'ontologie pour l'ERP, les termes et les attributs SQL de `VTE_FACT`, une table absente de l'export ([détail](get_table_card.md#les-tests)). |
 
@@ -123,7 +125,6 @@ Les réponses de l'agent lui-même seront mesurées par l'évaluation de l'étap
 
 ## Ce qui reste à faire
 
-- **Le silence du streaming.** Le premier mot arrive après une vingtaine de secondes, le temps des outils. On pourrait afficher, pendant ce temps, la table lue ou la requête en cours.
 - **La mémoire**, un bonus de l'énoncé. Les conversations ne sont pas conservées : l'API reçoit l'historique du client à chaque appel.
 - **La question dans le journal.** Le journal compte sur le modèle pour recopier la question dans le paramètre `question`. Il l'a fait à chaque essai, mais rien ne l'y oblige.
 - **Les journaux de l'API.** Le serveur MCP écrit chaque `ToolError` sur sa sortie d'erreur (niveau INFO), et ces lignes se mêlent aux journaux de l'API.

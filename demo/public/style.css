@@ -1,0 +1,116 @@
+/* L'écran de démonstration : les couleurs et les mesures de la maquette (docs/maquette_demo.html).
+   Les classes cv-* servent aux éléments Statut et Details ; la fin du fichier règle la mise en page de Chainlit. */
+:root {
+  --cv-accent: #1D4E89;
+  --cv-ink: #1B1D21;
+  --cv-muted: #5E6168;
+  --cv-line: #E3E2DD;
+  --cv-live: #1D4ED8;
+  --cv-ok: #0F766E;
+  --cv-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.cv-mono { font-family: var(--cv-mono); }
+.cv-muted { color: var(--cv-muted); }
+.cv-ink { color: var(--cv-ink); }
+.cv-strong { font-weight: 600; }
+.cv-small { font-size: 13px; }
+.cv-normal { font-weight: 400; }
+.cv-right { text-align: right !important; }
+.cv-grow { flex: 1; min-width: 0; }
+.cv-push { margin-left: auto; align-self: center; }
+.cv-nums { font-variant-numeric: tabular-nums; }
+.cv-spin { animation: cv-spin 1s linear infinite; }
+@keyframes cv-spin { to { transform: rotate(360deg); } }
+
+/* --- Statut, sous la réponse --- */
+.cv-status { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; color: #3D4047; }
+.cv-live-icon { display: flex; padding-top: 2px; color: var(--cv-live); }
+.cv-status-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cv-status-label { font-weight: 500; line-height: 1.45; }
+.cv-status-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; }
+.cv-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 4px; padding-top: 12px;
+  border-top: 1px solid var(--cv-line); font-size: 14px; color: var(--cv-muted); }
+.cv-footer > span:nth-child(2) { flex: 1; min-width: 0; }
+.cv-footer-alone { margin-top: 0; padding-top: 0; border-top: 0; }
+.cv-ok-text { display: flex; color: var(--cv-ok); }
+.cv-error-text { color: #B42318; }
+.cv-link { min-height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--cv-accent);
+  font-size: 14px; font-weight: 500; cursor: pointer; }
+.cv-btn { min-height: 36px; padding: 0 12px; border: 1px solid #D5D4CE; border-radius: 8px; background: #FFF;
+  color: var(--cv-accent); font-size: 14px; font-weight: 500; cursor: pointer; }
+.cv-link:hover, .cv-btn:hover { background: #F1F4F9; }
+
+/* --- Details, dans le panneau --- */
+.cv-details { display: flex; flex-direction: column; gap: 14px; color: var(--cv-ink); font-size: 14px; }
+.cv-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--cv-line); }
+.cv-tab { min-height: 40px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  background: none; font-size: 14px; font-weight: 500; color: var(--cv-muted); cursor: pointer; }
+.cv-tab[aria-selected="true"] { border-bottom-color: var(--cv-accent); color: var(--cv-ink); }
+.cv-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.cv-pill-live { background: #E8EEFC; color: var(--cv-live); }
+.cv-pill-ok { background: #E3F2EF; color: #0B5D56; }
+.cv-pill-refused { background: #FDF0DC; color: #8A4B08; }
+.cv-pill-error { background: #FDE7E7; color: #B42318; }
+
+.cv-step { border-bottom: 1px solid var(--cv-line); }
+.cv-stepbtn { width: 100%; min-height: 44px; display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border: 0;
+  background: none; color: var(--cv-ink); text-align: left; cursor: pointer; }
+.cv-stepbtn .cv-chev { flex: 0 0 auto; margin-top: 2px; transition: transform .15s; }
+.cv-stepbtn[aria-expanded="true"] .cv-chev { transform: rotate(180deg); }
+.cv-tool { display: block; font-size: 13px; font-weight: 500; color: var(--cv-ink); }
+.cv-sub { display: block; font-size: 13px; color: var(--cv-muted); }
+.cv-time { font-size: 12px; color: var(--cv-muted); white-space: nowrap; }
+.cv-icon { flex: 0 0 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; }
+.cv-icon-ok { background: #E3F2EF; color: var(--cv-ok); }
+.cv-icon-refused { background: #FDF0DC; color: #8A4B08; }
+.cv-icon-error { background: #FDE7E7; color: #B42318; }
+.cv-stepbody { padding: 0 0 14px 32px; font-size: 13px; line-height: 1.5; }
+.cv-block + .cv-block { margin-top: 8px; }
+.cv-rawbtn { min-height: 32px; margin-top: 4px; padding: 0; border: 0; background: none; font-size: 12px; font-weight: 500;
+  color: var(--cv-accent); cursor: pointer; }
+.cv-raw { margin: 4px 0 0; max-height: 220px; overflow: auto; padding: 10px 12px; border-radius: 8px; background: #1B1D21;
+  color: #E8E6E0; font-family: var(--cv-mono); font-size: 11.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; }
+.cv-lbl { font-size: 12px; font-weight: 600; color: #3D4047; margin-bottom: 4px; }
+.cv-card { padding: 10px 12px; border-radius: 8px; background: #FFF; border: 1px solid var(--cv-line); }
+.cv-clamp { margin-top: 2px; color: #3D4047; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cv-same { margin-top: 6px; color: #0B5D56; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.cv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: #FFF;
+  border: 1px solid var(--cv-line); font-size: 12px; }
+.cv-scroll { overflow-x: auto; }
+.cv-table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--cv-line); border-radius: 8px;
+  background: #FFF; font-size: 12px; overflow: hidden; }
+.cv-table th, .cv-table td { padding: 6px 10px; text-align: left; border-bottom: 1px solid #EEEDE8; }
+.cv-table thead th { font-weight: 500; color: #3D4047; background: #FAFAF8; border-bottom-color: var(--cv-line); }
+.cv-table tbody tr:last-child th, .cv-table tbody tr:last-child td { border-bottom: 0; }
+.cv-running { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; }
+.cv-live-text { color: var(--cv-live); }
+.cv-live-label { display: block; font-size: 13px; font-weight: 600; color: var(--cv-live); }
+.cv-note { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--cv-muted); }
+.cv-first { margin: 0 0 12px; }
+.cv-sqlhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; font-size: 13px; }
+.cv-sql { margin: 0; padding: 12px 14px; border-radius: 8px; background: #1B1D21; color: #E8E6E0; font-family: var(--cv-mono);
+  font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-x: auto; }
+
+/* --- La mise en page de Chainlit, comme la maquette ---
+   La conversation reste centrée à la même place, sur 680 px ; le panneau Détails (380 px) glisse par-dessus,
+   avec une ombre légère. Sur un écran de 1440 px, ils ne se chevauchent pas. */
+/* La colonne des messages et celle de la zone de saisie */
+div.flex.flex-col.mx-auto.w-full.p-4 { max-width: 680px !important; }
+[data-panel-resize-handle-id] { display: none !important; }
+[data-panel]:has(#side-view-title) {
+  position: fixed !important; top: 60px; right: 0; bottom: 0; z-index: 40;
+  width: 380px; max-width: 100vw; flex: none !important;
+}
+[data-panel]:has(#side-view-title) aside { margin: 0 !important; }
+[data-panel]:has(#side-view-title) aside > div {
+  border-radius: 0; border-width: 1px 0 0 1px; border-color: var(--cv-line); background: #F6F6F3;
+  box-shadow: -12px 0 32px rgba(27, 29, 33, .08);
+}
+#side-view-content { padding-left: 20px !important; padding-right: 20px !important; }
+/* Chainlit titre le panneau avec le nom de l'élément (Details) : le titre affiché est écrit ici */
+#side-view-title { font-size: 0 !important; padding: 16px 20px 0 !important; }
+#side-view-title::after { content: 'Détails'; font-size: 16px; font-weight: 600; color: var(--cv-ink); }
+.cv-note.cv-error-text { color: #B42318; }

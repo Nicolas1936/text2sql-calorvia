@@ -16,3 +16,7 @@ presentation/
 
 # Instantanés locaux de l'ontologie (à relire avant tout commit)
 ontology/snapshots/
+
+# Écran de démonstration (Chainlit) : fichiers de session et traductions recréés au lancement
+demo/.files/
+demo/.chainlit/translations/

@@ -1,0 +1,399 @@
+<!doctype html>
+<!--
+  Maquette de la démonstration Calorvia : une question, en direct.
+  Scénario fixe : la question de mars 2026, avec les temps réels du prototype (32,3 s), rejoués en 8 s.
+  Les chiffres, le SQL et les réponses des outils MCP sont réels. Les heures du journal sont illustratives.
+  Un seul fichier, sans dépendance : il s'ouvre dans un navigateur. Hors ligne, les polices passent sur celles du système.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calorvia · maquette de la démonstration</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--accent:#1D4E89;--ink:#1B1D21;--muted:#5E6168;--line:#E3E2DD;--live:#1D4ED8}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:#F6F6F3}
+button{font:inherit;cursor:pointer}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.contents{display:contents}
+.app{min-height:100vh;display:flex;flex-direction:column}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.raw{margin:6px 0 0;max-height:150px;overflow:auto;padding:10px 12px;border-radius:8px;background:#1B1D21;color:#E8E6E0;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;line-height:1.55;white-space:pre-wrap;word-break:break-all}
+.lbl{font-size:12px;font-weight:600;color:#3D4047;margin-bottom:4px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;background:#FFF;border:1px solid var(--line);font-size:12px}
+.step{border-bottom:1px solid var(--line)}
+.stepbtn{width:100%;min-height:44px;display:flex;align-items:flex-start;gap:10px;padding:10px 0;border:0;background:none;color:var(--ink);text-align:left}
+.stepbtn .chev{transition:transform .15s}
+.stepbtn[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.stepbody{padding:0 0 14px 32px;font-size:13px;line-height:1.5}
+.ok{flex:0 0 22px;height:22px;border-radius:50%;background:#E3F2EF;color:#0F766E;display:flex;align-items:center;justify-content:center}
+.rawbtn{min-height:36px;padding:0;border:0;background:none;font-size:12px;font-weight:500;color:var(--accent)}
+.tab{min-height:44px;padding:0 12px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;font-size:14px;font-weight:500;color:var(--muted)}
+.tab[aria-selected="true"]{border-bottom-color:var(--accent);color:var(--ink)}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid var(--line);border-radius:8px;background:#FFF}
+.t th,.t td{border-bottom:1px solid #EEEDE8}
+.t thead th{font-weight:500;color:#3D4047;background:#FAFAF8;border-bottom-color:var(--line)}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.badge{position:fixed;left:12px;bottom:12px;padding:4px 10px;border-radius:999px;background:#EDEDE9;color:#3D4047;font-size:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:12px 24px;background:#FFF;border-bottom:1px solid var(--line)">
+<div style="display:flex;align-items:center;gap:10px;flex-grow:1">
+<div style="width:32px;height:32px;border-radius:8px;background:#FCEBDD;color:#B4470F;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.8 1.2 2.8 2.5 3 0-3-1-5.5 0-8z"/></svg></div>
+<div style="font-weight:700;font-size:16px">Calorvia</div>
+<div style="font-size:14px;color:var(--muted)">Agent text-to-SQL</div>
+</div>
+<button data-action="reset" style="display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid #D5D4CE;border-radius:8px;background:#FFF;color:var(--ink);font-size:14px;font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouvelle conversation</button>
+</header>
+
+<div style="position:relative;display:flex;flex-grow:1">
+<main style="flex:1;min-width:0;display:flex;flex-direction:column;background:#FFF">
+<div style="width:100%;max-width:680px;margin:0 auto;padding:40px 24px 24px;display:flex;flex-direction:column;gap:24px;flex-grow:1">
+
+<div data-if="accueil" style="margin:auto 0;display:flex;flex-direction:column;gap:8px;text-align:center">
+<h1 style="margin:0;font-size:24px;font-weight:600">Que voulez-vous savoir ?</h1>
+<p style="margin:0;font-size:15px;line-height:1.5;color:var(--muted)">Ventes, achats, stocks, comptabilité ou paie : l'agent lit les bases en lecture seule et montre comment il a trouvé.</p>
+</div>
+
+<div data-if="question" style="display:flex;justify-content:flex-end">
+<div style="max-width:560px;padding:12px 16px;border-radius:14px 14px 4px 14px;background:var(--accent);color:#FFF;font-size:16px;line-height:1.5">Quel est le chiffre d'affaires net facturé (HT) de mars 2026 ?</div>
+</div>
+
+<div data-if="enCours" style="display:flex;align-items:flex-start;gap:12px;font-size:15px;color:#3D4047">
+<span style="display:flex;padding-top:2px;color:var(--live)"><svg class="spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg></span>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+<span data-text="status" style="font-weight:500;line-height:1.45"></span>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px">
+<span class="mono" data-text="compteur" style="color:var(--muted);font-size:13px"></span>
+<button data-action="togglePanel" data-attr="aria-expanded:panelOpen" aria-controls="details" data-text="detailLabel" style="min-height:36px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--accent);font-size:14px;font-weight:500"></button>
+</div>
+</div>
+</div>
+
+<div data-if="arrete" style="display:flex;align-items:center;gap:10px;font-size:15px;color:#3D4047">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="#5E6168" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+<span>Arrêtée à <span data-text="timer"></span>. Les étapes déjà faites restent dans le détail.</span>
+</div>
+
+<div data-if="ecrit" style="display:flex;flex-direction:column;gap:14px;font-size:16px;line-height:1.65">
+<p data-if="ans.p1" style="margin:0"><strong>Le chiffre d'affaires net facturé (HT) de mars 2026 est de 13 599 646,63 €.</strong></p>
+<ul data-if="ans.ul" style="margin:0;padding-left:22px">
+<li data-if="ans.l1">Factures (FAC_TYPE = 'F') : 13 613 526,43 €</li>
+<li data-if="ans.l2">Avoirs (FAC_TYPE = 'A') : −13 879,80 €</li>
+<li data-if="ans.l3">Total net : <strong>13 599 646,63 €</strong> sur 651 documents, du 1er au 31 mars 2026 (date de facture FAC_DT).</li>
+</ul>
+<p data-if="ans.src" style="margin:0">Source : base <strong>erp</strong> (GesPro 7, SQL Server), table VTE_FACT. Les avoirs, enregistrés en positif, sont déduits des factures.</p>
+<div data-if="fini" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)">
+<span style="display:flex;color:#0F766E"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+<span>4 étapes · 32,3 s · ERP</span>
+<button data-action="togglePanel" data-attr="aria-expanded:panelOpen" aria-controls="details" data-text="detailLabel" style="margin-left:auto;min-height:40px;padding:0 12px;border:1px solid #D5D4CE;border-radius:8px;background:#FFF;color:var(--accent);font-size:14px;font-weight:500"></button>
+</div>
+</div>
+</div>
+
+<div style="width:100%;max-width:680px;margin:0 auto;padding:0 24px 24px">
+<div style="display:flex;align-items:flex-end;gap:10px;padding:10px;background:#FFF;border:1px solid #D5D4CE;border-radius:12px">
+<label for="q1" class="sr">Votre question</label>
+<div data-if="accueil" class="contents">
+<textarea id="q1" rows="2" style="flex:1;min-width:0;border:0;resize:none;font:inherit;font-size:15px;line-height:1.5;padding:6px 8px;background:transparent;color:var(--ink)">Quel est le chiffre d'affaires net facturé (HT) de mars 2026 ?</textarea>
+<button data-action="start" style="min-height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--accent);color:#FFF;font-size:14px;font-weight:500">Envoyer</button>
+</div>
+<div data-if="question" class="contents">
+<label for="q2" class="sr">Votre question</label>
+<textarea id="q2" rows="2" placeholder="Posez une question sur l'ERP, la compta ou la paie…" style="flex:1;min-width:0;border:0;resize:none;font:inherit;font-size:15px;line-height:1.5;padding:6px 8px;background:transparent;color:var(--ink)"></textarea>
+<button data-if="enCours" data-action="stop" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid #D5D4CE;border-radius:8px;background:#FAFAF8;color:var(--ink);font-size:14px;font-weight:500"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Arrêter</button>
+<button data-if="repos" disabled style="min-height:44px;padding:0 18px;border:0;border-radius:8px;background:#D5D4CE;color:#FFF;font-size:14px;font-weight:500;cursor:default">Envoyer</button>
+</div>
+</div>
+</div>
+</main>
+
+<aside id="details" data-if="panel" style="position:absolute;top:0;right:0;bottom:0;width:380px;max-width:100%;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:20px;background:#F6F6F3;border-left:1px solid var(--line);box-shadow:-12px 0 32px rgba(27,29,33,.08)">
+<div style="display:flex;align-items:center;gap:10px">
+<h2 style="margin:0;font-size:16px;font-weight:600">Détails</h2>
+<span data-if="enCours" style="padding:2px 8px;border-radius:999px;background:#E8EEFC;color:var(--live);font-size:12px;font-weight:500">en direct</span>
+<button data-action="closePanel" aria-label="Fermer les détails" style="margin-left:auto;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:#EDEDE9;color:#3D4047"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div role="tablist" aria-label="Détails de la réponse" style="display:flex;gap:4px;border-bottom:1px solid var(--line)">
+<button class="tab" role="tab" data-action="tab:etapes" data-attr="aria-selected:tabSel.etapes">Étapes</button>
+<button class="tab" role="tab" data-action="tab:sql" data-attr="aria-selected:tabSel.sql">SQL</button>
+<button class="tab" role="tab" data-action="tab:journal" data-attr="aria-selected:tabSel.journal">Journal</button>
+</div>
+
+<div data-if="tab.etapes">
+
+<div class="step" data-if="show.s1">
+<button class="stepbtn" data-action="toggle:s1" data-attr="aria-expanded:expanded.s1">
+<span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+<span style="flex:1;min-width:0"><span class="mono" style="display:block;font-size:13px;font-weight:500">list_tables</span><span style="display:block;font-size:13px;color:var(--muted)">Lister les tables de l'ERP</span></span>
+<span class="mono" style="font-size:12px;color:var(--muted)">2,1 s</span>
+<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E6168" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+<div class="stepbody" data-if="open.s1">
+<div><strong>23 tables</strong>, chacune avec son nombre de lignes.</div>
+<div style="margin-top:6px;color:var(--muted)">Dont <span class="mono" style="color:var(--ink)">VTE_FACT</span> · 10 185 lignes.</div>
+<button class="rawbtn" data-action="toggle:r1" data-attr="aria-expanded:expanded.r1" data-text="lbl.r1"></button>
+<pre class="raw" data-if="open.r1">[{"schema": "dbo", "table": "ACH_CDE", "row_count": 1148},
+ {"schema": "dbo", "table": "ACH_CDE_LIG", "row_count": 2853},
+ {"schema": "dbo", "table": "ACH_FACT", "row_count": 1076},
+ … 20 autres tables]</pre>
+</div>
+</div>
+
+<div class="step" data-if="show.s2">
+<button class="stepbtn" data-action="toggle:s2" data-attr="aria-expanded:expanded.s2">
+<span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+<span style="flex:1;min-width:0"><span class="mono" style="display:block;font-size:13px;font-weight:500">get_table_card</span><span style="display:block;font-size:13px;color:var(--muted)">Lire la fiche de VTE_FACT</span></span>
+<span class="mono" style="font-size:12px;color:var(--muted)">2,2 s</span>
+<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E6168" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+<div class="stepbody" data-if="open.s2">
+<div style="color:var(--muted)">10 185 lignes · 14 colonnes · 1 terme et 3 règles de l'ontologie</div>
+<div style="margin-top:10px;padding:10px 12px;border-radius:8px;background:#FFF;border:1px solid var(--line)">
+<div class="lbl">Règle de l'ontologie</div>
+<div style="font-weight:600">Total Net Revenue</div>
+<div style="margin-top:2px;color:#3D4047">Chiffre d'affaires net HT de l'ERP : factures (FAC_TYPE = 'F') moins avoirs (FAC_TYPE = 'A'), tous deux enregistrés en positif dans FAC_MT_HT…</div>
+<div data-if="regleSuivie" style="margin-top:6px;color:#0B5D56;font-weight:500"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path d="M5 12l5 5L20 7"/></svg>Même formule que la requête de l'agent</div>
+</div>
+<div class="lbl" style="margin-top:10px">Colonnes utiles</div>
+<div style="display:flex;flex-wrap:wrap;gap:6px">
+<span class="chip"><span class="mono">FAC_TYPE</span><span style="color:var(--muted)">F, A</span></span>
+<span class="chip"><span class="mono">FAC_MT_HT</span><span style="color:var(--muted)">decimal</span></span>
+<span class="chip"><span class="mono">FAC_DT</span><span style="color:var(--muted)">date</span></span>
+</div>
+<div style="margin-top:6px;color:var(--muted)">et 11 autres colonnes.</div>
+<button class="rawbtn" data-action="toggle:r2" data-attr="aria-expanded:expanded.r2" data-text="lbl.r2"></button>
+<pre class="raw" data-if="open.r2">{"source": "erp", "schema": "dbo", "table": "VTE_FACT",
+ "description": null, "row_count": 10185,
+ "columns": [{"name": "FAC_ID", "type": "int", "nullable": false,
+   "description": "FAC_ID is an integer serving as the unique internal identifier for each invoice record."},
+   …],
+ "primary_key": ["FAC_ID"],
+ "code_values": {"FAC_TYPE": ["A", "F"], "FAC_STATUT": ["COMPTA", "EMISE"], …},
+ "terms": [{"name": "Invoice", …}],
+ "sql_attributes": [{"name": "Net Invoice Amount", …}, {"name": "Credit Note Filter", …}, {"name": "Total Net Revenue", …}],
+ …}</pre>
+</div>
+</div>
+
+<div class="step" data-if="show.s3">
+<button class="stepbtn" data-action="toggle:s3" data-attr="aria-expanded:expanded.s3">
+<span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+<span style="flex:1;min-width:0"><span class="mono" style="display:block;font-size:13px;font-weight:500">validate_sql</span><span style="display:block;font-size:13px;color:var(--muted)">Valider la requête</span></span>
+<span class="mono" style="font-size:12px;color:var(--muted)">8,0 s</span>
+<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E6168" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+<div class="stepbody" data-if="open.s3">
+<div><strong>Acceptée.</strong> Une seule instruction SELECT, tables et colonnes connues.</div>
+<div style="margin-top:6px;color:var(--muted)">Limite ajoutée : <span class="mono" style="color:var(--ink)">SELECT TOP 500 …</span></div>
+<button class="rawbtn" data-action="toggle:r3" data-attr="aria-expanded:expanded.r3" data-text="lbl.r3"></button>
+<pre class="raw" data-if="open.r3">{"valid": true,
+ "sql": "SELECT TOP 500 SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END) AS CA_NET_HT, SUM(CASE WHEN FAC_TYPE = 'F' THEN FAC_MT_HT ELSE 0 END) AS CA_FACTURES, SUM(CASE WHEN FAC_TYPE = 'A' THEN FAC_MT_HT ELSE 0 END) AS CA_AVOIRS, COUNT(*) AS NB_DOCS FROM dbo.VTE_FACT WHERE FAC_DT &gt;= '2026-03-01' AND FAC_DT &lt; '2026-04-01'"}</pre>
+</div>
+</div>
+
+<div class="step" data-if="show.s4">
+<button class="stepbtn" data-action="toggle:s4" data-attr="aria-expanded:expanded.s4">
+<span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+<span style="flex:1;min-width:0"><span class="mono" style="display:block;font-size:13px;font-weight:500">execute_sql</span><span style="display:block;font-size:13px;color:var(--muted)">Exécuter la requête · 1 ligne</span></span>
+<span class="mono" style="font-size:12px;color:var(--muted)">6,9 s</span>
+<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E6168" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+<div class="stepbody" data-if="open.s4">
+<div style="color:var(--muted)">1 ligne, 4 colonnes, résultat complet.</div>
+<table class="t" style="margin-top:8px;font-size:12px">
+<thead><tr><th scope="col" style="width:50%;padding:6px 10px;text-align:left">Colonne</th><th scope="col" style="width:50%;padding:6px 10px;text-align:right">Valeur</th></tr></thead>
+<tbody>
+<tr><th scope="row" class="mono" style="padding:6px 10px;text-align:left;font-weight:400">CA_NET_HT</th><td class="mono" style="padding:6px 10px;text-align:right">13 599 646,63</td></tr>
+<tr><th scope="row" class="mono" style="padding:6px 10px;text-align:left;font-weight:400">CA_FACTURES</th><td class="mono" style="padding:6px 10px;text-align:right">13 613 526,43</td></tr>
+<tr><th scope="row" class="mono" style="padding:6px 10px;text-align:left;font-weight:400">CA_AVOIRS</th><td class="mono" style="padding:6px 10px;text-align:right">13 879,80</td></tr>
+<tr><th scope="row" class="mono" style="padding:6px 10px;text-align:left;font-weight:400">NB_DOCS</th><td class="mono" style="padding:6px 10px;text-align:right">651</td></tr>
+</tbody>
+</table>
+<button class="rawbtn" data-action="toggle:r4" data-attr="aria-expanded:expanded.r4" data-text="lbl.r4"></button>
+<pre class="raw" data-if="open.r4">{"columns": ["CA_NET_HT", "CA_FACTURES", "CA_AVOIRS", "NB_DOCS"],
+ "rows": [["13599646.63", "13613526.43", "13879.80", 651]],
+ "row_count": 1, "rows_returned": 1, "truncated": false}</pre>
+</div>
+</div>
+
+<div data-if="enCours" style="display:flex;align-items:flex-start;gap:10px;padding:10px 0">
+<span style="flex:0 0 22px;height:22px;display:flex;align-items:center;justify-content:center;color:var(--live)"><svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg></span>
+<div style="flex:1;min-width:0">
+<span data-if="runAvecOutil" data-text="runTool" class="mono" style="display:block;font-size:13px;font-weight:500;color:var(--ink)"></span>
+<span data-text="statusRun" style="display:block;font-size:13px;font-weight:600;color:var(--live)"></span>
+</div>
+<span class="mono" data-text="stepTimer" style="font-size:12px;color:var(--live)"></span>
+</div>
+<div data-if="fini">
+<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0">
+<span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+<div style="flex:1;min-width:0;font-size:13px;font-weight:500">Rédaction de la réponse</div>
+<span class="mono" style="font-size:12px;color:var(--muted)">13,1 s</span>
+</div>
+<p style="margin:4px 0 0;font-size:13px;line-height:1.5;color:var(--muted)">Total 32,3 s. Chaque outil répond en moins de 0,1 s : le reste du temps, le modèle réfléchit.</p>
+</div>
+</div>
+
+<div data-if="tab.sql">
+<p data-if="sqlWait" style="margin:0;font-size:13px;line-height:1.5;color:var(--muted)">La requête apparaîtra ici dès que l'agent l'aura écrite.</p>
+<div data-if="sqlShow">
+<div style="margin-bottom:12px;padding:12px 14px;border-radius:8px;background:#FFF;border:1px solid var(--line);font-size:14px;line-height:1.5">
+<div class="lbl">En clair</div>
+La somme des montants HT des factures datées de mars 2026, avoirs déduits, et le nombre de documents.
+</div>
+<div style="margin-bottom:8px;font-size:13px;color:var(--muted)">Base erp · SQL Server · la requête envoyée</div>
+<pre style="margin:0;padding:12px 14px;border-radius:8px;background:#1B1D21;color:#E8E6E0;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:1.6;white-space:pre-wrap">SELECT SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END) AS CA_NET_HT,
+       SUM(CASE WHEN FAC_TYPE = 'F' THEN FAC_MT_HT ELSE 0 END) AS CA_FACTURES,
+       SUM(CASE WHEN FAC_TYPE = 'A' THEN FAC_MT_HT ELSE 0 END) AS CA_AVOIRS,
+       COUNT(*) AS NB_DOCS
+FROM dbo.VTE_FACT
+WHERE FAC_DT &gt;= '2026-03-01' AND FAC_DT &lt; '2026-04-01'</pre>
+</div>
+</div>
+
+<div data-if="tab.journal">
+<p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:var(--muted)">Les lignes que le serveur MCP inscrit dans query_log pour cette question. Ni résultats ni noms.</p>
+<table class="t" style="font-size:12px">
+<thead><tr><th scope="col" style="width:20%;padding:8px;text-align:left">Heure</th><th scope="col" style="width:32%;padding:8px;text-align:left">Outil</th><th scope="col" style="width:16%;padding:8px;text-align:left">Statut</th><th scope="col" style="width:14%;padding:8px;text-align:right">Lignes</th><th scope="col" style="width:18%;padding:8px;text-align:right">Durée</th></tr></thead>
+<tbody id="journal-rows"></tbody>
+</table>
+<p data-text="journalNote" style="margin:12px 0 0;font-size:12px;line-height:1.5;color:var(--muted)"></p>
+</div>
+</aside>
+</div>
+</div>
+
+<div class="badge">Maquette · scénario fixe, déroulé accéléré ×4</div>
+
+<script>
+const ENDS = [2.1, 4.3, 12.3, 19.2];           // fin de chaque outil, en secondes réelles
+const TOTAL = 32.3;                            // la réponse complète
+const SPEED = 4;                               // 32,3 s rejouées en 8 s
+const STATUS = [
+  "Recherche des tables de l'ERP",
+  'Lecture de la fiche de VTE_FACT',
+  'Vérification de la requête',
+  "Recherche de la réponse dans l'ERP",
+  'Rédaction de la réponse'
+];
+const TOOLS = ['list_tables', 'get_table_card', 'validate_sql', 'execute_sql', ''];
+const JOURNAL = [
+  { at: 12.3, heure: '10:42:04', tool: 'validate_sql', lignes: '—', duree: '5 ms' },
+  { at: 19.2, heure: '10:42:11', tool: 'execute_sql', lignes: '1', duree: '11 ms' }
+];
+
+const state = { phase: 'accueil', t: 0, panel: false, pref: true, tab: 'etapes', open: {} };
+let timer = null;
+
+const fmt = (s) => s.toFixed(1).replace('.', ',') + ' s';
+const get = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+
+function steps() {
+  return state.phase === 'accueil' ? 0 : ENDS.filter((x) => state.t >= x).length;
+}
+
+function vals() {
+  const { phase, t, open } = state;
+  const n = steps();
+  const run = phase === 'run';
+  const fini = run && t >= TOTAL;
+  const keys = ['s1', 's2', 's3', 's4', 'r1', 'r2', 'r3', 'r4'];
+  const journal = phase === 'accueil' ? [] : JOURNAL.filter((j) => t >= j.at);
+  return {
+    accueil: phase === 'accueil',
+    question: phase !== 'accueil',
+    enCours: run && !fini,
+    arrete: phase === 'arret',
+    fini,
+    repos: fini || phase === 'arret',
+    ecrit: phase !== 'accueil' && t >= 20.5,
+    ans: { p1: t >= 20.5, ul: t >= 22.5, l1: t >= 22.5, l2: t >= 24.5, l3: t >= 27, src: t >= 30 },
+    status: STATUS[n],
+    statusRun: STATUS[n] + '…',
+    runAvecOutil: n < 4,
+    runTool: TOOLS[n],
+    compteur: n + (n > 1 ? ' étapes' : ' étape') + ' · ' + fmt(t),
+    timer: fmt(t),
+    stepTimer: fmt(t - (n ? ENDS[n - 1] : 0)),
+    show: { s1: n >= 1, s2: n >= 2, s3: n >= 3, s4: n >= 4 },
+    regleSuivie: n >= 3,
+    open: Object.fromEntries(keys.map((k) => [k, !!open[k]])),
+    expanded: Object.fromEntries(keys.map((k) => [k, open[k] ? 'true' : 'false'])),
+    lbl: Object.fromEntries(keys.map((k) => [k, open[k] ? 'Masquer la réponse brute' : 'Voir la réponse brute'])),
+    tab: { etapes: state.tab === 'etapes', sql: state.tab === 'sql', journal: state.tab === 'journal' },
+    tabSel: { etapes: String(state.tab === 'etapes'), sql: String(state.tab === 'sql'), journal: String(state.tab === 'journal') },
+    sqlWait: n < 3,
+    sqlShow: n >= 3,
+    journal,
+    journalNote: journal.length
+      ? 'list_tables et get_table_card lisent le catalogue, pas les bases : elles ne sont pas inscrites.'
+      : "Rien d'inscrit pour l'instant : seules validate_sql et execute_sql touchent une base.",
+    panel: phase !== 'accueil' && state.panel,
+    panelOpen: String(state.panel),
+    detailLabel: state.panel ? 'Masquer le détail' : 'Voir le détail'
+  };
+}
+
+function render() {
+  const v = vals();
+  document.querySelectorAll('[data-if]').forEach((el) => { el.hidden = !get(v, el.dataset.if); });
+  document.querySelectorAll('[data-text]').forEach((el) => { el.textContent = get(v, el.dataset.text); });
+  document.querySelectorAll('[data-attr]').forEach((el) => {
+    el.dataset.attr.split(';').forEach((pair) => {
+      const [name, key] = pair.split(':');
+      el.setAttribute(name, get(v, key));
+    });
+  });
+  const tbody = document.getElementById('journal-rows');
+  if (tbody.dataset.n !== String(v.journal.length)) {
+    tbody.innerHTML = v.journal.map((j) =>
+      `<tr><td style="padding:8px;font-variant-numeric:tabular-nums">${j.heure}</td>` +
+      `<td class="mono" style="padding:8px">${j.tool}</td>` +
+      `<td style="padding:8px"><span style="padding:2px 8px;border-radius:999px;background:#E3F2EF;color:#0B5D56">ok</span></td>` +
+      `<td style="padding:8px;text-align:right">${j.lignes}</td>` +
+      `<td style="padding:8px;text-align:right">${j.duree}</td></tr>`).join('');
+    tbody.dataset.n = String(v.journal.length);
+  }
+}
+
+const actions = {
+  start() {
+    clearInterval(timer);
+    Object.assign(state, { phase: 'run', t: 0, panel: state.pref, tab: 'etapes', open: {} });
+    timer = setInterval(() => {
+      state.t = Math.min(TOTAL, Math.round((state.t + 0.1 * SPEED) * 10) / 10);
+      if (state.t >= TOTAL) clearInterval(timer);
+      render();
+    }, 100);
+  },
+  stop() { clearInterval(timer); state.phase = 'arret'; },
+  reset() { clearInterval(timer); Object.assign(state, { phase: 'accueil', t: 0, panel: false }); },
+  togglePanel() { state.panel = !state.panel; state.pref = state.panel; },
+  closePanel() { state.panel = false; state.pref = false; },
+  tab(k) { state.tab = k; },
+  toggle(k) { state.open = { ...state.open, [k]: !state.open[k] }; }
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const [name, arg] = el.dataset.action.split(':');
+  actions[name](arg);
+  render();
+});
+
+render();
+</script>
+</body>
+</html>

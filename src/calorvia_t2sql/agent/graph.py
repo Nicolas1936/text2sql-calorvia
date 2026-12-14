@@ -7,6 +7,7 @@ from openai import APIStatusError
 from calorvia_t2sql.agent.llm import get_llm
 from calorvia_t2sql.agent.loops import LoopBreaker
 from calorvia_t2sql.agent.prompt import system_prompt
+from calorvia_t2sql.agent.steps import StepTracker
 
 # Un appel du modèle et un passage par les outils comptent chacun pour une étape :
 # 40 étapes laissent une vingtaine d'appels d'outils. Au-delà, l'agent tourne en rond.
@@ -68,3 +69,25 @@ async def stream_answer(agent, messages: list):
         if not context_full(e):
             raise
         yield CONTEXT_FULL
+
+
+async def stream_with_steps(agent, messages: list):
+    """Comme stream_answer, mais donne aussi les étapes, pour l'écran de démonstration.
+    Des couples (genre, valeur) : ('text', un morceau de la réponse) ou ('step', une étape de StepTracker)."""
+    tracker = StepTracker()
+    try:
+        async for event in agent.astream_events(
+            {'messages': messages}, {'recursion_limit': RECURSION_LIMIT}, version='v2'
+        ):
+            if event['event'] == 'on_chat_model_stream' and event['data']['chunk'].content:
+                # Le texte écrit par le modèle, comme stream_answer
+                yield 'text', event['data']['chunk'].content
+            if (step := tracker.step(event)) is not None:
+                # Les étapes, dont l'annonce d'un outil que le modèle est en train de demander
+                yield 'step', step
+    except GraphRecursionError:
+        yield 'text', TOO_MANY_STEPS
+    except APIStatusError as e:
+        if not context_full(e):
+            raise
+        yield 'text', CONTEXT_FULL
