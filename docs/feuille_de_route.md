@@ -67,7 +67,7 @@ Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (av
 
 ## Étape 6 : la clôture (tag `v1.0`)
 
-- [ ] `RAPPORT.md` : choix, résultats, limites, sécurité
+- [X] `RAPPORT.md` : choix, résultats, limites, sécurité
 - [ ] README final
 - [ ] Bonus : graphiques, mémoire
 - [ ] Inviter le formateur comme collaborateur GitHub
