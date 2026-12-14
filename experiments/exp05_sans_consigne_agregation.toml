@@ -1,0 +1,6 @@
+# Comme exp04, sans la consigne d'agrégation dans le prompt (étape 2 du budget de contexte, annulée pour la mesurer) :
+# le prompt redevient celui d'exp02. Restent le plafond de 50 lignes lues par le modèle et les réponses de secours.
+# Si Q21 et Q28 redeviennent justes, la consigne nuisait.
+split = 'dev'
+use_ontology = true
+parallel = 1             # comme exp01 à exp04 : une question à la fois
