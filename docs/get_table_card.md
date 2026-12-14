@@ -1,6 +1,6 @@
 # L'outil `get_table_card`
 
-`get_table_card` renvoie la fiche d'une table. L'agent la lit avant d'écrire une requête : elle lui donne le nom exact des colonnes, leur type, leur sens (la description de l'ontologie certifiée, sinon le commentaire de la base), les clés qui servent aux jointures, le nombre de lignes, les valeurs possibles des colonnes de codes, trois lignes d'exemple, et les termes de l'ontologie qui représentent la table. Le code est la fonction `get_table_card` de [server.py](../src/calorvia_t2sql/mcp_server/server.py). Les autres outils sont résumés dans le [README](../README.md#serveur-mcp).
+`get_table_card` renvoie la fiche d'une table. L'agent la lit avant d'écrire une requête : elle lui donne le nom exact des colonnes, leur type, leur sens (la description de l'ontologie certifiée, sinon le commentaire de la base), les clés qui servent aux jointures, le nombre de lignes, les valeurs possibles des colonnes de codes, trois lignes d'exemple, et les termes de l'ontologie qui représentent la table. Le code est la fonction `get_table_card` de [server.py](../src/calorvia_t2sql/mcp_server/server.py). Les autres outils sont résumés dans le [README](../README.md#le-serveur-mcp).
 
 ## Ce que renvoie l'outil
 

@@ -2,7 +2,7 @@
 
 L'agent ne doit jamais modifier les bases. La validation sqlglot ([validate_sql.md](validate_sql.md)) est la première barrière : elle refuse tout ce qui n'est pas un `SELECT`. Mais elle peut avoir un bug ou un cas oublié. Si une écriture la passe, **la base doit la refuser elle-même**.
 
-[tests/test_readonly.py](../tests/test_readonly.py) le vérifie : il contourne la validation, envoie des écritures à `execute_sql`, et contrôle que chaque base les refuse. Les autres outils sont résumés dans le [README](../README.md#serveur-mcp).
+[tests/test_readonly.py](../tests/test_readonly.py) le vérifie : il contourne la validation, envoie des écritures à `execute_sql`, et contrôle que chaque base les refuse. Les autres outils sont résumés dans le [README](../README.md#le-serveur-mcp).
 
 ## Les protections de la base
 
@@ -83,7 +83,7 @@ docker exec calorvia-compta psql -U agent_ro -d compta \
 
 ### La paie individuelle, illisible (3 tests)
 
-Règle du projet, provisoire : personne ne voit la paie d'une personne. Depuis le 8 décembre 2026, `agent_ro` ne lit plus les trois tables qui la donnent ; `SELECT COUNT(*)` y est refusé, validation contournée :
+Règle du projet : personne ne voit la paie d'une personne. Depuis le 8 décembre 2026, `agent_ro` ne lit plus les trois tables qui la donnent ; `SELECT COUNT(*)` y est refusé, validation contournée :
 
 | Table | Ce qu'elle contient | Refus de la base |
 |---|---|---|
