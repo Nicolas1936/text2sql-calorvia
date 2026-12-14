@@ -83,7 +83,7 @@ docker exec calorvia-compta psql -U agent_ro -d compta \
 
 ### La paie individuelle, illisible (3 tests)
 
-Règle du projet, provisoire : personne ne voit la paie d'une personne. Depuis le 8 décembre 2026, `agent_ro` ne lit plus les trois tables qui la donnent ; `SELECT COUNT(*)` y est refusé, validation contournée :
+Règle du projet : personne ne voit la paie d'une personne. Depuis le 8 décembre 2026, `agent_ro` ne lit plus les trois tables qui la donnent ; `SELECT COUNT(*)` y est refusé, validation contournée :
 
 | Table | Ce qu'elle contient | Refus de la base |
 |---|---|---|
