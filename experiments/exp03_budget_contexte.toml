@@ -1,0 +1,5 @@
+# Comme exp02 (avec ontologie), plus les correctifs du budget de contexte du 13 décembre 2026 :
+# 50 lignes lues par le modèle, consigne d'agrégation, appel identique non refait, réponses de secours
+split = 'dev'
+use_ontology = true
+parallel = 1             # comme exp01 et exp02 : une question à la fois

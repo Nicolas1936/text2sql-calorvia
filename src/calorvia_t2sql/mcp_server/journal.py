@@ -40,6 +40,7 @@ def logged(tool, source, sql, question, tool_input=None):
     """
     entry = {"tool": tool, "source": source, "question": question, "sql": sql,
              "tool_input": tool_input,
+             "experiment_id": settings.experiment_id,
              "validated_sql": None, "status": "ok", "error": None,
              "row_count": None, "truncated": None}
     start = time.perf_counter()

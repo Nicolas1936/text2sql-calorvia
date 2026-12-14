@@ -1,0 +1,11 @@
+id,name,status,split,use_ontology,only,git_commit,git_dirty,duration_s,started_at
+19,exp01_sans_ontologie,failed,dev,false,,78405225e10626949a69f3f1ed3c99eb7508b61f,False,721.0,2026-12-13 20:35:36.886054+00:00
+20,exp02_avec_ontologie,failed,dev,true,,78405225e10626949a69f3f1ed3c99eb7508b61f,False,14.0,2026-12-13 20:47:39.612392+00:00
+21,exp01_sans_ontologie,done,dev,false,,4c104bad86a4501fc180a884d8b4fa71898c94b0,False,1845.0,2026-12-13 20:53:40.816300+00:00
+22,exp02_avec_ontologie,done,dev,true,,4c104bad86a4501fc180a884d8b4fa71898c94b0,False,1540.0,2026-12-13 21:24:27.510375+00:00
+46,exp03_budget_contexte,done,dev,true,,0aba281d3f17d59f332984c2866fc4e000fcbddb,False,1633.0,2026-12-13 22:36:23.668140+00:00
+49,exp04_sans_refus_repetitions,done,dev,true,,147c3984d0d86a7009967508615469cc1d7ffea6,False,1642.0,2026-12-14 05:34:33.059436+00:00
+52,exp05_sans_consigne_agregation,done,dev,true,,e18a5412fffb3bbb2ddad8645b9dd6977b7058bd,False,1651.0,2026-12-14 06:10:08.709506+00:00
+59,exp05_sans_consigne_agregation,done,dev,true,"[""Q21"", ""Q29""]",e18a5412fffb3bbb2ddad8645b9dd6977b7058bd,True,217.0,2026-12-14 07:46:59.733361+00:00
+60,exp06_coupe_boucle,done,dev,true,,3266d2e50ec8886a1720d34b3543c4df66c2069a,False,1713.0,2026-12-14 07:54:09.875212+00:00
+64,exp06_reserve,done,test,true,,e2410ef6758976146b3400b0def84aa0f9e1ee35,False,282.0,2026-12-14 08:28:58.057527+00:00

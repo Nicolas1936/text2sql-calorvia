@@ -43,7 +43,7 @@ Une validation prend ensuite environ 2 ms, sans toucher la base.
 | Vérifie la requête | oui | oui, toujours |
 | Touche les données | non | oui, en lecture seule |
 | Requête refusée | renvoie `{"valid": false, "error": ...}` | lève une erreur, avec le même message |
-| Limite de lignes | 500 | 501 en interne (pour détecter la troncature), 500 renvoyées |
+| Limite de lignes | 500 | 501 lues en base (pour détecter la troncature), 500 comptées dans `row_count` et le journal, 50 renvoyées au modèle (`rows_returned`, `MAX_ROWS_MODEL`) |
 
 `validate_sql` sert donc à corriger une requête sans toucher la base, avec un résultat simple à lire, et à voir la requête réécrite.
 

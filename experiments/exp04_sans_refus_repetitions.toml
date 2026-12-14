@@ -1,0 +1,6 @@
+# Comme exp03, sans le refus des appels répétés (retiré : dans exp03, l'agent redemandait les appels refusés
+# jusqu'à la limite des 40 étapes, et Q21 a été perdue). Garde le plafond de 50 lignes, la consigne
+# d'agrégation et les réponses de secours.
+split = 'dev'
+use_ontology = true
+parallel = 1             # comme exp01, exp02 et exp03 : une question à la fois

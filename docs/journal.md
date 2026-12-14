@@ -13,7 +13,7 @@ Chaque appel à `validate_sql`, `execute_sql` ou `find_values` laisse une ligne 
 ## La base de l'application
 
 - **Un PostgreSQL propre au projet** : le service `t2sql-postgres` du [docker-compose.yml](../docker-compose.yml) (conteneur `calorvia-t2sql`, base `calorvia_t2sql`). Le projet ne dépend pas du PostgreSQL du cours ni de celui de `calorvia_rag`.
-- **Port 5435.** Le 5432 est pris par le PostgreSQL du cours et par celui de `calorvia_rag`. Les deux projets peuvent tourner en même temps, ce qui servira pour les assembler.
+- **Port 5435.** Le 5432 est pris par le PostgreSQL du cours et par celui de `calorvia_rag`. Les deux projets peuvent tourner en même temps.
 - **PostgreSQL 17 avec pgvector** (`pgvector/pgvector:pg17`), la même version que `calorvia_rag`. pgvector est prévu pour l'ontologie (auto-ontology stocke la sienne dans PostgreSQL avec pgvector) ou pour la mémoire de l'agent. [docker/t2sql/00_extensions.sql](../docker/t2sql/00_extensions.sql) l'active au premier démarrage.
 - **Les mêmes noms de variables que `calorvia_rag`** dans le `.env` : `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_URL`.
 - **La table est créée par le code**, au premier appel du journal : `db.init_db()` exécute `sql/schema.sql`, qui ne contient que des `CREATE TABLE IF NOT EXISTS`. Une table ajoutée plus tard (les expériences de l'étape 5) sera créée de la même façon.

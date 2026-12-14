@@ -148,15 +148,25 @@ def _execute(source: str, sql: str, entry: dict) -> dict:
         # On renvoie le message de la base : l'agent s'en sert pour corriger sa requête.
         raise ValueError(f"Database error: {e.orig}") from e
 
-    truncated = len(rows) > settings.max_rows
+    over_max = len(rows) > settings.max_rows
     rows = rows[: settings.max_rows]
-    entry.update(row_count=len(rows), truncated=truncated)
-    return {
+    entry.update(row_count=len(rows), truncated=over_max)     # le journal garde le nombre lu en base
+
+    # Le modèle ne lit que les premières lignes : 500 lignes, c'est jusqu'à 15 000 tokens de contexte.
+    shown = rows[: settings.max_rows_model]
+    result = {
         "columns": columns,
-        "rows": [[_jsonable(v) for v in row] for row in rows],
+        "rows": [[_jsonable(v) for v in row] for row in shown],
         "row_count": len(rows),
-        "truncated": truncated,
+        "rows_returned": len(shown),
+        "truncated": over_max or len(shown) < len(rows),
     }
+    if result["truncated"]:
+        # Au-delà de max_rows, row_count n'est pas le total : le dire, pour que l'agent ne le prenne pas pour un compte
+        total = f"more than {settings.max_rows}" if over_max else str(len(rows))
+        result["hint"] = (f"Only {len(shown)} of {total} rows are shown. To count or add up, compute it "
+                          "in SQL (COUNT, SUM, GROUP BY) instead of reading the rows.")
+    return result
 
 @tool
 def execute_sql(source: str, sql: str, question: str | None = None) -> dict[str, Any]:
@@ -164,6 +174,9 @@ def execute_sql(source: str, sql: str, question: str | None = None) -> dict[str,
 
     Un seul SELECT est autorisé. Utilise la syntaxe du dialecte de la source
     (voir list_sources) : TOP pour tsql, LIMIT pour postgres.
+    Seules les premières lignes du résultat sont renvoyées (rows_returned) ; row_count
+    donne leur nombre. Si truncated vaut true, il manque des lignes : calcule en SQL
+    (COUNT, SUM, GROUP BY) au lieu de les lire.
     `question` : la question de l'utilisateur, recopiée telle quelle. Elle est notée
     dans le journal des requêtes avec le SQL.
     """

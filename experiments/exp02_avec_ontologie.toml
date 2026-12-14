@@ -1,0 +1,4 @@
+# Une seule différence avec exp01 : l'ontologie (glossaire dans le prompt, termes dans les fiches des tables)
+split = 'dev'
+use_ontology = true
+parallel = 1             # comme exp01 : une question à la fois

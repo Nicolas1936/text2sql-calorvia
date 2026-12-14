@@ -53,13 +53,17 @@ Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (av
 - [X] Journaliser `find_values` : question, valeur/table recherchées, statut, erreurs, durée et nombre de colonnes correspondantes ([détail](journal.md))
 - [X] Donner à l'agent les termes de l'ontologie liés à une table, comme le demande l'énoncé (case déplacée de l'étape 3) : dans `get_table_card`, lus dans l'export certifié, avec leurs attributs SQL et la description des colonnes ; l'ERP, sans commentaire en base, gagne 230 descriptions ([détail](get_table_card.md#lontologie-dans-la-fiche))
 - [X] Agent LangGraph (`create_agent`, 9 décembre 2026) : choisir la source, écrire le SQL, appeler les outils MCP, corriger après une erreur, rédiger la réponse ; refuser de recalculer la paie d'une personne (la commission d'un commercial nommé : Q12, refusée au premier essai). Adaptateur MCP maison (mcp 2.3), erreurs des outils transmises en `ToolError` ([détail](agent.md))
-- [X] API compatible OpenAI (port 9000), pour l'assembler plus tard avec `calorvia_rag` : `/v1/models` et `/v1/chat/completions`, avec ou sans streaming ([détail](agent.md#lancer-lagent))
+- [X] API compatible OpenAI (port 9000), comme le demande l'énoncé : `/v1/models` et `/v1/chat/completions`, avec ou sans streaming ([détail](agent.md#lancer-lagent))
 - [X] Pull request `feat/agent` vers `main`, puis tag `v0.4-agent`
 
 ## Étape 5 : l'évaluation
 
-- [ ] Jeu d'au moins 40 questions avec réponses attendues (les 12 questions en sont la base)
-- [ ] Script qui passe les questions à l'agent et compte les bonnes réponses
+- [X] Jeu d'au moins 40 questions avec réponses attendues (les 12 questions en sont la base) : 48 questions en cinq familles (9 décembre 2026), avec la requête de référence et le piège ; 41 de développement, 7 de réserve ; 78 contrôles de contre-vérification, tous justes ([détail](evaluation.md#le-jeu-dévaluation))
+- [X] Script qui passe les questions à l'agent et compte les bonnes réponses (13 décembre 2026) : chiffres, pièges, dates et noms par le code, comportement par un juge LLM (Gemma 4), chaque expérience dans PostgreSQL avec son commit ([détail](evaluation.md#comment-on-mesure))
+- [X] Six expériences, de « sans ontologie » au coupe-boucle (13 et 14 décembre 2026) : exp06 retenue, 22 chiffres justes sur 27 et le bon comportement aux 41 questions ([détail](evaluation.md#les-expériences))
+- [X] La réserve, posée une seule fois (14 décembre 2026) : 4 chiffres justes sur 4, le bon comportement à 6 questions sur 7 ([détail](evaluation.md#la-réserve))
+- [X] Export dans `results/`, et cinq questions ratées analysées ([détail](evaluation.md#cinq-questions-ratées))
+- [X] Pull request `feat/evaluation` vers `main`, puis tag `v0.5-evaluation`
 
 ## Étape 6 : la clôture (tag `v1.0`)
 

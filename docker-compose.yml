@@ -253,6 +253,44 @@ services:
       start_period: 60s
       retries: 60
 
+  # Le juge de l'évaluation (étape 5) : un autre modèle que l'agent, pour ne pas le laisser juger ses
+  # propres réponses. Gemma 4 26B-A4B, le juge de calorvia_rag. Profil à part : il ne tient pas sur la
+  # carte avec t2sql-llm, on échange les deux à la main (docs/modeles.md).
+  t2sql-judge:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b12464
+    container_name: t2sql-judge
+    profiles: ["judge"]
+    ports:
+      - "127.0.0.1:8003:8080"
+    volumes:
+      - ${MODELS_DIR:?MODELS_DIR missing in .env}:/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # Same settings as calorvia_rag's judge, without the MTP draft: the judge writes ~30 tokens.
+    #   -np 1: the judge asks one question at a time.
+    #   --temp 0 and --reasoning off, like the agent: the same verdict every time.
+    command: >
+      -m /models/gemma4-26b-a4b/llama/gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf
+      --alias gemma-4-26b
+      -fa on
+      --fit-target 512
+      -np 1 -c 16384
+      -ctk q8_0 -ctv q8_0
+      --reasoning off
+      --temp 0
+      --host 0.0.0.0 --port 8080
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 60
+
 volumes:
   erp-data:
   compta-data:

@@ -1,0 +1,5 @@
+# La réserve (7 questions, split test) avec la configuration retenue, celle d'exp06 (coupe-boucle).
+# Évaluée une seule fois, en entier, sur du code commité : le runner refuse sinon (check_test_run).
+split = 'test'
+use_ontology = true
+parallel = 1
