@@ -55,6 +55,16 @@ def finish_experiment(experiment_id, status):
         )
 
 
+def test_experiments() -> list[tuple[int, str]]:
+    """Les expériences qui ont déjà posé des questions de la réserve : elle ne s'évalue qu'une fois.
+    Une expérience interrompue compte aussi, dès sa première réponse : ses questions ont été vues."""
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT id, name FROM experiments x WHERE config->>'split' = 'test' "
+            "AND (status = 'done' OR EXISTS (SELECT 1 FROM answers a WHERE a.experiment_id = x.id)) ORDER BY id"
+        ).fetchall()
+
+
 def insert_answer(row):
     """Une réponse de l'agent et ses verdicts. `row` est un dict avec une clé par colonne de answers."""
     values = {'behaviour_ok': None, **row}     # None : le juge décidera ; False : le runner a déjà décidé

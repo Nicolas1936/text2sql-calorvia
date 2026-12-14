@@ -7,6 +7,7 @@ from psycopg.rows import dict_row
 from calorvia_t2sql import db
 from calorvia_t2sql.agent.graph import TOO_MANY_STEPS
 from calorvia_t2sql.config import settings
+from calorvia_t2sql.evaluation.runner import check_test_run
 
 # Lu à l'import du fichier, avant que la fixture journal_off (conftest.py) ne l'efface.
 APP_URL = settings.postgres_url
@@ -76,4 +77,26 @@ def test_judgement_is_saved(app_db):
     finally:
         with db.get_connection() as conn:
             conn.execute("DELETE FROM answers WHERE experiment_id = %s", (experiment_id,))
+            conn.execute("DELETE FROM experiments WHERE id = %s", (experiment_id,))
+
+
+def test_reserve_refused_on_uncommitted_code():
+    check_test_run({"split": "dev"}, dirty=True)   # le jeu de développement, lui, passe
+    with pytest.raises(SystemExit, match="git_dirty"):
+        check_test_run({"split": "test"}, dirty=True)
+
+
+def test_reserve_refused_with_only():
+    with pytest.raises(SystemExit, match="--only"):
+        check_test_run({"split": "test", "only": ["Q15"]}, dirty=False)
+
+
+def test_reserve_evaluated_once(app_db):
+    experiment_id = db.insert_experiment("test_reserve", {"split": "test"}, "abc123", False)
+    try:
+        db.finish_experiment(experiment_id, "done")
+        with pytest.raises(SystemExit, match="déjà évaluée"):
+            check_test_run({"split": "test"}, dirty=False)
+    finally:
+        with db.get_connection() as conn:
             conn.execute("DELETE FROM experiments WHERE id = %s", (experiment_id,))

@@ -46,6 +46,19 @@ def git_state() -> tuple[str, bool]:
     return git('rev-parse', 'HEAD').strip(), git('status', '--porcelain') != ''
 
 
+def check_test_run(config: dict, dirty: bool) -> None:
+    """La réserve ne s'évalue qu'une fois, en entier et sur du code commité. Sinon, rien ne commence."""
+    if config['split'] != 'test':
+        return
+    if dirty:
+        raise SystemExit('Réserve refusée : des modifications ne sont pas commitées (git_dirty).')
+    if config.get('only'):
+        raise SystemExit('Réserve refusée : elle se pose en entier, sans --only.')
+    done = db.test_experiments()
+    if done:
+        raise SystemExit(f'Réserve refusée : déjà évaluée (expérience {done[0][0]}, {done[0][1]}).')
+
+
 def tool_trace(messages) -> list[dict]:
     """Les outils appelés, dans l'ordre : nom, arguments (sans la question, recopiée partout) et statut du résultat."""
     status = {m.tool_call_id: m.status for m in messages if isinstance(m, ToolMessage)}
@@ -99,6 +112,7 @@ async def run_experiment(path: Path, only: list[str] | None = None) -> int:
         config['only'] = only
     config['llm_model'] = settings.llm_model
     commit, dirty = git_state()
+    check_test_run(config, dirty)
     experiment_id = db.insert_experiment(config['name'], config, commit, dirty)
 
     # L'ontologie se règle à deux endroits : le prompt (ce processus) et le serveur MCP (son environnement)
