@@ -79,11 +79,11 @@ async def stream_with_steps(agent, messages: list):
         async for event in agent.astream_events(
             {'messages': messages}, {'recursion_limit': RECURSION_LIMIT}, version='v2'
         ):
-            if event['event'] == 'on_chat_model_stream':
-                # Seulement le texte écrit par le modèle, comme stream_answer : pas ses demandes d'outils
-                if event['data']['chunk'].content:
-                    yield 'text', event['data']['chunk'].content
-            elif (step := tracker.step(event)) is not None:
+            if event['event'] == 'on_chat_model_stream' and event['data']['chunk'].content:
+                # Le texte écrit par le modèle, comme stream_answer
+                yield 'text', event['data']['chunk'].content
+            if (step := tracker.step(event)) is not None:
+                # Les étapes, dont l'annonce d'un outil que le modèle est en train de demander
                 yield 'step', step
     except GraphRecursionError:
         yield 'text', TOO_MANY_STEPS

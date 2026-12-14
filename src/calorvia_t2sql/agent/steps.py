@@ -17,6 +17,12 @@ class StepTracker:
     def step(self, event: dict) -> dict | None:
         """L'étape que décrit cet événement, ou None s'il ne concerne pas les étapes (le texte, par exemple)."""
         kind = event['event']
+        if kind == 'on_chat_model_stream':
+            # Le nom de l'outil arrive tôt dans le flux du modèle, avant ses arguments (le SQL) : on l'annonce
+            for chunk in getattr(event['data'].get('chunk'), 'tool_call_chunks', None) or []:
+                if chunk.get('name'):
+                    return {'type': 'tool_call', 'tool': chunk['name']}
+            return None
         if kind == 'on_chat_model_start':
             return {'type': 'thinking'}
         if kind == 'on_tool_start':

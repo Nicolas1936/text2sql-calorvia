@@ -23,9 +23,22 @@ def _tool_end(name: str, run_id: str, content: str, status: str = 'success') -> 
     return {'event': 'on_tool_end', 'name': name, 'run_id': run_id, 'data': {'output': output}}
 
 
+def _chunk_with_tool(name: str | None) -> dict:
+    """Un morceau du flux du modèle qui porte une demande d'outil : le nom d'abord, puis les arguments seuls."""
+    chunk = AIMessageChunk(content='', tool_call_chunks=[{'name': name, 'args': '{"sql": "SEL', 'id': 'c1', 'index': 0}])
+    return {'event': 'on_chat_model_stream', 'name': 'ChatOpenAI', 'data': {'chunk': chunk}}
+
+
 def test_model_call_is_thinking():
     """Chaque appel du modèle relance la réflexion à l'écran."""
     assert _tracker().step({'event': 'on_chat_model_start', 'name': 'ChatOpenAI', 'data': {}}) == {'type': 'thinking'}
+
+
+def test_tool_is_announced_as_soon_as_its_name_streams():
+    """Le nom d'execute_sql arrive des secondes avant l'outil : on l'annonce ; les morceaux d'arguments ne disent rien."""
+    tracker = _tracker()
+    assert tracker.step(_chunk_with_tool('execute_sql')) == {'type': 'tool_call', 'tool': 'execute_sql'}
+    assert tracker.step(_chunk_with_tool(None)) is None
 
 
 def test_tool_call_gives_its_input_then_its_answer_and_duration():
@@ -89,17 +102,18 @@ def _collect(agent) -> list:
 
 
 def test_stream_gives_steps_then_text():
-    """Une question courte : la réflexion, l'outil (début et fin), puis la réponse mot à mot."""
+    """Une question courte : la réflexion, l'annonce de l'outil, l'outil (début et fin), puis la réponse mot à mot."""
     events = [
         {'event': 'on_chat_model_start', 'name': 'ChatOpenAI', 'data': {}},
+        _chunk_with_tool('list_tables'),
         _tool_start('list_tables', 'run-1', {'source': 'erp'}),
         _tool_end('list_tables', 'run-1', '[{"table": "VTE_FACT"}]'),
         {'event': 'on_chat_model_stream', 'name': 'ChatOpenAI', 'data': {'chunk': AIMessageChunk(content='')}},
         {'event': 'on_chat_model_stream', 'name': 'ChatOpenAI', 'data': {'chunk': AIMessageChunk(content='23 tables')}},
     ]
     items = _collect(ScriptedAgent(events))
-    assert [kind for kind, _ in items] == ['step', 'step', 'step', 'text']
-    assert [value['type'] for kind, value in items if kind == 'step'] == ['thinking', 'tool_start', 'tool_end']
+    assert [kind for kind, _ in items] == ['step', 'step', 'step', 'step', 'text']
+    assert [value['type'] for kind, value in items if kind == 'step'] == ['thinking', 'tool_call', 'tool_start', 'tool_end']
     assert items[-1] == ('text', '23 tables')
 
 
