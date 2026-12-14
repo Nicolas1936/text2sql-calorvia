@@ -63,7 +63,7 @@ Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (av
 - [X] Six expériences, de « sans ontologie » au coupe-boucle (13 et 14 décembre 2026) : exp06 retenue, 22 chiffres justes sur 27 et le bon comportement aux 41 questions ([détail](evaluation.md#les-expériences))
 - [X] La réserve, posée une seule fois (14 décembre 2026) : 4 chiffres justes sur 4, le bon comportement à 6 questions sur 7 ([détail](evaluation.md#la-réserve))
 - [X] Export dans `results/`, et cinq questions ratées analysées ([détail](evaluation.md#cinq-questions-ratées))
-- [ ] Pull request `feat/evaluation` vers `main`, puis tag `v0.5-evaluation`
+- [X] Pull request `feat/evaluation` vers `main`, puis tag `v0.5-evaluation`
 
 ## Étape 6 : la clôture (tag `v1.0`)
 
