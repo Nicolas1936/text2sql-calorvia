@@ -2,7 +2,7 @@
 
 L'agent ne doit jamais modifier les bases. La validation sqlglot ([validate_sql.md](validate_sql.md)) est la première barrière : elle refuse tout ce qui n'est pas un `SELECT`. Mais elle peut avoir un bug ou un cas oublié. Si une écriture la passe, **la base doit la refuser elle-même**.
 
-[tests/test_readonly.py](../tests/test_readonly.py) le vérifie : il contourne la validation, envoie des écritures à `execute_sql`, et contrôle que chaque base les refuse. Les autres outils sont résumés dans le [README](../README.md#serveur-mcp).
+[tests/test_readonly.py](../tests/test_readonly.py) le vérifie : il contourne la validation, envoie des écritures à `execute_sql`, et contrôle que chaque base les refuse. Les autres outils sont résumés dans le [README](../README.md#le-serveur-mcp).
 
 ## Les protections de la base
 

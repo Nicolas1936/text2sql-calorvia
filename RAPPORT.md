@@ -52,7 +52,7 @@ Une question suit ce chemin :
 
 ## 3. Les choix, et leurs raisons
 
-### Le serveur MCP ([détail](README.md#serveur-mcp))
+### Le serveur MCP ([détail](README.md#le-serveur-mcp))
 
 | Choix | Pourquoi |
 |---|---|
