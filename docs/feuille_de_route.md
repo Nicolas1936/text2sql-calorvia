@@ -68,6 +68,7 @@ Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (av
 ## Étape 6 : la clôture (tag `v1.0`)
 
 - [X] `RAPPORT.md` : choix, résultats, limites, sécurité
-- [ ] README final
-- [ ] Bonus : graphiques, mémoire
+- [X] README final : de zéro à une première réponse par `curl`, l'architecture, la sécurité, tous les tests
+- [X] Bonus, la mémoire : « et pour avril ? » comprend de quoi on parle, grâce à l'historique que renvoie le client (pas de mémoire côté serveur)
+- [ ] Bonus, les graphiques : non réalisés
 - [ ] Inviter le formateur comme collaborateur GitHub
