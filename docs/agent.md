@@ -127,4 +127,3 @@ Les réponses de l'agent lui-même seront mesurées par l'évaluation de l'étap
 - **La mémoire**, un bonus de l'énoncé. Les conversations ne sont pas conservées : l'API reçoit l'historique du client à chaque appel.
 - **La question dans le journal.** Le journal compte sur le modèle pour recopier la question dans le paramètre `question`. Il l'a fait à chaque essai, mais rien ne l'y oblige.
 - **Les journaux de l'API.** Le serveur MCP écrit chaque `ToolError` sur sa sortie d'erreur (niveau INFO), et ces lignes se mêlent aux journaux de l'API.
-- **L'interrupteur « sans ou avec ontologie »**, pour l'évaluation : il commandera le glossaire du prompt et les termes de la fiche.
