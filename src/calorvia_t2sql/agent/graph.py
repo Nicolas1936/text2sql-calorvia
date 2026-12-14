@@ -5,6 +5,7 @@ from langgraph.errors import GraphRecursionError
 from openai import APIStatusError
 
 from calorvia_t2sql.agent.llm import get_llm
+from calorvia_t2sql.agent.loops import LoopBreaker
 from calorvia_t2sql.agent.prompt import system_prompt
 
 # Un appel du modèle et un passage par les outils comptent chacun pour une étape :
@@ -33,8 +34,10 @@ def context_full(error: APIStatusError) -> bool:
 
 
 def build_agent(tools):
-    """Le graphe : le modèle appelle des outils, lit leurs résultats, et recommence jusqu'à répondre sans outil."""
-    return create_agent(model=get_llm(), tools=tools, system_prompt=system_prompt())
+    """Le graphe : le modèle appelle des outils, lit leurs résultats, et recommence jusqu'à répondre sans outil.
+    S'il relance trois fois le même appel, le tour suivant se fait sans outils (LoopBreaker)."""
+    return create_agent(model=get_llm(), tools=tools, system_prompt=system_prompt(),
+                        middleware=[LoopBreaker()])
 
 
 async def ask(agent, messages: list) -> list:

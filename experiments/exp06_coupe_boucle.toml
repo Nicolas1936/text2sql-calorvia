@@ -1,0 +1,6 @@
+# Comme exp05, plus le coupe-boucle (agent/loops.py) : au 3e appel d'outil identique, le tour suivant du modèle
+# se fait sans outils, avec la consigne de répondre avec ce qu'il a. Dans exp05, Q21 et Q29 s'arrêtaient à la
+# limite des 40 étapes en relançant la même requête ; à l'essai (expérience 59), Q21 devient juste et Q29 répond.
+split = 'dev'
+use_ontology = true
+parallel = 1             # comme exp01 à exp05 : une question à la fois
