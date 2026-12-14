@@ -12,10 +12,13 @@ L'[énoncé](../projet_text2sql_enonce.md) l'exige : aucune donnée de Calorvia 
 
 Mesuré le 7 décembre 2026 sur une NVIDIA RTX PRO 4000 Blackwell de 24 Go : 22,3 Go utilisés avec les trois modèles, dont 1,3 Go pour le bureau.
 
+**Le juge de l'évaluation.** `t2sql-judge` sert Gemma 4 26B-A4B (GGUF 4 bits, llama.cpp build 12464) sur le port 8003, sous le nom `gemma-4-26b`, dans son propre profil, `judge`. C'est un autre modèle que celui de l'agent, pour qu'un modèle ne se note pas lui-même. Il ne tient pas sur la carte avec le LLM : on arrête l'un avant de démarrer l'autre ([commandes](evaluation.md#reproduire)).
+
 Les poids sont lus en lecture seule dans le dossier `MODELS_DIR` du `.env`. C'est le même dossier que celui du projet calorvia_rag : rien n'est copié. Il doit contenir :
 
 ```
 qwen3.8-27b/llama/Qwen3.8-27B-UD-Q4_K_XL.gguf
+gemma4-26b-a4b/llama/gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf   (le juge)
 rag/embedder/bge-m3/
 rag/reranker/bge-reranker-v2-m3/
 ```

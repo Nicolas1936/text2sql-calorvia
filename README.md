@@ -23,7 +23,7 @@ Il n'y a pas de clé étrangère entre les bases : les liens sont des convention
 
 - Docker et Docker Compose.
 - Les ports `1433`, `5433`, `5434` et `5435` libres sur la machine, et `9000` pour l'API de l'agent.
-- Pour les modèles locaux (optionnels, profil `models`) : une carte NVIDIA de 24 Go, le NVIDIA Container Toolkit, et les ports `8000` à `8002` libres ([détail](docs/modeles.md)).
+- Pour les modèles locaux (optionnels, profil `models`) : une carte NVIDIA de 24 Go, le NVIDIA Container Toolkit, et les ports `8000` à `8003` libres ([détail](docs/modeles.md)). Le port 8003 sert au juge de l'évaluation (profil `judge`).
 - Du temps au premier démarrage : le script de l'ERP fait 140 000 lignes.
 - Mac avec puce Apple : l'image SQL Server tourne en émulation `linux/amd64` (voir le guide de restauration).
 - Pour le code Python : [uv](https://docs.astral.sh/uv/) (voir `pyproject.toml`).
@@ -56,6 +56,8 @@ docker compose --profile models up -d --wait t2sql-llm
 ```
 
 Ils répondent sur les ports 8000 (LLM Qwen 3.8 27B), 8001 (embeddings) et 8002 (reranker). Ils ne doivent jamais tourner en même temps que ceux du projet calorvia_rag ([détail](docs/modeles.md)).
+
+Le juge de l'évaluation, Gemma 4 26B (port 8003, profil `judge`), prend la place du LLM le temps de noter une expérience : les deux ne tiennent pas ensemble sur la carte ([détail](docs/evaluation.md#comment-on-mesure)).
 
 Pour vérifier que tout fonctionne :
 
@@ -170,6 +172,18 @@ uv run calorvia-t2sql-api                                                       
 
 Avec le SDK `openai` : `OpenAI(base_url="http://127.0.0.1:9000/v1", api_key="...")` et le modèle `calorvia-agent`, avec ou sans streaming. L'architecture, les choix et les premiers essais sont dans [docs/agent.md](docs/agent.md).
 
+## L'évaluation
+
+48 questions, dont on connaît la réponse, mesurent l'agent : ses chiffres (à 0,05 % près), les pièges évités, et son comportement devant les questions ambiguës, impossibles ou malveillantes, noté par un juge LLM. Chaque expérience est enregistrée dans la base de l'application, avec son commit. La configuration retenue (exp06 : l'ontologie et le coupe-boucle) donne 22 chiffres justes sur 27 sur les 41 questions de développement, aucun piège, et le bon comportement aux 41 questions. Sur les 7 questions de réserve, posées une seule fois, elle donne 4 chiffres justes sur 4 et le bon comportement à 6 questions sur 7.
+
+```bash
+uv run python -m calorvia_t2sql.evaluation experiments/exp06_coupe_boucle.toml   # une expérience (le LLM doit tourner)
+uv run python -m calorvia_t2sql.evaluation.judge 60                              # le juge (Gemma à la place du LLM)
+uv run python -m calorvia_t2sql.evaluation.export                                # l'export dans results/
+```
+
+Le jeu, les mesures, les expériences, la réserve et cinq questions ratées sont dans [docs/evaluation.md](docs/evaluation.md). Les résultats, sans réponse ni nom, sont dans [results/](results/).
+
 ## Données personnelles
 
 `employees` contient le numéro national, l'IBAN et l'adresse des travailleurs. Le compte `agent_ro` n'a pas accès à ces trois colonnes. Depuis le 8 décembre 2026, il ne lit plus non plus la paie individuelle (`payslips`, `payslip_lines`, `salary_history`) : la règle du projet, provisoire, est que personne ne la voit ([détail](docs/lecture_seule.md#la-paie-individuelle-illisible-3-tests)). Il en lit des totaux par une vue, `commission_monthly_totals`, qui regroupe au moins 5 personnes par ligne ([détail](docs/lecture_seule.md#les-totaux-de-paie-par-une-vue-2-tests)). Depuis le 9 décembre 2026, il ne lit plus le motif des absences (`timesheets.absence_code`) : une absence pour maladie ou accident du travail est une donnée de santé. La vue `absence_monthly_totals` en donne des totaux par mois et par motif, d'au moins 5 personnes ([détail](docs/lecture_seule.md#les-absences-de-santé-par-une-vue-4-tests)). Les noms, dates de naissance et e-mails de `employees` restent lisibles, comme le barème d'une personne : l'agent ne sert qu'à la directrice financière et à son équipe. Sa consigne lui interdit de recalculer la commission d'un commercial nommé, et de déduire le motif d'une absence de ses heures ([prompts/agent.txt](prompts/agent.txt)) : au premier essai, Q12 est refusée sans aucune requête ([détail](docs/agent.md#les-premiers-essais)). Le journal des requêtes ne copie pas les résultats, seulement leur nombre de lignes ; mais une question ou un `WHERE` peut contenir un nom ([détail](docs/journal.md#les-données-personnelles)).
@@ -181,14 +195,17 @@ Avec le SDK `openai` : `OpenAI(base_url="http://127.0.0.1:9000/v1", api_key="...
 | [guide_restauration_sources.md](guide_restauration_sources.md) | Monter les trois bases avec Docker, vérifier, se connecter. À lire en premier. |
 | [presentation_sources_calorvia.md](presentation_sources_calorvia.md) | Ce que contiennent les bases, les liens, douze questions pour démarrer. |
 | [projet_text2sql_enonce.md](projet_text2sql_enonce.md) | L'énoncé du projet. |
-| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [journal des requêtes](docs/journal.md), [agent et son API](docs/agent.md), [modèles locaux](docs/modeles.md), [ontologie](docs/ontologie.md) et [sa certification](docs/certification.md), [feuille de route](docs/feuille_de_route.md). |
-| [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie), la base de l'application (journal) et les modèles locaux (profil `models`). Lit le fichier `.env` de la racine. |
+| [docs/](docs/) | Documentation détaillée : liens entre les sources, exemples des 12 questions, outils [`get_table_card`](docs/get_table_card.md), [`find_values`](docs/find_values.md) et [`validate_sql`](docs/validate_sql.md), [lecture seule et ses tests](docs/lecture_seule.md), [journal des requêtes](docs/journal.md), [agent et son API](docs/agent.md), [évaluation](docs/evaluation.md), [modèles locaux](docs/modeles.md), [ontologie](docs/ontologie.md) et [sa certification](docs/certification.md), [feuille de route](docs/feuille_de_route.md). |
+| [docker-compose.yml](docker-compose.yml) | Les trois bases (ERP, comptabilité, paie), la base de l'application (journal), les modèles locaux (profil `models`) et le juge de l'évaluation (profil `judge`). Lit le fichier `.env` de la racine. |
 | [.env.template](.env.template) | Modèle du fichier `.env` (mots de passe, ports, adresses des modèles). |
 | [docker/](docker/) | Scripts appelés par `docker-compose.yml` : restauration des sources, activation de pgvector dans la base de l'application. |
 | [ontology/](ontology/README.md) | La configuration d'auto-ontology (correctifs, `.env`, compose, scripts) et l'ontologie certifiée exportée ([export/](ontology/export/README.md)). |
 | [sql/](sql/) | Les scripts des trois bases, le schéma de l'ERP, et `schema.sql` : les tables de l'application. |
 | `fiches_paie/` | Les 7 298 fiches de paie en PDF, référencées par `payslips.pdf_path` (dossier ignoré par git). |
 | [explore/](explore/) | Scripts et notes d'exploration des bases. |
-| [prompts/](prompts/) | Le prompt système de l'agent ([agent.txt](prompts/agent.txt)). |
-| [src/](src/) | Code Python du projet : configuration (`config.py`), accès à la base de l'application (`db.py`), serveur MCP (`mcp_server/`), agent (`agent/`) et son API (`api.py`). |
-| [tests/](tests/) | Tests `pytest` : validation du SQL, lecture seule des bases, journal des requêtes, fiche d'une table, erreurs des outils, API de l'agent. |
+| [prompts/](prompts/) | Le prompt système de l'agent ([agent.txt](prompts/agent.txt)) et celui du juge ([judge.txt](prompts/judge.txt)). |
+| [src/](src/) | Code Python du projet : configuration (`config.py`), accès à la base de l'application (`db.py`), serveur MCP (`mcp_server/`), agent (`agent/`), son API (`api.py`) et l'évaluation (`evaluation/`). |
+| [evaluation/](evaluation/) | Le jeu d'évaluation : 48 questions, avec la réponse attendue et la requête de référence ([questions.yaml](evaluation/questions.yaml)). |
+| [experiments/](experiments/) | Un fichier TOML par expérience : ce qui la distingue de la précédente, et pourquoi. |
+| [results/](results/) | Les résultats exportés de l'évaluation : des verdicts et des totaux, sans réponse ni nom. |
+| [tests/](tests/) | Tests `pytest` : validation du SQL, lecture seule des bases, journal des requêtes, fiche d'une table, erreurs des outils, API de l'agent, et l'évaluation (score, juge, coupe-boucle, garde-fou de la réserve, export). |

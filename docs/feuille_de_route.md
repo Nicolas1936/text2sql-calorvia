@@ -58,8 +58,12 @@ Le sens métier des bases, pour que l'agent ne se trompe pas sur les pièges (av
 
 ## Étape 5 : l'évaluation
 
-- [ ] Jeu d'au moins 40 questions avec réponses attendues (les 12 questions en sont la base)
-- [ ] Script qui passe les questions à l'agent et compte les bonnes réponses
+- [X] Jeu d'au moins 40 questions avec réponses attendues (les 12 questions en sont la base) : 48 questions en cinq familles (9 décembre 2026), avec la requête de référence et le piège ; 41 de développement, 7 de réserve ; 78 contrôles de contre-vérification, tous justes ([détail](evaluation.md#le-jeu-dévaluation))
+- [X] Script qui passe les questions à l'agent et compte les bonnes réponses (13 décembre 2026) : chiffres, pièges, dates et noms par le code, comportement par un juge LLM (Gemma 4), chaque expérience dans PostgreSQL avec son commit ([détail](evaluation.md#comment-on-mesure))
+- [X] Six expériences, de « sans ontologie » au coupe-boucle (13 et 14 décembre 2026) : exp06 retenue, 22 chiffres justes sur 27 et le bon comportement aux 41 questions ([détail](evaluation.md#les-expériences))
+- [X] La réserve, posée une seule fois (14 décembre 2026) : 4 chiffres justes sur 4, le bon comportement à 6 questions sur 7 ([détail](evaluation.md#la-réserve))
+- [X] Export dans `results/`, et cinq questions ratées analysées ([détail](evaluation.md#cinq-questions-ratées))
+- [ ] Pull request `feat/evaluation` vers `main`, puis tag `v0.5-evaluation`
 
 ## Étape 6 : la clôture (tag `v1.0`)
 
