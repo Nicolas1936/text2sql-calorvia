@@ -1,6 +1,10 @@
 """Le suivi des étapes : ce que l'écran de démonstration reçoit pour chaque événement de LangGraph."""
-from langchain_core.messages import ToolMessage
+import asyncio
 
+from langchain_core.messages import AIMessageChunk, ToolMessage
+from langgraph.errors import GraphRecursionError
+
+from calorvia_t2sql.agent.graph import TOO_MANY_STEPS, stream_with_steps
 from calorvia_t2sql.agent.steps import MAX_OUTPUT, StepTracker
 
 
@@ -63,3 +67,41 @@ def test_other_events_are_not_steps():
 
     assert tracker.step({'event': 'on_chat_model_stream', 'name': 'ChatOpenAI', 'data': {}}) is None
     assert tracker.step({'event': 'on_chat_model_end', 'name': 'ChatOpenAI', 'data': {}}) is None
+
+
+class ScriptedAgent:
+    """Un agent qui rejoue des événements écrits d'avance, ou lève une erreur."""
+
+    def __init__(self, events=(), error=None):
+        self.events, self.error = events, error
+
+    async def astream_events(self, *args, **kwargs):
+        if self.error:
+            raise self.error
+        for event in self.events:
+            yield event
+
+
+def _collect(agent) -> list:
+    async def run():
+        return [item async for item in stream_with_steps(agent, [])]
+    return asyncio.run(run())
+
+
+def test_stream_gives_steps_then_text():
+    """Une question courte : la réflexion, l'outil (début et fin), puis la réponse mot à mot."""
+    events = [
+        {'event': 'on_chat_model_start', 'name': 'ChatOpenAI', 'data': {}},
+        _tool_start('list_tables', 'run-1', {'source': 'erp'}),
+        _tool_end('list_tables', 'run-1', '[{"table": "VTE_FACT"}]'),
+        {'event': 'on_chat_model_stream', 'name': 'ChatOpenAI', 'data': {'chunk': AIMessageChunk(content='')}},
+        {'event': 'on_chat_model_stream', 'name': 'ChatOpenAI', 'data': {'chunk': AIMessageChunk(content='23 tables')}},
+    ]
+    items = _collect(ScriptedAgent(events))
+    assert [kind for kind, _ in items] == ['step', 'step', 'step', 'text']
+    assert [value['type'] for kind, value in items if kind == 'step'] == ['thinking', 'tool_start', 'tool_end']
+    assert items[-1] == ('text', '23 tables')
+
+
+def test_stream_too_many_steps_gives_the_fallback():
+    assert _collect(ScriptedAgent(error=GraphRecursionError())) == [('text', TOO_MANY_STEPS)]
