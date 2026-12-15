@@ -19,11 +19,59 @@ Une question, et l'agent au travail. L'écran est un client [Chainlit](https://d
 Il faut l'API de l'agent, donc les trois sources et le LLM ([démarrage rapide](../README.md#démarrage-rapide)).
 
 ```bash
-uv run calorvia-t2sql-api                         # terminal 1, à la racine : l'API, port 9000
-cd demo && uv run chainlit run app.py --port 8500 # terminal 2 : l'écran
+uv run calorvia-t2sql-api                                      # terminal 1, à la racine : l'API, port 9000
+cd demo && VIRTUAL_ENV= uv run chainlit run app.py --port 8500 # terminal 2 : l'écran
 ```
 
-Puis http://localhost:8500, dans Chrome. Le port 8000 de Chainlit par défaut est pris par llama.cpp. La première fois, `uv` installe l'environnement de `demo/`, qui est à part (voir [les choix](#les-choix)). Si l'API tourne ailleurs : `CALORVIA_API_URL=http://.../v1/chat/completions`.
+Puis http://localhost:8500, dans Chrome. Le port 8000 de Chainlit par défaut est pris par llama.cpp. La première fois, `uv` installe l'environnement de `demo/`, qui est à part (voir [les choix](#les-choix)). `VIRTUAL_ENV=` évite un avertissement de `uv` quand VS Code a activé le `.venv` de la racine dans le terminal : l'écran tourne de toute façon dans celui de `demo/`. Si l'API tourne ailleurs : `CALORVIA_API_URL=http://.../v1/chat/completions`.
+
+## Avant la démonstration
+
+Compter 20 minutes : le LLM met quelques minutes à se charger.
+
+**La veille**, le code et les deux environnements à jour, pour que rien ne s'installe le jour même :
+
+```bash
+git switch main && git pull
+uv sync
+cd demo && VIRTUAL_ENV= uv sync && cd ..
+```
+
+**Le jour même, dans l'ordre :**
+
+1. **La carte graphique libre.** Ni les modèles de calorvia_rag, ni le juge Gemma : les piles de modèles ne tiennent pas ensemble sur la carte ([détail](modeles.md#jamais-en-même-temps-que-les-modèles-du-rag)). Les bases de calorvia_rag (`postgres`, `qdrant`) peuvent rester.
+   ```bash
+   docker ps --format '{{.Names}}' | grep -E '^(vllm-|llama-|t2sql-judge)'   # rien ne doit s'afficher
+   ```
+2. **Les bases.** `compta-postgres`, `erp-sqlserver`, `paie-postgres` et `t2sql-postgres` doivent être `healthy`.
+   ```bash
+   docker compose up -d
+   docker compose ps
+   ```
+3. **Le LLM**, quelques minutes. Il doit répondre `qwen3.8-27b`. Ensuite, `nvidia-smi` montre environ 22 900 MiB occupés sur 24 467 : le LLM, avec l'embedder et le reranker, qui démarrent avant lui.
+   ```bash
+   docker compose --profile models up -d --wait t2sql-llm
+   curl -s http://127.0.0.1:8000/v1/models
+   ```
+4. **L'API**, dans le terminal 1, à la racine. D'un autre terminal, `curl -s http://127.0.0.1:9000/v1/models` doit répondre `calorvia-agent`. Le journal reste allumé : la démonstration est un vrai usage de l'agent.
+   ```bash
+   uv run calorvia-t2sql-api
+   ```
+5. **L'écran**, dans le terminal 2. Chainlit écrit `Your app is available at http://localhost:8500`.
+   ```bash
+   cd demo && VIRTUAL_ENV= uv run chainlit run app.py --port 8500
+   ```
+6. **Chrome**, sur http://localhost:8500 :
+   - une fenêtre d'au moins 1440 px de large : la colonne (680 px) reste alors libre à côté du panneau (380 px). Sur un écran plus étroit, zoomer en arrière (Ctrl + −) jusqu'à ce que le panneau ne couvre plus le texte ;
+   - « Nouvelle discussion », pour repartir de l'accueil et de ses quatre questions.
+
+**Pendant**, rien d'autre sur le LLM : ni évaluation, ni autre client. Ils ralentiraient l'agent. Une question prend une trentaine de secondes, une question croisée jusqu'à quelques minutes : « Arrêter » la coupe.
+
+**Après**, Ctrl+C dans les deux terminaux, puis libérer la carte. Les bases peuvent rester.
+
+```bash
+docker compose --profile models stop t2sql-llm t2sql-reranker t2sql-embedder
+```
 
 ## Ce que montre l'écran
 
@@ -104,7 +152,7 @@ Le 14 décembre 2026, avec le vrai LLM et le journal coupé : `query_log` est re
 
   Aucune erreur dans la console ni dans les logs.
 - **Arrêter coupe vraiment l'agent** : un client coupé en pleine question libère le slot de llama.cpp en moins de 0,5 s.
-- **« Nouvelle conversation »** provoquait une erreur « Session not found » dans le log de Chainlit. `Details.jsx` signalait la fermeture du panneau avec la session qui venait de disparaître. Corrigé, puis vérifié avec une fausse API qui rejoue un flux enregistré, sans LLM.
+- **« Nouvelle discussion »** provoquait une erreur « Session not found » dans le log de Chainlit. `Details.jsx` signalait la fermeture du panneau avec la session qui venait de disparaître. Corrigé, puis vérifié avec une fausse API qui rejoue un flux enregistré, sans LLM.
 
 ## Les tests
 

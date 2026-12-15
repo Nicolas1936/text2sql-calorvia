@@ -136,7 +136,7 @@ export default function Details() {
   }, [props.live]);
   // Le composant disparaît à chaque mise à jour, puis revient aussitôt. S'il ne revient pas alors que
   // sa question est toujours à l'écran, l'utilisateur a fermé le panneau : on le signale, pour qu'il reste fermé.
-  // Après « Nouvelle conversation », la question a disparu avec la session : il n'y a rien à signaler.
+  // Après « Nouvelle discussion », la question a disparu avec la session : il n'y a rien à signaler.
   useEffect(() => () => {
     setTimeout(() => {
       if (!document.querySelector('[data-calorvia-details]')

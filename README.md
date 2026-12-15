@@ -93,10 +93,10 @@ uv run pytest -v --tb=short
 L'API tournant, dans un autre terminal :
 
 ```bash
-cd demo && uv run chainlit run app.py --port 8500
+cd demo && VIRTUAL_ENV= uv run chainlit run app.py --port 8500   # VIRTUAL_ENV= : ignorer le .venv de la racine
 ```
 
-Puis http://localhost:8500. La réponse s'écrit au fil de l'eau ; sous elle, l'étape en cours. Le panneau **Détails** montre en direct les outils appelés, la requête SQL envoyée et ce que garde le journal. L'écran a son propre environnement, installé par `uv` au premier lancement ([détail](docs/demo.md)).
+Puis http://localhost:8500. La réponse s'écrit au fil de l'eau ; sous elle, l'étape en cours. Le panneau **Détails** montre en direct les outils appelés, la requête SQL envoyée et ce que garde le journal. L'écran a son propre environnement, installé par `uv` au premier lancement ([détail](docs/demo.md)). Avant une démonstration, suivre la [liste de démarrage](docs/demo.md#avant-la-démonstration).
 
 ## L'architecture
 
