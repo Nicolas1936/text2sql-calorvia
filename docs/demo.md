@@ -78,6 +78,7 @@ docker compose --profile models stop t2sql-llm t2sql-reranker t2sql-embedder
 - **Au départ**, quatre questions proposées : le chiffre d'affaires de mars 2026, et trois questions de la directrice financière dans l'énoncé.
 - **Sous la réponse, pendant le calcul**, le statut nomme ce que fait l'agent : « Recherche des tables de l'ERP… », « Lecture de la fiche de VTE_FACT… », « Vérification de la requête… », « Recherche de la réponse dans l'ERP… », puis « Rédaction de la réponse… ». En dessous, le nombre d'étapes et le temps écoulé, et le bouton « Voir le détail » ou « Masquer le détail ».
 - **À la fin**, le bilan : « ✓ 4 étapes · 32,3 s · ERP ».
+- **Si la réponse montre une requête qui n'a pas été exécutée**, un avertissement remplace la coche : « Aucune requête exécutée pour cette réponse : chiffre non vérifié. » C'est une seconde sécurité : l'agent écarte déjà ces réponses ([agent.md](agent.md#les-choix)). Un refus n'affiche pas de requête, donc pas d'avertissement.
 - **Le panneau Détails** fait 380 px. Il glisse par-dessus la conversation, qui reste centrée sur 680 px. Il a trois onglets :
   - **Étapes.** Chaque appel d'outil a son statut (✓, ou « ! » pour un refus), ce qu'il a fait (« Lire la fiche de VTE_FACT ») et sa durée. Une étape ouverte montre un résumé de la réponse de l'outil : le nombre de tables, la règle de l'ontologie que la requête reprend, les colonnes utiles, le résultat en tableau. La réponse brute est disponible à la demande. Pendant le calcul, la dernière ligne annonce l'outil en cours, en noir, et son statut, en bleu. Les étapes restent fermées : on ouvre celle qu'on veut.
   - **SQL.** La requête envoyée, une clause par ligne, avec sa base, son moteur et son état (acceptée, refusée, erreur de la base). Les requêtes refusées avant elle sont dessous, avec la raison du refus.
@@ -160,7 +161,7 @@ Le 14 décembre 2026, avec le vrai LLM et le journal coupé : `query_log` est re
 |---|---|---|
 | [tests/test_steps.py](../tests/test_steps.py) | 8 | Les étapes tirées des événements de LangGraph, l'outil annoncé dès son nom, un refus et sa raison, une réponse longue coupée, le flux texte et étapes, le message de repli quand l'agent tourne en rond. |
 | [tests/test_api.py](../tests/test_api.py) | 3 de plus | Le format d'un événement `step` ; les étapes avant le texte avec `trace` ; aucune étape sans lui. |
-| [demo/tests/test_details.py](../demo/tests/test_details.py) | 15 | La question de mars avec ses temps réels : les libellés, les durées, les résumés (règle de l'ontologie, colonnes utiles, résultat en français), le SQL mis en forme, le journal, le bilan, un refus corrigé, un arrêt. |
+| [demo/tests/test_details.py](../demo/tests/test_details.py) | 20 | La question de mars avec ses temps réels : les libellés, les durées, les résumés (règle de l'ontologie, colonnes utiles, résultat en français), le SQL mis en forme, le journal, le bilan, un refus corrigé, un arrêt, l'avertissement d'une requête jamais exécutée. |
 | [demo/tests/test_agent_client.py](../demo/tests/test_agent_client.py) | 5 | La lecture du flux SSE, la question envoyée avec `stream` et `trace`, une erreur de l'API, l'API éteinte, un flux coupé avant `[DONE]`. |
 
 Aucun ne demande le LLM. Les tests de `demo/` se lancent dans son environnement : `cd demo && uv run pytest`.

@@ -20,6 +20,8 @@ JOURNALED = ('find_values', 'validate_sql', 'execute_sql')
 RAW_MAX = 6_000        # la réponse brute d'un outil, telle qu'affichée à la demande
 TABLE_ROWS = 8         # les premières lignes d'un résultat, dans le résumé d'execute_sql
 
+NOT_EXECUTED = 'Aucune requête exécutée pour cette réponse : chiffre non vérifié.'
+
 # Une colonne dont la valeur n'est pas une quantité : pas de séparateur de milliers (2026, pas 2 026).
 _NOT_A_QUANTITY = re.compile(r'(^|_)(ID|NUM|NO|CODE|REF|ANNEE|AN|YEAR|MOIS|MONTH|MATRICULE|MAT)$', re.I)
 _NUMBER = re.compile(r'-?\d+(\.\d+)?')
@@ -199,6 +201,14 @@ class Turn:
                 return s
         return None
 
+    def warning(self) -> str | None:
+        """La réponse montre une requête SQL, mais aucune n'a été exécutée pour cette question : le modèle a pu
+        inventer le chiffre. Le bloc SQL est le seul signe retenu, pas les montants : un refus peut en citer un."""
+        if self.phase != 'done' or '```sql' not in self.text.lower():
+            return None
+        executed = any(s['tool'] == 'execute_sql' and outcome(s) == 'ok' for s in self.steps)
+        return None if executed else NOT_EXECUTED
+
     def current_tool(self) -> str:
         if self.phase != 'tool':
             return ''
@@ -246,6 +256,7 @@ class Turn:
             'started': self.started * 1000,
             'now': self.clock() * 1000,
             'summary': self.summary(),
+            'warning': self.warning(),
             'stoppedAt': fr_seconds(self.elapsed()),
             'error': self.error,
             'panelOpen': panel_open,

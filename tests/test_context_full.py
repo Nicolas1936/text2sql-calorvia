@@ -22,9 +22,9 @@ class FailingAgent:
     async def ainvoke(self, *args, **kwargs):
         raise self.error
 
-    async def astream(self, *args, **kwargs):
+    async def astream_events(self, *args, **kwargs):
         raise self.error
-        yield   # fait de astream un générateur asynchrone
+        yield   # fait de astream_events un générateur asynchrone
 
 
 async def _streamed(agent) -> str:

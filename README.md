@@ -86,7 +86,7 @@ La réponse arrive en une trentaine de secondes : **13 599 646,63 € HT**, avec
 uv run pytest -v --tb=short
 ```
 
-152 tests ; aucun ne demande le LLM de l'agent ([détail](#les-tests)).
+162 tests ; aucun ne demande le LLM de l'agent ([détail](#les-tests)).
 
 ### 5. L'écran de démonstration
 
@@ -245,7 +245,7 @@ La section 5 de la [présentation des sources](presentation_sources_calorvia.md#
 uv run pytest -v --tb=short
 ```
 
-152 tests. Les tests d'une base arrêtée sont sautés, comme ceux qui demandent le juge quand Gemma ne tourne pas. Aucun ne demande le LLM de l'agent. Les tests n'écrivent pas dans le journal de l'agent, sauf ceux du journal lui-même ([tests/conftest.py](tests/conftest.py)).
+162 tests. Les tests d'une base arrêtée sont sautés, comme ceux qui demandent le juge quand Gemma ne tourne pas. Aucun ne demande le LLM de l'agent. Les tests n'écrivent pas dans le journal de l'agent, sauf ceux du journal lui-même ([tests/conftest.py](tests/conftest.py)).
 
 | Fichier | Tests | Ce qu'il vérifie | Besoin |
 |---|---|---|---|
@@ -258,6 +258,7 @@ uv run pytest -v --tb=short
 | [test_api.py](tests/test_api.py) | 6 | L'API : `/v1/models`, les messages système du client écartés, le streaming, les étapes avec `trace`. | Rien |
 | [test_steps.py](tests/test_steps.py) | 8 | Les étapes de l'agent tirées des événements de LangGraph, l'outil annoncé dès son nom ([détail](docs/demo.md#les-tests)). | Rien |
 | [test_loops.py](tests/test_loops.py) | 4 | Le coupe-boucle. | Rien |
+| [test_query_guard.py](tests/test_query_guard.py) | 10 | Une réponse qui montre du SQL jamais exécuté est écartée, y compris en streaming. | Rien |
 | [test_context_full.py](tests/test_context_full.py) | 3 | Un contexte plein donne une réponse, pas une panne. | Rien |
 | [test_fallbacks.py](tests/test_fallbacks.py) | 3 | Les réponses de secours comptent comme des échecs, sans le juge. | Rien |
 | [test_scoring.py](tests/test_scoring.py) | 13 | Le score des chiffres, des pièges, des dates et des noms. | Rien |
@@ -266,7 +267,7 @@ uv run pytest -v --tb=short
 | [test_experiments.py](tests/test_experiments.py) | 5 | Les tables de l'évaluation, et le garde-fou de la réserve. | La base de l'application |
 | [test_export.py](tests/test_export.py) | 2 | Les totaux de l'export dans `results/`. | Rien |
 
-L'écran de démonstration a ses 20 tests, dans son propre environnement : `cd demo && uv run pytest` ([détail](docs/demo.md#les-tests)).
+L'écran de démonstration a ses 25 tests, dans son propre environnement : `cd demo && uv run pytest` ([détail](docs/demo.md#les-tests)).
 
 ## Structure du dépôt
 
