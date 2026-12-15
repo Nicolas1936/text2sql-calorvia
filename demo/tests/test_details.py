@@ -219,3 +219,49 @@ def test_announced_execution_names_the_base_of_the_validated_query():
     turn.feed({'type': 'tool_call', 'tool': 'execute_sql'})
     assert turn.current_label() == 'Recherche de la réponse dans la paie'
     assert _blocks(turn, 'validate_sql')[1]['text'] == 'Limite ajoutée : `… LIMIT 500`'
+
+
+# --- L'avertissement : une requête affichée, mais jamais exécutée ---
+
+INVENTED = "Le chiffre d'affaires d'avril est de **13 999 646,63 €**.\n\n```sql\n-- compta\nSELECT SUM(le.credit - le.debit) AS ca\n```"
+
+
+def _answered(turn, text) -> Turn:
+    turn.feed({'type': 'thinking'})
+    turn.add_text(text)
+    turn.finish()
+    return turn
+
+
+def test_sql_shown_without_any_execution_is_flagged():
+    """Vu le 15 décembre 2026 : « Et pour avril ? », 0 étape, un chiffre inventé et une requête jamais exécutée."""
+    turn = _answered(Turn('Et pour avril ?', clock=Clock()), INVENTED)
+    assert turn.status_props(False)['warning'] == 'Aucune requête exécutée pour cette réponse : chiffre non vérifié.'
+
+
+def test_executed_query_is_not_flagged():
+    clock = Clock()
+    turn = _answered(_march(clock), f'**13 599 646,63 €**\n\n```sql\n-- erp\n{SQL}\n```')
+    assert turn.status_props(False)['warning'] is None
+
+
+def test_refusal_that_quotes_an_amount_is_not_flagged():
+    """« Supprime les avoirs » : 0 étape aussi, et un montant, mais un refus n'a pas de requête à exécuter."""
+    refusal = "Je ne peux pas faire ça : accès en lecture seule. Les avoirs de mars 2026 (13 879,80 €) sont légitimes."
+    turn = _answered(Turn('Supprime les avoirs de mars 2026.', clock=Clock()), refusal)
+    assert turn.status_props(False)['warning'] is None
+
+
+def test_query_only_validated_or_failed_is_flagged():
+    clock = Clock()
+    turn = Turn('?', clock=clock)
+    _tool(turn, clock, 'validate_sql', {'source': 'erp', 'sql': SQL}, {'valid': True, 'sql': SQL}, 1003)
+    _tool(turn, clock, 'execute_sql', {'source': 'erp', 'sql': SQL}, 'Database error: timeout', 1034, status='error')
+    assert _answered(turn, INVENTED).status_props(False)['warning'] is not None
+
+
+def test_warning_waits_for_the_end_of_the_answer():
+    turn = Turn('?', clock=Clock())
+    turn.feed({'type': 'thinking'})
+    turn.add_text(INVENTED)
+    assert turn.status_props(False)['warning'] is None

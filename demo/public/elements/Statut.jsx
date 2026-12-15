@@ -64,6 +64,18 @@ export default function Statut() {
       </div>
     );
   }
+  // La réponse montre une requête qui n'a pas été exécutée : un avertissement à la place de la coche
+  if (props.warning) {
+    return (
+      <div className={footer} role="alert" data-calorvia-turn={props.turn}>
+        <span className="cv-warn-text"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 3.5L22 20.5H2L12 3.5z" /><path d="M12 10v4.5M12 17.4v.1" /></svg></span>
+        <span><strong className="cv-warn-text">{props.warning}</strong> {props.summary}</span>
+        {toggle}
+      </div>
+    );
+  }
   return (
     <div className={footer} data-calorvia-turn={props.turn}>
       <span className="cv-ok-text"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"

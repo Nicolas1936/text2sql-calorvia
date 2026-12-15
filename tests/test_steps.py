@@ -110,6 +110,7 @@ def test_stream_gives_steps_then_text():
         _tool_end('list_tables', 'run-1', '[{"table": "VTE_FACT"}]'),
         {'event': 'on_chat_model_stream', 'name': 'ChatOpenAI', 'data': {'chunk': AIMessageChunk(content='')}},
         {'event': 'on_chat_model_stream', 'name': 'ChatOpenAI', 'data': {'chunk': AIMessageChunk(content='23 tables')}},
+        {'event': 'on_chat_model_end', 'name': 'ChatOpenAI', 'data': {}},
     ]
     items = _collect(ScriptedAgent(events))
     assert [kind for kind, _ in items] == ['step', 'step', 'step', 'step', 'text']
