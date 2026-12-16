@@ -117,6 +117,31 @@ function Step({ step, turn, index }) {
   );
 }
 
+// La requête en couleurs. Les morceaux [genre, texte] viennent de details.highlight_sql.
+// tabIndex : la boîte se parcourt aussi au clavier, avec les flèches.
+function Sql({ code }) {
+  return (
+    <pre className="cv-sql" tabIndex={0} aria-label="Requête SQL">
+      {code.tokens.map(([kind, text], i) => (kind ? <span key={i} className={'cv-sql-' + kind}>{text}</span> : text))}
+    </pre>
+  );
+}
+
+function Copy({ text }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button className="cv-link cv-push" onClick={() => {
+      navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }).catch(() => {});
+    }}>{done ? 'Copiée' : 'Copier'}</button>
+  );
+}
+
+const Resize = ({ wide }) => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
+       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={wide ? 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' : 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'} /></svg>
+);
+
 const SQL_STATE = {
   running: ['cv-pill-live', 'en vérification'],
   ok: ['cv-pill-ok', 'acceptée'],
@@ -127,6 +152,11 @@ const SQL_STATE = {
 export default function Details() {
   const turn = props.turn;
   const [tab, setTab] = useStored(turn, 'tab', 'etapes');
+  // « Agrandir » élargit tout le panneau, qui est hors de ce composant : style.css lit cet attribut
+  const [wide, setWide] = useStored(turn, 'wide', false);
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-calorvia-wide', tab === 'sql' && wide);
+  }, [tab, wide]);
   const [offset] = useState(() => Date.now() - props.now);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -187,20 +217,32 @@ export default function Details() {
       )}
 
       {tab === 'sql' && (
-        !sql ? <p className="cv-note">La requête apparaîtra ici dès que l'agent l'aura écrite.</p> : (
+        !sql ? <p className="cv-note">{props.live ? "La requête apparaîtra ici dès que l'agent l'aura écrite."
+          : "L'agent n'a écrit aucune requête pour cette question."}</p> : (
           <div>
-            <div className="cv-sqlhead">
-              <span className="cv-muted">{sql.header}</span>
-              <span className={'cv-pill ' + SQL_STATE[sql.state][0]}>{SQL_STATE[sql.state][1]}</span>
+            <div className="cv-sqlbar">
+              <span className="cv-strong">{sql.queries.length > 1 ? sql.queries.length + ' requêtes' : 'Requête envoyée'}</span>
+              <button className="cv-btn cv-resize cv-push" aria-pressed={wide} onClick={() => setWide(!wide)}>
+                <Resize wide={wide} />{wide ? 'Réduire' : 'Agrandir'}
+              </button>
             </div>
-            <pre className="cv-sql">{sql.text}</pre>
+            {sql.queries.map((q, i) => (
+              <div key={i} className="cv-query">
+                <div className="cv-sqlhead">
+                  <span className="cv-muted">{sql.queries.length > 1 && (i + 1) + '. '}{q.header}</span>
+                  <span className={'cv-pill ' + SQL_STATE[q.state][0]}>{SQL_STATE[q.state][1]}</span>
+                  <Copy text={q.text} />
+                </div>
+                <Sql code={q} />
+              </div>
+            ))}
             {sql.refused.length > 0 && (
-              <div className="cv-block">
-                <div className="cv-lbl">Refusées avant celle-ci, puis corrigées par l'agent</div>
+              <div className="cv-refused">
+                <div className="cv-lbl">Refusées, puis corrigées par l'agent</div>
                 {sql.refused.map((r, i) => (
-                  <div key={i} className="cv-block">
-                    <div className="cv-muted">{r.reason}</div>
-                    <pre className="cv-raw">{r.text}</pre>
+                  <div key={i} className="cv-query">
+                    <div className="cv-reason">{r.reason}</div>
+                    <Sql code={r} />
                   </div>
                 ))}
               </div>

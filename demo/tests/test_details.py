@@ -2,7 +2,9 @@
 Sans Chainlit ni API : une fausse horloge donne des durées connues."""
 import json
 
-from details import Turn, cell, format_sql, fr_number
+import pytest
+
+from details import Turn, cell, format_sql, fr_number, highlight_sql, without_sql
 
 NNBSP = ' '   # l'espace fine insécable des milliers
 
@@ -141,9 +143,10 @@ def test_long_result_shows_its_first_rows():
 
 def test_sql_tab_shows_the_query_one_clause_per_line():
     sql = _march(Clock()).details_props()['sql']
-    assert sql['header'] == 'Base erp · SQL Server · la requête envoyée'
-    assert sql['state'] == 'ok' and sql['refused'] == []
-    assert sql['text'] == (
+    assert len(sql['queries']) == 1 and sql['refused'] == []      # validée puis exécutée : une seule requête
+    query = sql['queries'][0]
+    assert query['header'] == 'Base erp · SQL Server' and query['state'] == 'ok'
+    assert query['text'] == (
         "SELECT SUM(CASE WHEN FAC_TYPE = 'A' THEN -FAC_MT_HT ELSE FAC_MT_HT END) AS CA_NET_HT,\n"
         "       SUM(CASE WHEN FAC_TYPE = 'F' THEN FAC_MT_HT ELSE 0 END) AS CA_FACTURES,\n"
         "       SUM(CASE WHEN FAC_TYPE = 'A' THEN FAC_MT_HT ELSE 0 END) AS CA_AVOIRS,\n"
@@ -157,6 +160,28 @@ def test_sql_already_on_several_lines_is_kept():
     # Un mot-clé dans une chaîne ou une sous-requête ne coupe pas la ligne
     assert format_sql("SELECT 'x FROM y' FROM t WHERE a IN (SELECT b FROM u)") == \
         "SELECT 'x FROM y'\nFROM t\nWHERE a IN (SELECT b FROM u)"
+
+
+def test_sql_tab_keeps_every_executed_query():
+    """Une question croisée lit deux bases : l'onglet montre les deux requêtes, dans l'ordre."""
+    clock = Clock()
+    turn = _march(clock)
+    ledger = "SELECT SUM(credit - debit) AS ca FROM ligne_ecriture"
+    _tool(turn, clock, 'validate_sql', {'source': 'compta', 'sql': ledger}, {'valid': True, 'sql': ledger}, 1021)
+    _tool(turn, clock, 'execute_sql', {'source': 'compta', 'sql': ledger}, RESULT, 1023)
+    queries = turn.details_props()['sql']['queries']
+    assert [q['header'] for q in queries] == ['Base erp · SQL Server', 'Base compta · PostgreSQL']
+
+
+def test_sql_colors_keep_the_query_intact():
+    sql = "SELECT TOP 5 LEFT(le.date, 4), SUM(x) -- deux\nFROM t le\nLEFT JOIN u ON u.nom = 'l''an FROM' WHERE a >= 12.5"
+    parts = highlight_sql(sql)
+    assert ''.join(text for _, text in parts) == sql
+    by_kind = {kind: [text for k, text in parts if k == kind] for kind, _ in parts}
+    assert by_kind['key'] == ['SELECT', 'TOP', 'FROM', 'LEFT', 'JOIN', 'ON', 'WHERE']
+    assert by_kind['func'] == ['LEFT', 'SUM']                     # LEFT( est une fonction, le.date une colonne
+    assert by_kind['string'] == ["'l''an FROM'"] and by_kind['number'] == ['5', '4', '12.5']
+    assert by_kind['comment'] == ['-- deux']
 
 
 def test_journal_keeps_only_the_logged_tools():
@@ -195,7 +220,7 @@ def test_refused_query_is_shown_then_corrected():
     assert [s['status'] for s in props['steps']] == ['refused', 'error']
     assert props['steps'][0]['blocks'][1]['text'].startswith('Unknown column: art_ref.')
     assert [j['status'] for j in props['journal']] == ['refusé', 'erreur']
-    assert props['sql']['state'] == 'error'
+    assert [q['state'] for q in props['sql']['queries']] == ['error']
     assert props['sql']['refused'][0]['text'] == 'SELECT art_ref\nFROM dbo.STK_ARTICLE'
 
 
@@ -265,3 +290,38 @@ def test_warning_waits_for_the_end_of_the_answer():
     turn.feed({'type': 'thinking'})
     turn.add_text(INVENTED)
     assert turn.status_props(False)['warning'] is None
+
+
+# --- Le texte affiché à gauche : la réponse, sans son SQL ---
+
+@pytest.mark.parametrize('title', ['', '**Requête utilisée**\n\n', '## Requêtes\n\n', 'Requête ayant servi à la réponse :\n\n',
+                                   '**Requête**\n\ncompta\n'])
+def test_sql_block_leaves_with_its_title(title):
+    text = f'**11 M€**\n\nSources : base erp.\n\n{title}```sql\nSELECT 1\n```'
+    assert without_sql(text) == '**11 M€**\n\nSources : base erp.'
+    assert without_sql(text + '\n\nNote : HT.') == '**11 M€**\n\nSources : base erp.\n\nNote : HT.'
+
+
+def test_sql_block_never_shows_while_it_is_written():
+    text = 'Sources : base erp.\n\n```sql\nSELECT a\nFROM t\n```'
+    assert all(without_sql(text[:i]) in 'Sources : base erp.' for i in range(len(text) + 1))
+
+
+def test_answer_loses_its_sql_but_the_history_keeps_it():
+    turn = _answered(_march(Clock()), f'**13 599 646,63 €**\n\n```sql\n-- erp\n{SQL}\n```')
+    assert turn.shown() == '**13 599 646,63 €**'
+    assert SQL in turn.text
+
+
+def test_sql_stays_in_the_answer_when_it_was_never_executed():
+    """L'onglet SQL ne l'a pas, et l'avertissement en parle : la requête reste visible à gauche."""
+    assert _answered(Turn('Et pour avril ?', clock=Clock()), INVENTED).shown() == INVENTED
+
+
+def test_text_written_before_a_tool_is_not_the_answer():
+    """Vu sur la question de mai 2026 : « Les deux requêtes sont valides. Je les exécute.## Réponse »."""
+    clock = Clock()
+    turn = _march(clock)
+    turn.add_text('Les deux requêtes sont valides. Je les exécute.')
+    _tool(turn, clock, 'execute_sql', {'source': 'erp', 'sql': 'SELECT 1'}, RESULT, 1023)
+    assert _answered(turn, '## Réponse').text == '## Réponse'

@@ -7,6 +7,7 @@
   --cv-line: #E3E2DD;
   --cv-live: #1D4ED8;
   --cv-ok: #0F766E;
+  --cv-panel: 380px;
   --cv-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -91,20 +92,42 @@
 .cv-live-label { display: block; font-size: 13px; font-weight: 600; color: var(--cv-live); }
 .cv-note { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--cv-muted); }
 .cv-first { margin: 0 0 12px; }
-.cv-sqlhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; font-size: 13px; }
-.cv-sql { margin: 0; padding: 12px 14px; border-radius: 8px; background: #1B1D21; color: #E8E6E0; font-family: var(--cv-mono);
-  font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-x: auto; }
+.cv-sqlbar { display: flex; align-items: center; margin-bottom: 10px; }
+.cv-resize { display: inline-flex; align-items: center; gap: 6px; }
+.cv-query + .cv-query { margin-top: 18px; }
+.cv-refused { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--cv-line); }
+.cv-reason { margin-bottom: 8px; font-size: 13px; line-height: 1.5; color: var(--cv-muted); }
+.cv-sqlhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 4px; font-size: 13px; }
+/* La requête garde ses lignes entières : elle défile dans sa boîte, dans les deux sens */
+.cv-sql { margin: 0; max-height: 60vh; padding: 12px 14px; border-radius: 8px; background: #23241F; color: #F8F8F2;
+  font-family: var(--cv-mono); font-size: 13px; line-height: 1.6; white-space: pre; overflow: auto; color-scheme: dark; }
+.cv-sql:focus-visible { outline: 2px solid var(--cv-accent); outline-offset: 2px; }
+/* Les couleurs des blocs de code de Chainlit (Monokai) */
+.cv-sql-key { color: #F92672; }
+.cv-sql-func, .cv-sql-string { color: #E6DB74; }
+.cv-sql-number { color: #AE81FF; }
+.cv-sql-comment { color: #A09C86; }
 
 /* --- La mise en page de Chainlit, comme la maquette ---
    La conversation reste centrée à la même place, sur 680 px ; le panneau Détails (380 px) glisse par-dessus,
-   avec une ombre légère. Sur un écran de 1440 px, ils ne se chevauchent pas. */
+   avec une ombre légère. À partir de 1440 px, ils ne se chevauchent pas. En dessous, la conversation
+   se centre dans la place qui reste à gauche du panneau. Sous 768 px, Chainlit ouvre le panneau en volet. */
 /* La colonne des messages et celle de la zone de saisie */
 div.flex.flex-col.mx-auto.w-full.p-4 { max-width: 680px !important; }
 [data-panel-resize-handle-id] { display: none !important; }
 [data-panel]:has(#side-view-title) {
   position: fixed !important; top: 60px; right: 0; bottom: 0; z-index: 40;
-  width: 380px; max-width: 100vw; flex: none !important;
+  width: var(--cv-panel); max-width: 100vw; flex: none !important;
+  transition: transform .3s ease-in-out, width .2s ease !important;
 }
+@media (min-width: 768px) and (max-width: 1439.98px) {
+  [data-panel-group]:has(> [data-panel] #side-view-title) { padding-right: var(--cv-panel); }
+}
+/* « Agrandir », dans l'onglet SQL : le panneau couvre la conversation, le temps de lire la requête */
+[data-calorvia-wide] [data-panel]:has(#side-view-title) { width: min(880px, 100vw - 48px); }
+[data-calorvia-wide] .cv-sql { font-size: 14px; }
+@media (max-width: 767.98px) { .cv-resize { display: none; } }
+@media (prefers-reduced-motion: reduce) { [data-panel]:has(#side-view-title) { transition: none !important; } }
 [data-panel]:has(#side-view-title) aside { margin: 0 !important; }
 [data-panel]:has(#side-view-title) aside > div {
   border-radius: 0; border-width: 1px 0 0 1px; border-color: var(--cv-line); background: #F6F6F3;
