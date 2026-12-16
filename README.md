@@ -267,7 +267,7 @@ uv run pytest -v --tb=short
 | [test_experiments.py](tests/test_experiments.py) | 5 | Les tables de l'évaluation, et le garde-fou de la réserve. | La base de l'application |
 | [test_export.py](tests/test_export.py) | 2 | Les totaux de l'export dans `results/`. | Rien |
 
-L'écran de démonstration a ses 25 tests, dans son propre environnement : `cd demo && uv run pytest` ([détail](docs/demo.md#les-tests)).
+L'écran de démonstration a ses 36 tests, dans son propre environnement : `cd demo && uv run pytest` ([détail](docs/demo.md#les-tests)).
 
 ## Structure du dépôt
 

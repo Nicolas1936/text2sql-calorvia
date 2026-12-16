@@ -121,6 +121,17 @@ async def on_stop():
 
 # --- 2. Une question ---
 
+async def _show(answer: cl.Message, turn: Turn) -> None:
+    """Le texte de la réponse, à jour : la suite seulement, ou le tout quand un passage déjà affiché disparaît
+    (le titre du bloc SQL, une phrase écrite avant un appel d'outil)."""
+    text = turn.shown()
+    if text.startswith(answer.content):
+        await answer.stream_token(text[len(answer.content):])
+    else:
+        answer.content = text
+        await answer.update()
+
+
 @cl.on_message
 async def on_message(message: cl.Message):
     history = cl.user_session.get('history')
@@ -143,11 +154,12 @@ async def on_message(message: cl.Message):
                 if kind == 'text':
                     first = turn.phase != 'writing'
                     turn.add_text(value)
-                    await answer.stream_token(value)
+                    await _show(answer, turn)
                     if first:
                         await refresh(entry)       # « Rédaction de la réponse »
                 else:
                     turn.feed(value)
+                    await _show(answer, turn)
                     await refresh(entry)
         turn.finish()
         history.append({'role': 'assistant', 'content': turn.text})
@@ -164,5 +176,6 @@ async def on_message(message: cl.Message):
 
 
 async def _end(answer: cl.Message, entry: dict) -> None:
+    answer.content = entry['turn'].shown()
     await answer.update()
     await refresh(entry)

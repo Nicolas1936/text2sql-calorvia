@@ -62,7 +62,8 @@ cd demo && VIRTUAL_ENV= uv sync && cd ..
    cd demo && VIRTUAL_ENV= uv run chainlit run app.py --port 8500
    ```
 6. **Chrome**, sur http://localhost:8500 :
-   - une fenêtre d'au moins 1440 px de large : la colonne (680 px) reste alors libre à côté du panneau (380 px). Sur un écran plus étroit, zoomer en arrière (Ctrl + −) jusqu'à ce que le panneau ne couvre plus le texte ;
+   - toute fenêtre à partir d'environ 900 px de large convient : la conversation se range à côté du panneau. Si la page est trop serrée, zoomer en arrière (Ctrl + −) ;
+   - Ctrl+Maj+R après une mise à jour de l'écran : Chrome garde sinon l'ancienne mise en page ;
    - « Nouvelle discussion », pour repartir de l'accueil et de ses quatre questions.
 
 **Pendant**, rien d'autre sur le LLM : ni évaluation, ni autre client. Ils ralentiraient l'agent. Une question prend une trentaine de secondes, une question croisée jusqu'à quelques minutes : « Arrêter » la coupe.
@@ -79,9 +80,10 @@ docker compose --profile models stop t2sql-llm t2sql-reranker t2sql-embedder
 - **Sous la réponse, pendant le calcul**, le statut nomme ce que fait l'agent : « Recherche des tables de l'ERP… », « Lecture de la fiche de VTE_FACT… », « Vérification de la requête… », « Recherche de la réponse dans l'ERP… », puis « Rédaction de la réponse… ». En dessous, le nombre d'étapes et le temps écoulé, et le bouton « Voir le détail » ou « Masquer le détail ».
 - **À la fin**, le bilan : « ✓ 4 étapes · 32,3 s · ERP ».
 - **Si la réponse montre une requête qui n'a pas été exécutée**, un avertissement remplace la coche : « Aucune requête exécutée pour cette réponse : chiffre non vérifié. » C'est une seconde sécurité : l'agent écarte déjà ces réponses ([agent.md](agent.md#les-choix)). Un refus n'affiche pas de requête, donc pas d'avertissement.
-- **Le panneau Détails** fait 380 px. Il glisse par-dessus la conversation, qui reste centrée sur 680 px. Il a trois onglets :
+- **La réponse n'affiche pas le SQL** : il est dans le panneau, onglet SQL. L'agent l'écrit toujours, et l'API l'envoie ; l'écran retire le bloc et son titre (`without_sql`). Une exception : avec l'avertissement ci-dessus, la requête reste dans la réponse, car l'onglet ne l'a pas.
+- **Le panneau Détails** fait 380 px, la conversation 680 px. À partir de 1440 px de large, le panneau s'ouvre à côté de la conversation, qui ne bouge pas. En dessous, elle se centre dans la place qui reste. Sous 768 px, Chainlit ouvre le panneau en volet, par-dessus. Il a trois onglets :
   - **Étapes.** Chaque appel d'outil a son statut (✓, ou « ! » pour un refus), ce qu'il a fait (« Lire la fiche de VTE_FACT ») et sa durée. Une étape ouverte montre un résumé de la réponse de l'outil : le nombre de tables, la règle de l'ontologie que la requête reprend, les colonnes utiles, le résultat en tableau. La réponse brute est disponible à la demande. Pendant le calcul, la dernière ligne annonce l'outil en cours, en noir, et son statut, en bleu. Les étapes restent fermées : on ouvre celle qu'on veut.
-  - **SQL.** La requête envoyée, une clause par ligne, avec sa base, son moteur et son état (acceptée, refusée, erreur de la base). Les requêtes refusées avant elle sont dessous, avec la raison du refus.
+  - **SQL.** Toutes les requêtes exécutées, dans l'ordre (une question croisée en a plusieurs), en couleurs, avec leur base, leur moteur et leur état (acceptée, refusée, erreur de la base). Les longues lignes défilent dans la boîte, à la souris ou avec les flèches du clavier. « Agrandir » élargit le panneau à 880 px, « Copier » copie la requête. Les requêtes refusées sont dessous, avec la raison du refus.
   - **Journal.** Ce que le serveur MCP inscrit dans `query_log` pour la question : l'heure, l'outil, le statut, le nombre de lignes et la durée. Ni résultats ni noms.
 - **Le panneau s'ouvre à chaque question**, sauf si l'utilisateur l'a fermé : il reste alors fermé pour les questions suivantes, et « Voir le détail » le rouvre, sur la question choisie.
 - **Arrêter** coupe la question en cours : la requête HTTP est fermée, et l'API arrête l'agent avec elle. Le statut dit « Arrêtée à 7,0 s », et les étapes déjà faites restent dans le panneau.
@@ -133,11 +135,12 @@ curl -sN http://127.0.0.1:9000/v1/chat/completions -H 'Content-Type: application
 | **Le journal reconstitué à partir des étapes** | L'écran ne lit pas `query_log` : il n'a accès qu'à l'API. L'onglet montre les appels que le serveur MCP journalise (`validate_sql`, `execute_sql`, `find_values`), avec les durées mesurées par l'API, aller-retour vers le serveur MCP compris. |
 | **Pas de télémétrie** | Chainlit 2.12 n'en a plus. Le navigateur charge seulement des polices et KaTeX depuis des CDN publics. Aucune donnée ne part. |
 
-Quatre particularités du front de Chainlit 2.12 ont demandé un contournement :
+Quelques particularités de Chainlit 2.12 et du flux ont demandé un contournement :
 
 - **Chainlit ouvre lui-même le panneau** sur tout élément `side` qu'il connaît, avec le nom de l'élément pour titre. Le titre « Détails » est donc écrit en CSS. Le détail de la question précédente est retiré avant d'en montrer un autre, pour qu'ils ne s'empilent pas.
 - **Un élément personnalisé est réévalué et remonté** à chaque mise à jour de ses props. L'onglet choisi et les étapes ouvertes sont donc gardés hors du composant (`window.__calorviaDetails`). Une fermeture du panneau par l'utilisateur se reconnaît à un composant qui ne revient pas, alors que sa question est toujours à l'écran.
 - **À l'arrêt, Chainlit écrit « Task manually stopped. »**, en anglais et en dur. `on_stop` retire ce message : le statut dit déjà « Arrêtée à … ».
+- **Un texte écrit avant un appel d'outil** (« Je les exécute. ») arrive dans le flux, collé au début de la réponse. L'écran le retire dès que l'outil est annoncé.
 - **Le flux est lu jusqu'au bout**, même après `[DONE]`. En sortir laisserait les lecteurs de httpx ouverts, et ils seraient fermés plus tard dans une autre tâche, ce qu'anyio refuse.
 
 ## Les vérifications
@@ -155,13 +158,19 @@ Le 14 décembre 2026, avec le vrai LLM et le journal coupé : `query_log` est re
 - **Arrêter coupe vraiment l'agent** : un client coupé en pleine question libère le slot de llama.cpp en moins de 0,5 s.
 - **« Nouvelle discussion »** provoquait une erreur « Session not found » dans le log de Chainlit. `Details.jsx` signalait la fermeture du panneau avec la session qui venait de disparaître. Corrigé, puis vérifié avec une fausse API qui rejoue un flux enregistré, sans LLM.
 
+Le 15 décembre 2026, la mise en page et l'onglet SQL, avec une fausse API qui rejoue deux réponses enregistrées :
+
+- à 600, 900, 1120 et 1440 px de large, rien ne se chevauche, sauf le volet à 600 px ; à 1440 px, la conversation est à la même place qu'avant ;
+- dans l'onglet SQL : le défilement à la souris et au clavier, « Copier », « Agrandir » puis « Réduire » ;
+- `without_sql`, sur les 274 réponses gardées par l'évaluation : aucun bloc SQL ne reste.
+
 ## Les tests
 
 | Fichier | Tests | Ce qu'il vérifie |
 |---|---|---|
 | [tests/test_steps.py](../tests/test_steps.py) | 8 | Les étapes tirées des événements de LangGraph, l'outil annoncé dès son nom, un refus et sa raison, une réponse longue coupée, le flux texte et étapes, le message de repli quand l'agent tourne en rond. |
 | [tests/test_api.py](../tests/test_api.py) | 3 de plus | Le format d'un événement `step` ; les étapes avant le texte avec `trace` ; aucune étape sans lui. |
-| [demo/tests/test_details.py](../demo/tests/test_details.py) | 20 | La question de mars avec ses temps réels : les libellés, les durées, les résumés (règle de l'ontologie, colonnes utiles, résultat en français), le SQL mis en forme, le journal, le bilan, un refus corrigé, un arrêt, l'avertissement d'une requête jamais exécutée. |
+| [demo/tests/test_details.py](../demo/tests/test_details.py) | 31 | La question de mars avec ses temps réels : les libellés, les durées, les résumés (règle de l'ontologie, colonnes utiles, résultat en français), le SQL mis en forme, le journal, le bilan, un refus corrigé, un arrêt, l'avertissement d'une requête jamais exécutée, les requêtes d'une question croisée, les couleurs du SQL, la réponse affichée sans son SQL. |
 | [demo/tests/test_agent_client.py](../demo/tests/test_agent_client.py) | 5 | La lecture du flux SSE, la question envoyée avec `stream` et `trace`, une erreur de l'API, l'API éteinte, un flux coupé avant `[DONE]`. |
 
 Aucun ne demande le LLM. Les tests de `demo/` se lancent dans son environnement : `cd demo && uv run pytest`.
@@ -170,4 +179,4 @@ Aucun ne demande le LLM. Les tests de `demo/` se lancent dans son environnement 
 
 - **La phrase « En clair »** au-dessus du SQL, prévue par la maquette. L'argument `question` d'`execute_sql` recopie la question de l'utilisateur et ne décrit pas la requête. Il faudrait que l'agent l'écrive, par un nouvel argument de l'outil, ou un appel de plus au modèle.
 - **Le CSS dépend du front de Chainlit 2.12** : ses classes, `#side-view-title`, `[data-panel]`. `uv.lock` fixe la version. Une mise à jour de Chainlit demande de revérifier le panneau.
-- **Le thème clair seulement**, et un écran d'ordinateur : sur mobile, Chainlit remplace le panneau par une feuille, qui n'a pas été essayée.
+- **Le thème clair seulement**, et un écran d'ordinateur : sous 768 px, Chainlit remplace le panneau par un volet. Il s'affiche bien à 600 px, sans le bouton « Agrandir », mais n'a pas été essayé sur un vrai téléphone.

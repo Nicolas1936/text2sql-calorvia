@@ -113,6 +113,69 @@ def _normalized(sql: str) -> str:
     return ' '.join(sql.upper().split())
 
 
+_KEYWORDS = frozenset("""
+    ALL AND AS ASC BETWEEN BY CASE CROSS CURRENT DESC DISTINCT ELSE END ESCAPE EXCEPT EXISTS FETCH FILTER FIRST FOLLOWING
+    FROM FULL GROUP HAVING ILIKE IN INNER INTERSECT INTERVAL IS JOIN LATERAL LEFT LIKE LIMIT NEXT NOT NULL NULLS OFFSET ON
+    ONLY OR ORDER OUTER OVER PARTITION PRECEDING RANGE RIGHT ROW ROWS SELECT THEN TOP UNBOUNDED UNION USING VALUES WHEN
+    WHERE WITH WITHIN
+""".split())
+_TYPES = frozenset('BIGINT DATE DATETIME DECIMAL FLOAT INT INTEGER NUMERIC NVARCHAR TEXT TIMESTAMP VARCHAR'.split())
+_TOKEN = re.compile(r"""
+    (?P<comment>--[^\n]*|/\*.*?\*/)
+  | (?P<string>'(?:[^']|'')*')
+  | (?P<quoted>"[^"]*"|\[[^\]]*\])
+  | (?P<number>\b\d+(?:\.\d+)?\b)
+  | (?P<word>[^\W\d]\w*)""", re.X | re.S)
+
+
+def highlight_sql(sql: str) -> list[list[str]]:
+    """La requête en morceaux [genre, texte], pour les couleurs de Details.jsx : key (mot-clé), func (fonction ou type),
+    string, number, comment, ou '' pour le reste. Les morceaux mis bout à bout redonnent la requête."""
+    parts = []
+
+    def add(kind: str, text: str) -> None:
+        if parts and parts[-1][0] == kind == '':
+            parts[-1][1] += text
+        elif text:
+            parts.append([kind, text])
+
+    last = 0
+    for m in _TOKEN.finditer(sql):
+        add('', sql[last:m.start()])
+        kind, text, last = m.lastgroup, m.group(), m.end()
+        if kind == 'word':
+            # Une colonne citée après un point (le.date) n'est jamais un mot-clé ; LEFT( est une fonction, LEFT JOIN non
+            column, call = sql[:m.start()].endswith('.'), sql[last:last + 1] == '('
+            upper = text.upper()
+            if column:
+                kind = ''
+            elif upper in _KEYWORDS and not (call and upper in ('LEFT', 'RIGHT')):
+                kind = 'key'
+            else:
+                kind = 'func' if call or (upper in _TYPES and text.isupper()) else ''
+        add('' if kind == 'quoted' else kind, text)
+    add('', sql[last:])
+    return parts
+
+
+# Le bloc ```sql d'une réponse, avec ce qui l'annonce : un petit titre (« **Requête utilisée** », « ## Requêtes »,
+# « Requête : ») et parfois le nom de la base, seul sur sa ligne
+_SQL_BLOCK = re.compile(r"""
+    \s*
+    (?: ^[ \t]*(?:[-*][ \t]+)?
+        (?: (?:\#+[ \t]*\**|\*\*) (?:requête|sql) [^\n]{0,80}
+          | (?:requête|sql) [^\n]{0,80} : )
+        [ \t]*$ \s* )?
+    (?: ^[ \t]*\**(?:erp|compta|paie)\**[ \t]*:?[ \t]*$ \s* )?
+    ^[ \t]*```sql\b .*? (?: ^[ \t]*``` | \Z )""", re.X | re.S | re.M | re.I)
+_FENCE_START = re.compile(r'\n\s*`{1,3}(?:s|sq)?\Z', re.I)      # « ```sql » en train d'arriver
+
+
+def without_sql(text: str) -> str:
+    """Une réponse sans ses blocs SQL. Marche aussi sur un texte qui s'écrit : un bloc commencé est déjà retiré."""
+    return _FENCE_START.sub('', _SQL_BLOCK.sub('', text)).rstrip()
+
+
 # --- 3. Une question, étape par étape ---
 
 class Turn:
@@ -142,6 +205,7 @@ class Turn:
         if kind == 'thinking' and not self.text:
             self.phase, self.announced = 'thinking', None
         elif kind == 'tool_call':
+            self.text = ''              # ce qui précède un appel d'outil (« Je les exécute. ») n'est pas la réponse
             self.phase, self.announced = 'tool', step['tool']
         elif kind == 'tool_start':
             self.phase, self.announced = 'tool', None
@@ -200,6 +264,24 @@ class Turn:
             if s['tool'] in ('validate_sql', 'execute_sql') and s['input'].get('sql'):
                 return s
         return None
+
+    def queries(self) -> list[dict]:
+        """Les requêtes de l'onglet SQL : toutes celles exécutées, dans l'ordre, et la dernière écrite."""
+        found = {}
+        for s in self.steps:
+            if s['tool'] == 'execute_sql' and outcome(s) == 'ok':
+                found.setdefault(_query_key(s), s)
+        last = self.final_sql()
+        if last:
+            found[_query_key(last)] = last
+        return list(found.values())
+
+    def shown(self) -> str:
+        """Le texte affiché à gauche : la réponse sans son SQL, que l'onglet SQL montre déjà.
+        Avec l'avertissement, la requête n'a pas été exécutée et l'onglet ne l'a pas : elle reste dans la réponse."""
+        if self.warning():
+            return self.text
+        return without_sql(self.text) or ('' if self.live else self.text)
 
     def warning(self) -> str | None:
         """La réponse montre une requête SQL, mais aucune n'a été exécutée pour cette question : le modèle a pu
@@ -260,12 +342,11 @@ class Turn:
             'stoppedAt': fr_seconds(self.elapsed()),
             'error': self.error,
             'panelOpen': panel_open,
-            'hasText': bool(self.text),
+            'hasText': bool(self.shown()),
         }
 
     def details_props(self) -> dict:
         """L'élément Details, dans le panneau : les étapes, le SQL et le journal."""
-        sql = self.final_sql()
         steps = [step_props(s, self) for s in self.steps]
         props = {
             'turn': self.id,
@@ -277,7 +358,7 @@ class Turn:
             'note': None,
             'stoppedAt': fr_seconds(self.elapsed()) if self.phase == 'stopped' else None,
             'error': self.error,
-            'sql': sql_props(sql, self) if sql else None,
+            'sql': sql_props(self),
             'journal': journal_rows(self.steps),
             'journalNote': journal_note(self.steps),
         }
@@ -483,16 +564,32 @@ def _summary_result(data: dict) -> list[dict]:
 
 # --- 6. Les onglets SQL et Journal ---
 
-def sql_props(step: dict, turn: Turn) -> dict:
-    src = step['input'].get('source', '')
+def _query_key(step: dict) -> tuple:
+    """La même requête validée puis exécutée ne compte qu'une fois. Les majuscules comptent : un nom refusé
+    pour sa casse, puis corrigé, donne bien deux requêtes."""
+    return step['input'].get('source'), ' '.join(step['input'].get('sql', '').split())
+
+
+def _code(step: dict) -> dict:
+    text = format_sql(step['input'].get('sql', ''))
+    return {'text': text, 'tokens': highlight_sql(text)}
+
+
+def sql_props(turn: Turn) -> dict | None:
+    """L'onglet SQL : les requêtes, puis celles refusées avant elles. None tant que l'agent n'en a pas écrit."""
+    queries = turn.queries()
+    if not queries:
+        return None
+    keys = [_query_key(s) for s in queries]
     attempts = [s for s in turn.steps if s['tool'] in ('validate_sql', 'execute_sql') and outcome(s) != 'ok']
     return {
-        'header': f"Base {src} · {ENGINES.get(src, '')} · la requête envoyée".replace(' ·  ·', ' ·'),
-        'text': format_sql(step['input']['sql']),
-        # en cours, ok (acceptée ou exécutée), refused ou error
-        'state': 'running' if step in turn.running else outcome(step),
-        'refused': [{'text': format_sql(s['input'].get('sql', '')), 'reason': _reason(s)} for s in attempts
-                    if s['input'].get('sql') != step['input']['sql']],
+        'queries': [{
+            'header': ' · '.join(filter(None, [f"Base {s['input'].get('source', '')}", ENGINES.get(s['input'].get('source'))])),
+            # en cours, ok (acceptée ou exécutée), refused ou error
+            'state': 'running' if s in turn.running else outcome(s),
+            **_code(s),
+        } for s in queries],
+        'refused': [{'reason': _reason(s), **_code(s)} for s in attempts if _query_key(s) not in keys],
     }
 
 
